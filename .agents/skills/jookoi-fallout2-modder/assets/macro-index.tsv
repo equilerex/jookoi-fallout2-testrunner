@@ -1,11 +1,11 @@
 name	params	value	file	line
-set_party_member_cc_msg_ids	pid, start_msg_id, end_msg_id	sfall_func3("set_party_member_cc_msg_ids", pid, start_msg_id, end_msg_id)	fallout2-ce/files/ce.h	5
-rest_option_msgs	base_msg_id	sfall_func1("rest_option_msgs", base_msg_id)	fallout2-ce/files/ce.h	6
-set_rest_option	rest_option, value	sfall_func2("set_rest_option", rest_option, value)	fallout2-ce/files/ce.h	7
-REST_OPTION_MORNING		8	fallout2-ce/files/ce.h	9
-REST_OPTION_NOON		9	fallout2-ce/files/ce.h	10
-REST_OPTION_EVENING		10	fallout2-ce/files/ce.h	11
-REST_OPTION_MIDNIGHT		11	fallout2-ce/files/ce.h	12
+set_party_member_cc_msg_ids	pid, start_msg_id, end_msg_id	sfall_func3("set_party_member_cc_msg_ids", pid, start_msg_id, end_msg_id)	jookoi-fallout2-ce-forked/files/ce.h	5
+rest_option_msgs	base_msg_id	sfall_func1("rest_option_msgs", base_msg_id)	jookoi-fallout2-ce-forked/files/ce.h	6
+set_rest_option	rest_option, value	sfall_func2("set_rest_option", rest_option, value)	jookoi-fallout2-ce-forked/files/ce.h	7
+REST_OPTION_MORNING		8	jookoi-fallout2-ce-forked/files/ce.h	9
+REST_OPTION_NOON		9	jookoi-fallout2-ce-forked/files/ce.h	10
+REST_OPTION_EVENING		10	jookoi-fallout2-ce-forked/files/ce.h	11
+REST_OPTION_MIDNIGHT		11	jookoi-fallout2-ce-forked/files/ce.h	12
 critter_is_armed	x	(((obj_item_subtype(critter_inven_obj(x,INVEN_TYPE_RIGHT_HAND))) == item_type_weapon) orElse ((obj_item_subtype(critter_inven_obj(x,INVEN_TYPE_LEFT_HAND))) == item_type_weapon))	sfall/artifacts/scripting/headers/command_lite.h	5
 critter_weight	x	(100 + ((get_critter_stat(x,STAT_gender) == GENDER_MALE) * 50) + (get_critter_stat(x,STAT_st) * 5) - ((get_critter_stat(x,STAT_ag) + get_critter_stat(x,STAT_en))/3))	sfall/artifacts/scripting/headers/command_lite.h	8
 critter_wearing_armor	x	(obj_item_subtype(critter_inven_obj(x,INVEN_TYPE_WORN)) == item_type_armor)	sfall/artifacts/scripting/headers/command_lite.h	9

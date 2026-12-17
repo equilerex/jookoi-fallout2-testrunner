@@ -31,6 +31,24 @@ Open the row that answers the current question and add another only for a separa
 
 Read the [user-language map](references/user-language-map.md) only when the wording is unclear, several causes are plausible, or you cannot map the request to a row. Then pick the row.
 
+## Bundled tools
+
+Commands, flags and setup are in [`setup-and-tools.md`](references/setup-and-tools.md). Every tool and file below is linked here so it can be opened from this page.
+
+| Tool | Use |
+|---|---|
+| [`check_ssl.py`](scripts/check_ssl.py) | Check an SSL source file or compare it with compiled output |
+| [`msg_lint.py`](scripts/msg_lint.py) | Check `.msg` syntax, IDs and field limits (text only) |
+| [`msg_compare.py`](scripts/msg_compare.py) | Compare message files or ID coverage across languages |
+| [`decompile.py`](scripts/decompile.py) | Decompile a compiled script for inspection. The output is reconstructed source |
+| [`validate_mod.py`](scripts/validate_mod.py) | Whole-mod scan of compiled scripts and effective messages, with report and graph output |
+| [`build_sources.py`](scripts/build_sources.py) | Build `.ssl` sources into compiled scripts for a source repository |
+| [`f2graph.py`](scripts/f2graph.py) and [`build-dependency-graph.js`](scripts/build-dependency-graph.js) | Dependency graph data and the graph viewer build |
+| [`dependency-graph-viewer.html`](assets/dependency-graph-viewer.html) | Open in a browser, pick a mod folder |
+| [`validation-profile.example.json`](examples/validation-profile.example.json) | Template for a `--profile` file |
+| [`scripts/README.md`](scripts/README.md) | Running the scripts without an agent |
+| [`sfall-headers/README.md`](assets/sfall-headers/README.md) | Bundled sfall headers and their license |
+
 ## Work through the change
 
 Usual good practice. Skip what you already know from this session or what the task does not touch.
@@ -63,7 +81,7 @@ Read only the header and matching rows. For example, `rg -n "^(name|message_str)
 | Hook number or name | First or second column in `assets/hooks.tsv` |
 | Mutants Rising script ID or name | First or second column in `assets/project-mutants-rising-scripts.tsv` |
 
-Use the target's support column. If a symbol is absent, report it as "not in the index" and investigate before relying on it. A support status alone cannot establish runtime behavior.
+Use the target's support column. In this skill variant, **CE** means the sfall-aligned Fallout 2 Community Edition fork (`jookoi-fallout2-ce-forked`); `ce=no` / `ce=stub` in `assets/api-index.tsv` marks features still unsupported in the fork. If a symbol is absent, report it as "not in the index" and investigate before relying on it. A support status alone cannot establish runtime behavior.
 
 ## Communication
 

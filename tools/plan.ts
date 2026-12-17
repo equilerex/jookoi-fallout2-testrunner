@@ -1,7 +1,7 @@
 // Turns a route of goal nodes into a test spec, with the steps in between worked out from the
 // dependency graph: who to talk to, which dialog options lead to the goal, and where to leave.
 //
-//   node tools/plan.ts <route.json> --graph <graph.json> [--mod <mod folder>] [--out <spec.json>]
+//   node tools/plan.ts <route.json> --graph <graph.json> --mod <mod folder> [--out <spec.json>]
 //
 // route.json: { "name": "...", "start": { "checkpoint": "..." , "town": "Elko" }, "nodes": [ ... ] }
 // A node is a string:
@@ -17,8 +17,8 @@ import type { Spec, Step } from './spec.ts';
 
 const [routeFile, ...rest] = process.argv.slice(2);
 const option = (name: string) => rest[rest.indexOf(name) + 1];
-if (!routeFile || !rest.includes('--graph')) throw new Error('usage: node tools/plan.ts <route.json> --graph <graph.json> [--mod <folder>] [--out <spec.json>]');
-const mod = path.resolve(rest.includes('--mod') ? option('--mod') : path.join(import.meta.dirname, '../../fo2-mutantsrising'));
+if (!routeFile || !rest.includes('--graph') || !rest.includes('--mod')) throw new Error('usage: node tools/plan.ts <route.json> --graph <graph.json> --mod <folder> [--out <spec.json>]');
+const mod = path.resolve(option('--mod'));
 const route = JSON.parse(fs.readFileSync(routeFile, 'utf8'));
 const graph = JSON.parse(fs.readFileSync(option('--graph'), 'utf8'));
 

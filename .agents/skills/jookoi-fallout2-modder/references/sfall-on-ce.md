@@ -135,14 +135,9 @@ Register hooks in a global script, once, from `start` when `game_loaded` is true
 
 Match the hook number or name in assets/hooks.tsv. Read that row's arguments, return values, and CE difference.
 
-When multiple scripts register the same hook, their execution order differs:
+When multiple scripts register the same hook, both sfall and this CE fork run them **last registered, first called (LIFO)**. Registering the same procedure twice counts once, and `register_hook_proc(hook, 0)` unregisters it.
 
-- **CE:** first registered, first called.
-- **sfall:** last registered, first called.
-
-If several scripts set the same return value or change arguments, the final result can differ between engines. Test the combination on both.
-
-Global scripts load by name, so on CE the file name decides the order, and the script that sets the return value last wins.
+Global scripts load by name, so the file name decides registration order, and the script that sets the return value last wins.
 
 **A damage hook that "does nothing"** can be overridden by another mod. With two other `HOOK_COMBATDAMAGE` scripts loading later, `set_sfall_return(0)` had no effect. Loading last, every hit did no damage (verified on CE). Check which other scripts register the same hook.
 

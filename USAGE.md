@@ -47,7 +47,7 @@ Starts the game, makes a new character (`--character` = how many times to press 
 
 - Speed is the maximum by default. Watching: `--speed 100`, or change it any time with `speed 100`. Clicks themselves run at normal speed.
 - `--setup FILE.json` prepares the character, see below.
-- A test run can start while another game is open.
+- A test run can start while another game is open. When multiple agents run in parallel, pass `--session <id>` (or set `F2_SESSION=<id>`) on `start` and every follow-up command so each agent uses its own `.f2-session-id-<id>.json` and ephemeral TCP/HTTP ports without colliding. Run `node tools/f2.ts sessions [--prune yes]` to inspect active sessions.
 - The game window opens behind your other windows and cannot take focus while loading. After that, click it to bring it forward. `--window hidden` (or `"window": "hidden"` in `f2.local.json`) keeps it off the desktop and mutes it. Choose at start: a running window is never shown, hidden or focused by the tool.
 
 - Map names are the file names in the mod's `maps` folder.
@@ -218,29 +218,44 @@ The game has ten save slots. Checkpoints are copies of a slot kept in `<run fold
 Pick the points to pass, the planner writes the spec between them from the dependency graph:
 
 ```text
-node tools/plan.ts specs/planned/corben-to-feng.route.json --graph <graph.json> --out specs/planned/corben-to-feng.json
-node tools/f2.ts run specs/planned/corben-to-feng.json
+node tools/plan.ts <route.json> --graph <graph.json> --mod <mod-folder> --out <spec.json>
+node tools/f2.ts run <spec.json>
 ```
 
 A route file has `start` (as in a spec, plus `town` and `state` for what is already true, such as `"state": {"696": 0}`), optional `character` (`intelligence`) and `nodes`:
 
 | Node | Does |
 |---|---|
-| `variable:696=1` | talks to whoever sets that variable to that value, choosing the cheapest options, then leaves. `by elkoc3` limits it to one script |
-| `talk:elkoc6` | opens the conversation with whoever runs that script |
-| `town:Elko` | world map, then travel there |
+| `variable:<id>=<value>` | talks to whoever sets that variable to that value, choosing the cheapest options, then leaves. `by <script>` limits it to one script |
+| `talk:<script>` | opens the conversation with whoever runs that script |
+| `town:<town-name>` | world map, then travel there |
 
 The planner reads each dialog's options with their conditions, skips options that cannot be true from what is known, avoids options that offend, and prints what it had to assume (conditions it cannot judge). A `talk` step can use `"script": <line in scripts.lst>`: the game says who runs that script, so the name in the graph does not have to match the name on screen. `{ "do": "leave" }` finishes a conversation that only has its last option left.
 
 Not yet: moving between maps inside a town (`map:`), `quest:` nodes, goals that are not a dialog (items, fights). Planner results mark every assumed condition, read them.
+
+## Automated route discovery (`tools/route.ts`)
+
+Offline indexing, scoped predicate evaluation, objective discovery, bounded search, live observe/repair/replay and token-bounded dossiers:
+
+```text
+node tools/route.ts index   --graph <graph.json> [--mod <mod-folder>] --work <work-dir> [--lang english] [--request <request.json>] [--findings <FINDINGS.md>]
+node tools/route.ts goals   --work <work-dir> [--limit 10] [--json]
+node tools/route.ts search  --work <work-dir> [--request <request.json>] [--goal <id>] [--top 3] [--json]
+node tools/route.ts explain --work <work-dir> [--goal <id>] [--candidate <id>] [--expand <id>] [--tokens 1200]
+node tools/route.ts auto    --graph <graph.json> [--mod <mod-folder>] [--profile <name>] --work <work-dir> [--request <request.json>] [--findings <FINDINGS.md>] [--json]
+node tools/route.ts replay  --work <work-dir> [--candidate <id>] [--profile <name>] [--out <spec.json>]
+```
+
+`index` validates the graph, normalizes owners without merging ambiguous labels, keeps unknown locals/map/script variables as `unknown`, reports absent inputs and ambiguous bindings, and indexes terminal effects plus tracked quest thresholds (retaining exact comparison operators). `search` runs a backward slice, forward relaxed reachability and bounded best-first state search to find distinct feasible alternatives, reject consumed-resource conflicts and lockouts, and report missing producers or cycles. `auto` composes discovery, execution, verification, repair, clean replay and reporting (`report.json`, `replay-spec.json`, `dossier.txt`). Passing `--findings <FINDINGS.md>` logs static ambiguities, missing dialog `.msg` files and live divergences into that mod's findings file with `- source:` provenance (folder, git commit/tag when present, profile and graph hash). `explain` writes a token-bounded dossier that preserves critical caveats even when objectives or candidates are collapsed.
 
 ## Choosing dialog options
 
 A route with a goal picks options from the dialog tree, not by trying.
 
 ```text
-node .agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js ../fo2-mutantsrising --export <temp>/graph.json
-node tools/dialog.ts <temp>/graph.json elkoc3
+node .agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js <mod-folder> --export <graph.json> --engine ce
+node tools/dialog.ts <graph.json> <script-name> --mod <mod-folder>
 ```
 
 Per procedure: lines said, procedures called, effects (variables, locks, items, map marks, fights) and options with `good`/`neutral`/`bad`, intelligence limit and target, each with the conditions under which it happens. Script names: `script` nodes in the graph carry the NPC name as `title`. Limits: early `return` is not followed, so a condition can be missing after one. The graph holds mod text, keep it out of the repository.

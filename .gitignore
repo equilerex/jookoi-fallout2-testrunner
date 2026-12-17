@@ -8,3 +8,11 @@ f2.local.json
 
 .f2-run.lock
 reports/
+
+# Target-mod campaign maps and executable routes are local test data, not public repo content.
+/specs/campaign/
+/specs/cedbase-fight.json
+/specs/dayglow-*.json
+/specs/fork-combat.json
+/specs/planned/
+/specs/story/

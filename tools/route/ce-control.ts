@@ -1,0 +1,695 @@
+// CE test-agent protocol v2 controller and session abstraction.
+// Respects the 4095-byte inbound line limit, fixed field order, capability negotiation,
+// and leaves unsupported/invalid reads as unknown.
+
+import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import type { DialogueChoiceMeta } from './schema.ts';
+
+export const MAX_INBOUND_LINE_BYTES = 4095;
+
+export interface CeCapabilities {
+  version: number;
+  capabilities: string[];
+}
+
+export interface CeReadResult {
+  factKey: string;
+  status: 'ok' | 'absent' | 'unsupported' | 'error';
+  value?: number | string | boolean;
+  revision: number;
+  detail?: string;
+}
+
+export interface ExecutableAction {
+  actionId: string;
+  outcomeId: string;
+  verb: string;
+  targetSelector: string;
+  scriptListIndex?: number;
+  dialogueChoices?: DialogueChoiceMeta[];
+  expectedFactKeys: string[];
+}
+
+export interface CeEvent {
+  type: string;
+  name?: string;
+  id?: number;
+  from?: number;
+  to?: number;
+  script?: string;
+  proc?: string;
+  offset?: number;
+  text?: string;
+  [key: string]: unknown;
+}
+
+export interface CeExecutionResult {
+  accepted: boolean;
+  interrupted?: boolean;
+  refused?: boolean;
+  reason?: string;
+  revisionBefore: number;
+  revisionAfter: number;
+  events: CeEvent[];
+  postTransitionReads: Record<string, CeReadResult>;
+}
+
+export interface CeSession {
+  hello(): Promise<CeCapabilities>;
+  readFact(factKey: string): Promise<CeReadResult>;
+  executeAction(action: ExecutableAction): Promise<CeExecutionResult>;
+  saveCheckpoint(name: string): Promise<{ ok: boolean; revision: number; detail?: string }>;
+  loadCheckpoint(name: string): Promise<{ ok: boolean; revision: number; detail?: string }>;
+  restartNewGame(): Promise<{ ok: boolean; revision: number }>;
+  close(): Promise<void>;
+}
+
+// Fallout 2 stat/skill/perk numeric indices for CE protocol v2 commands.
+export const STAT_IDS: Record<string, number> = {
+  strength: 0,
+  perception: 1,
+  endurance: 2,
+  charisma: 3,
+  intelligence: 4,
+  agility: 5,
+  luck: 6,
+  max_hp: 7,
+  hp: 35,
+};
+
+export const SKILL_IDS: Record<string, number> = {
+  small_guns: 0,
+  big_guns: 1,
+  energy_weapons: 2,
+  unarmed: 3,
+  melee_weapons: 4,
+  throwing: 5,
+  first_aid: 6,
+  doctor: 7,
+  sneak: 8,
+  lockpick: 9,
+  steal: 10,
+  traps: 11,
+  science: 12,
+  repair: 13,
+  speech: 14,
+  barter: 15,
+  gambling: 16,
+  outdoorsman: 17,
+};
+
+export const PERK_IDS: Record<string, number> = {
+  smooth_talker: 40,
+};
+
+// Format a protocol v2 read command with exact field order matching test_agent.cc sscanf patterns.
+export function buildReadCommand(factKey: string, caps: Set<string>): { cmdLine: string; expectedType: string } | { unsupported: string } {
+  if (factKey.startsWith('global:')) {
+    const id = Number(factKey.slice('global:'.length));
+    if (!Number.isInteger(id) || id < 0) return { unsupported: `invalid global key ${factKey}` };
+    if (!caps.has('gvar')) return { unsupported: 'gvar capability not negotiated' };
+    return { cmdLine: `{"cmd":"get_gvar","id":${id}}`, expectedType: 'gvar' };
+  }
+  if (factKey.startsWith('map:')) {
+    const parts = factKey.split(':');
+    const id = Number(parts[parts.length - 1]);
+    if (!Number.isInteger(id) || id < 0) return { unsupported: `invalid map var key ${factKey}` };
+    if (!caps.has('mvar')) return { unsupported: 'mvar capability not negotiated' };
+    return { cmdLine: `{"cmd":"get_mvar","id":${id}}`, expectedType: 'mvar' };
+  }
+  if (factKey.startsWith('stat:dude:')) {
+    const name = factKey.slice('stat:dude:'.length).toLowerCase();
+    const statId = /^\d+$/.test(name) ? Number(name) : STAT_IDS[name];
+    if (statId === undefined) return { unsupported: `unknown stat "${name}"` };
+    if (!caps.has('stat')) return { unsupported: 'stat capability not negotiated' };
+    return { cmdLine: `{"cmd":"get_stat","stat":${statId}}`, expectedType: 'stat' };
+  }
+  if (factKey.startsWith('skill:dude:')) {
+    const name = factKey.slice('skill:dude:'.length).toLowerCase();
+    const skillId = /^\d+$/.test(name) ? Number(name) : SKILL_IDS[name];
+    if (skillId === undefined) return { unsupported: `unknown skill "${name}"` };
+    if (!caps.has('skill')) return { unsupported: 'skill capability not negotiated' };
+    return { cmdLine: `{"cmd":"get_skill","skill":${skillId}}`, expectedType: 'skill' };
+  }
+  if (factKey.startsWith('perk:dude:')) {
+    const name = factKey.slice('perk:dude:'.length).toLowerCase();
+    const perkId = /^\d+$/.test(name) ? Number(name) : PERK_IDS[name];
+    if (perkId === undefined) return { unsupported: `unknown perk "${name}"` };
+    if (!caps.has('perk')) return { unsupported: 'perk capability not negotiated' };
+    return { cmdLine: `{"cmd":"get_perk","perk":${perkId}}`, expectedType: 'perk' };
+  }
+  if (
+    factKey.startsWith('local:') ||
+    factKey.startsWith('script:') ||
+    factKey.startsWith('frame:') ||
+    factKey.startsWith('location:') ||
+    factKey.startsWith('item:dude:') ||
+    factKey === 'caps:dude'
+  ) {
+    if (!caps.has('read_state')) {
+      return { unsupported: `protocol v2 lacks scoped read for ${factKey} (needs Phase 4 read_state)` };
+    }
+    return { cmdLine: `{"cmd":"read_state","key":${JSON.stringify(factKey)}}`, expectedType: 'state' };
+  }
+  return { unsupported: `no CE read mapping for ${factKey}` };
+}
+
+export function assertInboundFrameSize(line: string): void {
+  const bytes = Buffer.byteLength(line, 'utf8');
+  if (bytes > MAX_INBOUND_LINE_BYTES) {
+    throw new Error(`CE inbound command exceeds ${MAX_INBOUND_LINE_BYTES} bytes (${bytes} bytes)`);
+  }
+}
+
+export interface LiveActionList {
+  ok: boolean;
+  revision: number;
+  screen: string;
+  map?: string;
+  dialogOptions: Array<{ id: number; key: number; text: string }>;
+  targets: Array<{ id: number; kind: string; name: string; tile: number; sid?: number; steps: number; at?: [number, number] }>;
+}
+
+export interface PathQueryResult {
+  ok: boolean;
+  tile: number;
+  reachable: boolean;
+  steps: number;
+  ap: number;
+}
+
+export interface StateDeltaResult {
+  ok: boolean;
+  fromRevision: number;
+  revision: number;
+  dropped: number;
+  changed: Record<string, { before: unknown; after: unknown }>;
+  entries: Record<string, CeReadResult>;
+}
+
+export interface TcpCeSessionHooks {
+  onClose?: () => Promise<void> | void;
+  onRestart?: () => Promise<{ ok: boolean; revision: number }>;
+}
+
+const sleepMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Real TCP wire client for a connected fallout2-ce --test-agent socket.
+export class TcpCeSession implements CeSession {
+  private readonly socket: net.Socket;
+  private readonly hooks: TcpCeSessionHooks;
+  private buffer = '';
+  private revision = 0;
+  private screen = 'starting';
+  private capabilities = new Set<string>();
+  private protocolVersion = 1;
+  private readonly events: CeEvent[] = [];
+  private readonly checkpointSlots = new Map<string, number>();
+  private nextCheckpointSlot = 0;
+  private waiters: Array<{ match: (msg: any) => boolean; resolve: (msg: any) => void; reject: (err: Error) => void }> = [];
+
+  constructor(socket: net.Socket, hooks: TcpCeSessionHooks = {}) {
+    this.socket = socket;
+    this.hooks = hooks;
+    socket.on('data', (chunk) => this.onData(chunk.toString('utf8')));
+    socket.on('close', () => {
+      for (const w of this.waiters.splice(0)) w.reject(new Error('CE socket closed'));
+    });
+  }
+
+  get currentScreen(): string {
+    return this.screen;
+  }
+
+  get currentRevision(): number {
+    return this.revision;
+  }
+
+  private onData(text: string): void {
+    this.buffer += text;
+    let idx: number;
+    while ((idx = this.buffer.indexOf('\n')) >= 0) {
+      const line = this.buffer.slice(0, idx).trim();
+      this.buffer = this.buffer.slice(idx + 1);
+      if (!line) continue;
+      let msg: any;
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (msg.type === 'heartbeat' && typeof msg.screen === 'string') {
+        this.screen = msg.screen;
+      }
+      if (msg.type === 'event' || msg.type === 'monitor' || msg.type === 'dialog' || msg.type === 'issue') {
+        this.events.push(msg as CeEvent);
+      }
+      const wIdx = this.waiters.findIndex((w) => w.match(msg));
+      if (wIdx >= 0) {
+        const [w] = this.waiters.splice(wIdx, 1);
+        w.resolve(msg);
+      }
+    }
+  }
+
+  async waitForScreen(wanted: string, timeoutMs = 15000): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (this.screen === wanted) return true;
+      await sleepMs(100);
+    }
+    return this.screen === wanted;
+  }
+
+  sendFireAndForget(cmdLine: string): void {
+    assertInboundFrameSize(cmdLine);
+    this.socket.write(`${cmdLine}\n`);
+  }
+
+  private sendRaw(cmdLine: string, match: (msg: any) => boolean, timeoutMs = 5000): Promise<any> {
+    assertInboundFrameSize(cmdLine);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const idx = this.waiters.findIndex((w) => w.resolve === wrappedResolve);
+        if (idx >= 0) this.waiters.splice(idx, 1);
+        reject(new Error(`CE command timeout (${timeoutMs}ms): ${cmdLine}`));
+      }, timeoutMs);
+      const wrappedResolve = (msg: any) => {
+        clearTimeout(timer);
+        resolve(msg);
+      };
+      this.waiters.push({
+        match: (msg) => msg.type === 'error' || match(msg),
+        resolve: wrappedResolve,
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
+      this.socket.write(`${cmdLine}\n`);
+    });
+  }
+
+  async markLoaded(): Promise<void> {
+    await this.sendRaw('{"cmd":"loaded"}', (m) => m.type === 'loaded');
+  }
+
+  async hello(): Promise<CeCapabilities> {
+    try {
+      const res = await this.sendRaw('{"cmd":"hello"}', (m) => m.type === 'hello');
+      if (res.type === 'hello' && typeof res.version === 'number') {
+        this.protocolVersion = res.version;
+        this.capabilities = new Set(Array.isArray(res.capabilities) ? res.capabilities : []);
+      }
+    } catch {
+      this.protocolVersion = 1;
+      this.capabilities = new Set();
+    }
+    return { version: this.protocolVersion, capabilities: [...this.capabilities] };
+  }
+
+  async readFact(factKey: string): Promise<CeReadResult> {
+    const built = buildReadCommand(factKey, this.capabilities);
+    if ('unsupported' in built) {
+      return { factKey, status: 'unsupported', revision: this.revision, detail: built.unsupported };
+    }
+    try {
+      const res = await this.sendRaw(built.cmdLine, (m) => m.type === built.expectedType);
+      if (res.type === 'error' || res.ok === false) {
+        return { factKey, status: 'error', revision: this.revision, detail: res.message ?? 'engine read returned ok=false' };
+      }
+      if (built.expectedType === 'state') {
+        const rev = typeof res.revision === 'number' ? res.revision : ++this.revision;
+        this.revision = rev;
+        const entry = res.entries?.[factKey];
+        if (!entry || entry.status !== 'ok') {
+          return {
+            factKey,
+            status: entry?.status === 'absent' || entry?.status === 'unsupported' ? entry.status : 'error',
+            revision: rev,
+            detail: entry?.detail ?? 'entry unavailable',
+          };
+        }
+        return { factKey, status: 'ok', value: entry.value, revision: rev };
+      }
+      const value = built.expectedType === 'perk' ? res.rank : res.value;
+      if (value === undefined) {
+        return { factKey, status: 'absent', revision: this.revision, detail: 'response missing value' };
+      }
+      return { factKey, status: 'ok', value, revision: ++this.revision };
+    } catch (err: any) {
+      return { factKey, status: 'error', revision: this.revision, detail: err?.message ?? String(err) };
+    }
+  }
+
+  async readStateDelta(keys: string[], since = this.revision): Promise<StateDeltaResult> {
+    const cmdLine = JSON.stringify({ cmd: 'state_delta', since, keys });
+    const res = await this.sendRaw(cmdLine, (m) => m.type === 'state_delta');
+    const rev = typeof res.revision === 'number' ? res.revision : this.revision;
+    this.revision = rev;
+    const entries: Record<string, CeReadResult> = {};
+    for (const k of keys) {
+      const raw = res.entries?.[k];
+      entries[k] = raw?.status === 'ok'
+        ? { factKey: k, status: 'ok', value: raw.value, revision: rev }
+        : { factKey: k, status: raw?.status === 'absent' || raw?.status === 'unsupported' ? raw.status : 'error', revision: rev, detail: raw?.detail };
+    }
+    return {
+      ok: Boolean(res.ok),
+      fromRevision: Number(res.fromRevision ?? since),
+      revision: rev,
+      dropped: Number(res.dropped ?? 0),
+      changed: res.changed ?? {},
+      entries,
+    };
+  }
+
+  async setTraceBranch(enabled: boolean): Promise<{ ok: boolean; enabled: boolean; dropped: number }> {
+    const res = await this.sendRaw(JSON.stringify({ cmd: 'trace_branch', enabled }), (m) => m.type === 'trace_branch');
+    return { ok: Boolean(res.ok), enabled: Boolean(res.enabled), dropped: Number(res.dropped ?? 0) };
+  }
+
+  async listActions(radius = 200): Promise<LiveActionList> {
+    const res = await this.sendRaw(JSON.stringify({ cmd: 'list_actions', radius }), (m) => m.type === 'actions');
+    if (typeof res.revision === 'number') this.revision = res.revision;
+    return {
+      ok: Boolean(res.ok),
+      revision: this.revision,
+      screen: String(res.screen ?? this.screen),
+      map: res.map,
+      dialogOptions: Array.isArray(res.dialogOptions) ? res.dialogOptions : [],
+      targets: Array.isArray(res.targets) ? res.targets : [],
+    };
+  }
+
+  async pathQuery(tile: number): Promise<PathQueryResult> {
+    const res = await this.sendRaw(JSON.stringify({ cmd: 'path_query', tile }), (m) => m.type === 'path');
+    return {
+      ok: Boolean(res.ok),
+      tile: Number(res.tile ?? tile),
+      reachable: Boolean(res.reachable),
+      steps: Number(res.steps ?? -1),
+      ap: Number(res.ap ?? 0),
+    };
+  }
+
+  async performAction(payload: { verb: string; option?: number; code?: number; expectedRevision?: number }): Promise<{ ok: boolean; accepted?: boolean; refused?: boolean; reason?: string; revision: number }> {
+    const res = await this.sendRaw(JSON.stringify({ cmd: 'perform_action', ...payload }), (m) => m.type === 'action_result');
+    if (typeof res.revision === 'number') this.revision = res.revision;
+    return {
+      ok: Boolean(res.ok),
+      accepted: res.accepted,
+      refused: res.refused,
+      reason: res.reason,
+      revision: this.revision,
+    };
+  }
+
+  async executeAction(action: ExecutableAction): Promise<CeExecutionResult> {
+    const revisionBefore = this.revision;
+    const startEvtIdx = this.events.length;
+
+    const readPost = async (): Promise<Record<string, CeReadResult>> => {
+      if (!action.expectedFactKeys.length) return {};
+      const snap = await this.readStateSnapshot(action.expectedFactKeys);
+      return snap.entries;
+    };
+
+    if (!this.capabilities.has('list_actions')) {
+      return {
+        accepted: false,
+        reason: `CE protocol v${this.protocolVersion} lacks list_actions capability for live verb "${action.verb}"`,
+        revisionBefore,
+        revisionAfter: this.revision,
+        events: this.events.slice(startEvtIdx),
+        postTransitionReads: await readPost(),
+      };
+    }
+
+    const actions = await this.listActions(200);
+    if (!actions.ok) {
+      return {
+        accepted: false,
+        refused: true,
+        reason: 'list_actions failed (not in game)',
+        revisionBefore,
+        revisionAfter: this.revision,
+        events: this.events.slice(startEvtIdx),
+        postTransitionReads: await readPost(),
+      };
+    }
+
+    // Match target uniquely by scriptListIndex (sid) or name/tile selector.
+    let target = action.scriptListIndex !== undefined
+      ? actions.targets.find((t) => t.sid === action.scriptListIndex)
+      : undefined;
+    if (!target) {
+      const wantLower = action.targetSelector.toLowerCase();
+      target = actions.targets.find((t) => t.name.toLowerCase() === wantLower || `tile:${t.tile}` === wantLower);
+    }
+
+    if (!target) {
+      return {
+        accepted: false,
+        refused: true,
+        reason: `target "${action.targetSelector}" (sid=${action.scriptListIndex ?? 'none'}) not found on active map "${actions.map ?? 'unknown'}"`,
+        revisionBefore,
+        revisionAfter: this.revision,
+        events: this.events.slice(startEvtIdx),
+        postTransitionReads: await readPost(),
+      };
+    }
+
+    // Center on target if not currently on screen, then re-query click point.
+    let clickPoint = target.at;
+    if (!clickPoint) {
+      await this.sendRaw(`{"cmd":"center","tile":${target.tile}}`, (m) => m.type === 'center');
+      const refreshed = await this.listActions(200);
+      clickPoint = refreshed.targets.find((t) => t.id === target!.id)?.at;
+    }
+
+    if (!clickPoint) {
+      return {
+        accepted: false,
+        refused: true,
+        reason: `target "${target.name}" at tile ${target.tile} is not clickable on screen`,
+        revisionBefore,
+        revisionAfter: this.revision,
+        events: this.events.slice(startEvtIdx),
+        postTransitionReads: await readPost(),
+      };
+    }
+
+    // Click target via normal game rules.
+    const clickRes = await this.sendRaw(
+      `{"cmd":"click","x":${clickPoint[0]},"y":${clickPoint[1]},"button":"left"}`,
+      (m) => m.type === 'action-done',
+      32000,
+    );
+    if (clickRes.type === 'error') {
+      return {
+        accepted: false,
+        refused: true,
+        reason: String(clickRes.message ?? 'click rejected'),
+        revisionBefore,
+        revisionAfter: this.revision,
+        events: this.events.slice(startEvtIdx),
+        postTransitionReads: await readPost(),
+      };
+    }
+
+    // Drive dialogue choices if dialogue opened and choices were planned.
+    await sleepMs(250);
+    if (action.dialogueChoices?.length && this.screen === 'dialog') {
+      for (const choice of action.dialogueChoices) {
+        const live = await this.listActions(200);
+        if (!live.dialogOptions.length) break;
+        const idx = choice.text
+          ? live.dialogOptions.findIndex((o) => o.text.toLowerCase().includes(choice.text!.toLowerCase()))
+          : -1;
+        const optNum = idx >= 0 ? live.dialogOptions[idx].id : 1;
+        await this.performAction({ verb: 'dialog_option', option: optNum });
+        await sleepMs(300);
+      }
+    }
+
+    const postTransitionReads = await readPost();
+    return {
+      accepted: true,
+      revisionBefore,
+      revisionAfter: this.revision,
+      events: this.events.slice(startEvtIdx),
+      postTransitionReads,
+    };
+  }
+
+  async saveCheckpoint(name: string): Promise<{ ok: boolean; revision: number; detail?: string }> {
+    const slot = this.checkpointSlots.get(name) ?? (this.nextCheckpointSlot++ % 10);
+    this.checkpointSlots.set(name, slot);
+    await this.sendRaw(`{"cmd":"slot","slot":${slot}}`, (m) => m.type === 'slot');
+    this.sendFireAndForget('{"cmd":"key","code":320}');
+    await sleepMs(800);
+    return { ok: true, revision: this.revision, detail: `saved checkpoint "${name}" in slot ${slot}` };
+  }
+
+  async loadCheckpoint(name: string): Promise<{ ok: boolean; revision: number; detail?: string }> {
+    const slot = this.checkpointSlots.get(name);
+    if (slot === undefined) {
+      return { ok: false, revision: this.revision, detail: `unknown checkpoint "${name}"` };
+    }
+    await this.sendRaw(`{"cmd":"slot","slot":${slot}}`, (m) => m.type === 'slot');
+    this.sendFireAndForget('{"cmd":"key","code":321}');
+    await sleepMs(1200);
+    return { ok: true, revision: ++this.revision, detail: `loaded checkpoint "${name}" from slot ${slot}` };
+  }
+
+  async restartNewGame(): Promise<{ ok: boolean; revision: number }> {
+    if (this.hooks.onRestart) {
+      return this.hooks.onRestart();
+    }
+    return { ok: false, revision: this.revision };
+  }
+
+  async readStateSnapshot(
+    keys: string[],
+  ): Promise<{ supported: boolean; entries: Record<string, CeReadResult>; droppedEvents: number }> {
+    const entries: Record<string, CeReadResult> = {};
+    if (!this.capabilities.has('read_state')) {
+      for (const k of keys) {
+        entries[k] = await this.readFact(k);
+      }
+      return { supported: false, entries, droppedEvents: 0 };
+    }
+    const cmdLine = JSON.stringify({ cmd: 'read_state', keys });
+    assertInboundFrameSize(cmdLine);
+    try {
+      const res = await this.sendRaw(cmdLine, (m) => m.type === 'state');
+      if (res.type === 'error' || res.ok === false) {
+        for (const k of keys) {
+          entries[k] = { factKey: k, status: 'error', revision: this.revision, detail: res.message ?? 'read_state failed' };
+        }
+        return { supported: true, entries, droppedEvents: Number(res.dropped ?? 0) };
+      }
+      const rev = typeof res.revision === 'number' ? res.revision : ++this.revision;
+      this.revision = rev;
+      for (const k of keys) {
+        const raw = res.entries?.[k];
+        if (!raw || raw.status !== 'ok') {
+          entries[k] = {
+            factKey: k,
+            status: raw?.status === 'absent' || raw?.status === 'unsupported' ? raw.status : 'error',
+            revision: rev,
+            detail: raw?.detail ?? 'entry unavailable',
+          };
+        } else {
+          entries[k] = { factKey: k, status: 'ok', value: raw.value, revision: rev };
+        }
+      }
+      return { supported: true, entries, droppedEvents: Number(res.dropped ?? 0) };
+    } catch (err: any) {
+      for (const k of keys) {
+        entries[k] = { factKey: k, status: 'error', revision: this.revision, detail: err?.message ?? String(err) };
+      }
+      return { supported: true, entries, droppedEvents: 0 };
+    }
+  }
+
+  async close(): Promise<void> {
+    this.socket.destroy();
+    await this.hooks.onClose?.();
+  }
+}
+
+export interface LiveCeLaunchOptions {
+  gameDir: string;
+  engineExe?: string;
+  speed?: number;
+  windowMode?: 'hidden' | 'shown';
+  character?: number;
+}
+
+// Spawns fallout2-ce in hidden windowed mode, enters a new game, and returns a live TcpCeSession.
+export async function launchLiveCeSession(options: LiveCeLaunchOptions): Promise<TcpCeSession> {
+  const gameDir = path.resolve(options.gameDir);
+  // Default to 'shown': opens windowed in the background (HWND_BOTTOM, no focus steal) so the user can watch or focus it.
+  const windowMode = options.windowMode ?? 'shown';
+  const speed = options.speed ?? 1000;
+  const gameExe = path.join(gameDir, 'fallout2-ce.exe');
+  if (options.engineExe && fs.existsSync(options.engineExe)) {
+    fs.copyFileSync(options.engineExe, gameExe);
+  }
+  if (!fs.existsSync(gameExe)) {
+    throw new Error(`fallout2-ce.exe not found in ${gameDir}`);
+  }
+
+  // Never allow fullscreen to ambush the desktop.
+  const cfgPath = path.join(gameDir, 'fallout2.cfg');
+  if (fs.existsSync(cfgPath)) {
+    const cfg = fs.readFileSync(cfgPath, 'utf8');
+    if (/^windowed\s*=\s*0\b/m.test(cfg)) {
+      fs.writeFileSync(cfgPath, cfg.replace(/^windowed\s*=\s*0\b/m, 'windowed=1'));
+    }
+  }
+
+  let child: ChildProcess | undefined;
+  const server = net.createServer();
+  const socketPromise = new Promise<net.Socket>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timed out waiting for fallout2-ce TCP connection')), 20000);
+    server.once('connection', (sock) => {
+      clearTimeout(timer);
+      resolve(sock);
+    });
+    server.once('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as net.AddressInfo).port;
+
+  child = spawn(gameExe, [`--test-agent=${port}`, `--test-window=${windowMode}`], {
+    cwd: gameDir,
+    env: windowMode === 'hidden' ? { ...process.env, SDL_AUDIODRIVER: 'dummy' } : process.env,
+  });
+
+  const sock = await socketPromise;
+  const session = new TcpCeSession(sock, {
+    onClose: () => {
+      try {
+        child?.kill();
+      } catch {}
+      try {
+        server.close();
+      } catch {}
+    },
+  });
+
+  try {
+    if (!(await session.waitForScreen('main-menu', 15000))) {
+      throw new Error(`CE never reached main-menu (screen=${session.currentScreen})`);
+    }
+    await sleepMs(1500);
+    session.sendFireAndForget(`{"cmd":"key","code":${'n'.charCodeAt(0)}}`);
+    await sleepMs(2500);
+    for (let i = 0; i < (options.character ?? 0); i++) {
+      session.sendFireAndForget('{"cmd":"key","code":333}');
+      await sleepMs(600);
+    }
+    session.sendFireAndForget(`{"cmd":"key","code":${'t'.charCodeAt(0)}}`);
+    if (!(await session.waitForScreen('field', 15000))) {
+      throw new Error(`CE never reached field (screen=${session.currentScreen})`);
+    }
+    session.sendFireAndForget(`{"cmd":"speed","percent":${speed}}`);
+    await sleepMs(500);
+    await session.markLoaded();
+    await session.hello();
+    return session;
+  } catch (err) {
+    await session.close();
+    throw err;
+  }
+}

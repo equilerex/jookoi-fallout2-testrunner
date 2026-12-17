@@ -2,7 +2,7 @@
 
 Commands and step fields are in `USAGE.md`. This is how to decide what to write.
 
-For a campaign-length route, use the `f2-campaign-route-planning` skill and keep two linked plans: a campaign map across quest arcs and locations, followed by focused town/transition sections. Earn a real checkpoint at each meaningful quest or town boundary so the sections can run independently and still join into the full journey. Keep the main story path central; include optional activities only for prerequisites or a named survival need. Blind map sweeps are later stress tests, not the first story-route trial. The working campaign map belongs in `specs/campaign/main-quest-map.md`.
+For a campaign-length route, use the [f2-campaign-route-planning skill](.agents/skills/f2-campaign-route-planning/SKILL.md).
 
 ## Pick the kind of test
 
@@ -32,7 +32,7 @@ Normally a player earns the right to be somewhere. Do not teleport into it. Orde
 
 ## Forcing a chance outcome
 
-Do not repeat a chance test until it happens. Change the odds once. Stealing: a low Luck makes getting caught likely.
+Do not blindly repeat a chance test until it happens. First establish whether failure permits a retry, whether odds or state change, and what each attempt costs. Use a bounded attempt/time/risk budget, and stop on permanent lockout or unacceptable cost. Change the odds or choose an alternative method when possible. For example, stealing may become more likely to fail with low Luck.
 
 Unresolved: lowering Luck from a `setup.script`. Tried on CE: `set_critter_stat(dude_obj, 6, 1)` raised Luck from 5 to 6 (it adds the amount), `set_critter_stat(dude_obj, 6, 1 - get_critter_stat(dude_obj, 6))` and `set_pc_base_stat(6, 1)` left it at 6. Next to try: a character made with Luck 1 at creation (a `start --character` build), or `set_pc_extra_stat`. Until then, a chance test needs a character built for it.
 
@@ -57,7 +57,7 @@ Keep three signals separate:
 | Combat | `combat-start`, an attack by the player, `combat-end`, survival, and the requested fight result | entering combat, an enemy attack, or the combat screen disappearing alone |
 | Quest goal | current GVAR/MVAR (or relevant object state) read back as the goal value | seeing a variable write once if later scripts may overwrite it |
 
-`action-done` only says the engine's click action finished; inspect its `reason`, start/end tile, screen, and target state. If the tile changed but the intended state did not, classify it as movement. After a confirmed door effect, never click the door again as a retry. Retry only after a state change makes the next attempt meaningfully different. If the current build cannot read an outcome, report it as unknown rather than successful.
+`action-done` only says the engine's click action finished; inspect its `reason`, start/end tile, screen, and target state. If the tile changed but the intended state did not, classify it as movement. After a confirmed door effect, never click the door again as a retry. For deterministic failures, retry only after a meaningful state change; for repeatable random failures, use a bounded budget only when the mechanic permits it. If the current build cannot read an outcome, report it as unknown rather than successful.
 
 ## Which results to trust
 

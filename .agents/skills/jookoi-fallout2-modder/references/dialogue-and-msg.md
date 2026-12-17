@@ -83,7 +83,7 @@ CE falls back to English if the configured localized file is absent. If the loca
 
 Both engines implement this condition in `giq_option` (`fallout2-ce/src/interpreter_extra.cc:3958-4018`; original `fallout2-re/src/int/support/intextra.c:5141-5215`).
 
-The API matrix marks `using_skill`, `roll_vs_skill`, `do_check`, and `is_success` as available in both engines. `skill_contest` and `roll_dice` are registered names but unimplemented stubs in CE and the original engine; both report `SCRIPT_ERROR_NOT_IMPLEMENTED` and push `0`. The validator now reports those calls as unsupported. `skill_contest` given critters, as its signature asks, stops the script with `integer expected` (verified on CE).
+The API matrix marks `using_skill`, `roll_vs_skill`, `do_check`, and `is_success` as available in both engines. Note that `roll_vs_skill` returned `0` without rolling when called from a global/setup script (no script ID) in fork testing; official CE behavior for that case is not yet verified. `skill_contest` and `roll_dice` are registered names but unimplemented stubs in CE and the original engine; both report `SCRIPT_ERROR_NOT_IMPLEMENTED` and push `0`. The validator now reports those calls as unsupported. `skill_contest` given critters, as its signature asks, stops the script with `integer expected` (verified on CE).
 
 ## Barter modifiers
 

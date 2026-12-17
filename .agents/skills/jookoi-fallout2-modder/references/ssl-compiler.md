@@ -64,7 +64,7 @@ Run it in the folder of the `.ssl` and give the bare file name. A path with a fo
 | `-l` | No logo |
 | `-p` | Run the preprocessor. Needed for `#define` and `#include` |
 | `-P` | Preprocess only. Writes `name.preprocessed.ssl` beside the source. Good for seeing macro results |
-| `-I<dir>` | Add an include folder. No space |
+| `-I<dir>` | Add an include folder. No space. Required for sfall headers (`sfall.h`, `define_lite.h`) |
 | `-o <path>` | Output path, after the source name |
 | `-m<name>[=<v>]` | Predefine a macro |
 | `-s` | Short-circuit for plain `and` and `or`. Do not assume it |
@@ -98,6 +98,7 @@ Constant folding changes nothing visible. Do not use `-O3`. `-O0` is for rebuild
 | `dude_obj()` | Error | `dude_obj` |
 | `a && b`, `a \|\| b`, `!a`, `a <> b` | Not SSL | `and`, `or`, `not`, `!=` |
 | `a or b and c` read as C | It is `(a or b) and c` | Brackets |
+| `TRAIT_TRAIT` or `PCSTAT_experience` | Undefined in standard sfall/vanilla headers | Use `2` |
 | `x < y < z`, `a == b == c` | Syntax error | Two comparisons joined by `and` |
 | `a mod b` | Not an operator | `a % b` |
 | `5 / 2` expecting 2.5 | `2`. Integer division | `5 / 2.0` |

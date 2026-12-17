@@ -55,6 +55,14 @@
     <label class="switch"><span>Only isolated</span><input id="isolated" type="checkbox" role="switch"></label>
   </section>
 
+  <section class="panel" id="dialog-panel" hidden>
+    <h3 title="Reads the compiled dialog code of each script">Dialog options</h3>
+    <p class="dim">Show scripts with an option gated on this intelligence (≥ minimum, ≤ maximum):</p>
+    <div id="dialog-iq" class="proc-bar"></div>
+    <input id="dialog-text" class="proc-find" type="search" placeholder="Condition contains… (karma, global_var, a name)" aria-label="Condition contains">
+    <label class="switch" title="Only scripts where some line, option or change depends on a condition"><span>Only conditional dialog</span><input id="dialog-conditional" type="checkbox" role="switch"></label>
+  </section>
+
   <section class="panel">
     <h3>Selection</h3>
     <label class="switch" title="Selecting a node also follows the connections of what it connects to, until the trail ends. Stops at things half the game shares."><span>Interconnected</span><input id="linked" type="checkbox" role="switch" checked></label>

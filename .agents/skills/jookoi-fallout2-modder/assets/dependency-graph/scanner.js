@@ -167,6 +167,15 @@
       if (conditions) entry.when = conditions;
       (found[list] || (found[list] = [])).push(entry);
     };
+    const addRaw = (list, entry) => {
+      const found = out[current] || (out[current] = {});
+      (found[list] || (found[list] = [])).push(entry);
+    };
+    const blockStarts = {};
+    const markBlock = (procName, off) => {
+      if (!procName || off === null || off === undefined) return;
+      (blockStarts[procName] || (blockStarts[procName] = new Set())).add(off);
+    };
     const pop = () => stack.pop();
     const negate = (value) => ({ text: "not (" + text(value) + ")", negated: value });
 
@@ -174,6 +183,7 @@
       const [offset, op, operand] = code[k];
       while (next < procs.length && procs[next].body <= offset) {
         current = procs[next++].name;
+        markBlock(current, procs[next - 1].body);
         stack = []; guards = []; joins = [];
       }
       if (current === null) continue;
@@ -190,18 +200,25 @@
       else if (op === 0x802f || op === 0x8030) {
         const condition = pop(), target = number(pop());
         if (target === null) { stack = []; continue; }
+        markBlock(current, target);
+        if (code[k + 1]) markBlock(current, code[k + 1][0]);
+        addRaw("branches", { offset, target, condition: text(condition) });
         if (code[k + 1] && code[k + 1][1] === 0x801a) {
           const or = condition && condition.negated;
           joins.push({ at: target, left: or || condition, operator: or ? "or" : "and" });
         } else guards.push({ condition, until: target });
       } else if (op === 0x8004) {
         const end = number(pop()), last = guards[guards.length - 1];
+        if (end !== null) {
+          markBlock(current, end);
+          if (code[k + 1]) markBlock(current, code[k + 1][0]);
+        }
         if (end !== null && last && last.until === offset + 2 && end > last.until) guards[guards.length - 1] = { condition: negate(last.condition), until: end };
       } else if (op === 0x8005) {
         const called = number(pop()), argc = number(pop()) || 0;
         stack.length = Math.max(0, stack.length - argc);
         const name = procNames[called];
-        if (name) add("calls", { to: name });
+        if (name) add("calls", { to: name, offset });
         stack.push({ text: (name || "?") + "()" });
       } else if (op === O_FETCH || op === O_SWAPA) {
         const at = pop();
@@ -210,7 +227,11 @@
         /* a variable exported by another script, named by the string just pushed */
         const name = pop();
         stack.push({ text: name ? name.text.replace(/^"|"$/g, "") : "?" });
-      } else if (op === O_STORE || op === 0x8013 || op === 0x8015) { pop(); pop(); }
+      } else if (op === O_STORE || op === 0x8013 || op === 0x8015) {
+        const val = pop(), dst = pop();
+        const kind = op === O_STORE ? "frame" : op === 0x8013 ? "script" : "export";
+        add("writes", { offset, kind, target: text(dst), value: text(val) });
+      }
       else if (op === O_DUP) stack.push(stack[stack.length - 1]);
       else if (op === 0x8018) { const a = pop(), b = pop(); stack.push(a, b); }
       else if (op === 0x801a || op === 0x800d) pop();
@@ -237,9 +258,18 @@
             if (at.iq !== undefined) entry.iq = number(args[at.iq]);
           }
           add(list, entry);
-        } else if (EFFECT.test(name)) add("effects", { do: name, args: args.map(text) });
+        } else if (EFFECT.test(name)) {
+          const mapped = args.map(text);
+          add("effects", { do: name, args: mapped, offset });
+          if (name === "set_global_var" || name === "set_local_var" || name === "set_map_var") {
+            add("writes", { offset, kind: name.slice(4, -4), target: mapped[0] ?? "?", value: mapped[1] ?? "?" });
+          }
+        }
         if (effect[1]) stack.push({ text: args.length ? name + "(" + args.map(text).join(", ") + ")" : name });
       } else if (op !== 0x800c && op !== 0x8000 && op !== 0x8002 && op !== 0x8003) stack = [];
+    }
+    for (const [procName, starts] of Object.entries(blockStarts)) {
+      if (out[procName]) out[procName].blocks = [...starts].sort((a, b) => a - b);
     }
     return out;
   }

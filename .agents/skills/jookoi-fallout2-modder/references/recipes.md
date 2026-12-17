@@ -34,6 +34,18 @@ When a procedure never runs, verify the object's assigned script and `scripts.ls
 
 If the quest name appears but its status does not change, compare the script's GVAR write with the exact GAM row and state values in `quests.txt` before editing the label.
 
+## Spawn a quick test fight
+
+Useful when testing combat hooks, AI weapon selection, or damage formulas in a throwaway save:
+
+1. Assign teams with `critter_add_trait(critter, 1, 6, team)` (object trait `1`, `OBJECT_TEAM_NUM = 6`).
+2. Trigger combat on the next tick with `attack_setup(attacker, target)`.
+
+Handy vanilla PIDs for test scripts:
+
+- Critters: Tough Thug `16777246`, Raider `16777454`, Deathclaw `16777224`, Giant Ant `16777598`
+- Items: Combat Knife `236`, Sharpened Spear `280`, .223 Pistol `241`
+
 ## Scope and evidence
 
 For either task, report the files changed, checks run, unresolved warnings, and any behavior that still needs a game test. Include file and message/script IDs where useful. After fixing a reported issue, rerun the affected check across the full relevant scope and refresh the report.

@@ -39,6 +39,9 @@ let selected = null, focus = null, history = [];
 let remembered = false, searchTimer = null;
 let groups = [], shape = "", labels = null, location_ = "", pathStart = null, chain = null;
 const hiddenKinds = new Set(), hiddenRelations = new Set();
+/* Dialog option filters: scripts whose options need these IQ values, or whose conditions mention a text. */
+const dialogIq = new Set();
+let dialogInfo = new Map();
 /* Too many to draw at once; shown for the selected node, or all via the toggle. */
 const ON_DEMAND = new Set(["calls", "reads", "sets", "has script"]);
 /* What actually moves a story along. Places are only used when no such route exists. */
@@ -91,6 +94,9 @@ function load(result, keepCard, isExample) {
   }
   hiddenKinds.clear();
   hiddenRelations.clear();
+  dialogIq.clear();
+  byId("dialog-text").value = "";
+  byId("dialog-conditional").checked = false;
   ON_DEMAND.forEach((r) => hiddenRelations.add(r));
   selected = focus = pathStart = chain = null;
   location_ = "";
@@ -236,13 +242,14 @@ function apply() {
   const problems = byId("problems").checked, isolated = byId("isolated").checked;
   const steps = focus ? walk(focus.id, focus.depth, undefined, focus.depth > 1 ? STORY : undefined) : null;
   const scope = chain ? new Set(chain.ids) : steps ? new Set(steps.keys()) : null;
+  const dialogScope = !scope ? dialogMatches() : null;
   const near = !scope && selected ? (byId("linked").checked ? new Set(walk(selected, Number(chosen("reach")), undefined, LINKED).keys()) : neighborhood(selected, 1)) : null;
   const place_ = location_ && !scope ? around(location_) : null;
   const visible = new Set(data.nodes.filter((node) => (scope ? scope.has(node.id)
-    : (!place_ || place_.has(node.id)) && !hiddenKinds.has(node.kind) && !(problems && !statusColor(node)) && !(isolated && links.get(node.id).length > 0))).map((n) => n.id));
+    : (!place_ || place_.has(node.id)) && !hiddenKinds.has(node.kind) && !(problems && !statusColor(node)) && !(isolated && links.get(node.id).length > 0) && (!dialogScope || dialogScope.has(node.id)))).map((n) => n.id));
 
   /* a different set of nodes gets its own layout, so filtering shows structure instead of holes */
-  const next = chain ? "chain " + chain.ids.join() : focus ? "focus " + focus.id + " " + focus.depth : [...hiddenKinds, problems, isolated, location_].join();
+  const next = chain ? "chain " + chain.ids.join() : focus ? "focus " + focus.id + " " + focus.depth : [...hiddenKinds, problems, isolated, location_, dialogScope && dialogScope.size, ...dialogIq, byId("dialog-text").value, byId("dialog-conditional").checked].join();
   const moved = next !== shape && !(shape === "" && !scope && visible.size === data.nodes.length);
   const shown = () => data.nodes.filter((n) => visible.has(n.id));
   if (moved) {
@@ -321,6 +328,7 @@ function setView(name) {
   const view = VIEWS[name];
   hiddenKinds.clear();
   hiddenRelations.clear();
+  clearDialogFilters();
   ON_DEMAND.forEach((r) => hiddenRelations.add(r));
   if (view.kinds) for (const node of data.nodes) if (!view.kinds.includes(node.kind)) hiddenKinds.add(node.kind);
   view.relations.forEach((r) => hiddenRelations.add(r));
@@ -410,6 +418,8 @@ function reveal(id) {
     /* drop whichever filter would leave the wanted node invisible */
     if (!statusColor(node)) byId("problems").checked = false;
     if (links.get(id).length) byId("isolated").checked = false;
+    const scope = dialogMatches();
+    if (scope && !scope.has(id)) clearDialogFilters();
     if (location_ && !around(location_).has(id)) location_ = byId("location").value = "";
   }
   select(id);
@@ -432,11 +442,72 @@ function toggleRow(container, name, count, color, hidden) {
   container.append(row);
 }
 
+/* Per script: which IQ values gate its options, and the text of every condition it uses. */
+function readDialogInfo() {
+  dialogInfo = new Map();
+  for (const node of data.nodes) {
+    if (node.kind !== "script" || !node.props.procedures) continue;
+    const info = { iq: new Set(), conditions: "", conditional: false };
+    for (const procedure of Object.values(node.props.procedures)) {
+      for (const part of ["replies", "options", "effects", "calls"]) for (const entry of procedure[part] || []) {
+        if (entry.when) { info.conditional = true; info.conditions += " " + entry.when.join(" ").toLowerCase(); }
+        if (part === "options" && entry.iq !== undefined && entry.iq !== null) info.iq.add(entry.iq);
+      }
+    }
+    dialogInfo.set(node.id, info);
+  }
+}
+
+const dialogActive = () => dialogIq.size > 0 || byId("dialog-text").value.trim() !== "" || byId("dialog-conditional").checked;
+
+/* Scripts that match the dialog filters, plus the people, maps and other things attached to them. Null when no filter is on. */
+function dialogMatches() {
+  if (!dialogActive()) return null;
+  const text = byId("dialog-text").value.trim().toLowerCase(), conditional = byId("dialog-conditional").checked;
+  const hit = new Set();
+  for (const [id, info] of dialogInfo) {
+    if (dialogIq.size && ![...dialogIq].some((value) => info.iq.has(value))) continue;
+    if (conditional && !info.conditional) continue;
+    if (text && !info.conditions.includes(text)) continue;
+    hit.add(id);
+  }
+  const scope = new Set(hit);
+  for (const id of hit) for (const link of links.get(id)) {
+    const other = otherEnd(link, id);
+    if (!isHub(other) && nodes.get(other).kind !== "message-file") scope.add(other);
+  }
+  return scope;
+}
+
+function clearDialogFilters() {
+  dialogIq.clear();
+  byId("dialog-text").value = "";
+  byId("dialog-conditional").checked = false;
+  buildDialogFilters();
+}
+
+function buildDialogFilters() {
+  const counts = new Map();
+  for (const info of dialogInfo.values()) for (const value of info.iq) counts.set(value, (counts.get(value) || 0) + 1);
+  const chips = byId("dialog-iq");
+  chips.replaceChildren();
+  byId("dialog-panel").hidden = !dialogInfo.size;
+  for (const [value, count] of [...counts].sort((a, b) => a[0] - b[0])) {
+    const chip = make("button", "chip" + (dialogIq.has(value) ? " on" : ""), iqLabel(value) + " · " + count);
+    chip.title = count + " scripts have an option shown only at " + iqLabel(value).replace("IQ ", "intelligence ");
+    chip.onclick = () => { dialogIq.has(value) ? dialogIq.delete(value) : dialogIq.add(value); chip.classList.toggle("on"); apply(); };
+    chips.append(chip);
+  }
+  if (!counts.size) chips.append(make("span", "dim", "No IQ-gated options found."));
+}
+
 function buildFilters() {
   const notes = data.coverage.filter((c) => c.notice);
   byId("notice").textContent = notes.map((c) => c.detail).join(" ");
   byId("notice").hidden = !notes.length;
   const tally = (list, key) => list.reduce((m, item) => m.set(item[key], (m.get(item[key]) || 0) + 1), new Map());
+  readDialogInfo();
+  buildDialogFilters();
   byId("kinds").replaceChildren();
   for (const [kind, count] of tally(data.nodes, "kind")) toggleRow(byId("kinds"), kind, count, KINDS[kind], hiddenKinds);
   byId("relations").replaceChildren();
@@ -563,6 +634,147 @@ function showChain(box) {
   });
 }
 
+/* What each procedure of a script does: lines said, options offered (with IQ gate and reaction), changes, calls, and the conditions for each. */
+const procedureView = { mode: "flow", text: "", show: new Set(["replies", "options", "effects", "calls"]), conditional: false, iq: false };
+/* A negative number in giq_option means "at most that intelligence". */
+const iqLabel = (value) => (value < 0 ? "IQ ≤ " + -value : "IQ ≥ " + value);
+const PROCEDURE_PARTS = [["replies", "Says"], ["options", "Offers"], ["effects", "Changes"], ["calls", "Calls"]];
+
+function showProcedures(box, node, procedures) {
+  /* message ids → text, from the message files this script uses */
+  const texts = new Map();
+  for (const link of links.get(node.id)) if (link.from === node.id && link.relation === "uses message file") for (const [id, text] of nodes.get(link.to).lines || []) if (!texts.has(id)) texts.set(id, text);
+  const said = (id, expression) => (id === null || id === undefined ? "(" + (expression || "computed") + ")" : texts.has(id) ? "“" + texts.get(id) + "”" : "line " + id + " (text not found)");
+
+  const names = Object.keys(procedures).sort((a, b) => {
+    const weight = (n) => (procedures[n].replies || procedures[n].options ? 0 : procedures[n].effects ? 1 : 2);
+    return weight(a) - weight(b) || a.localeCompare(b);
+  });
+  const head = make("h3", "", "Procedures (" + names.length + ")");
+  const bar = make("div", "proc-bar");
+  const find = make("input", "proc-find");
+  find.type = "search";
+  find.placeholder = "Filter text, condition, name";
+  find.value = procedureView.text;
+  find.setAttribute("aria-label", "Filter procedures");
+  const list = make("div", "proc-list");
+  const chip = (label, on, flip, title) => {
+    const b = make("button", "chip" + (on() ? " on" : ""), label);
+    if (title) b.title = title;
+    b.onclick = () => { flip(); b.classList.toggle("on", on()); draw(); };
+    return b;
+  };
+  const filters = make("div", "proc-filters");
+  const modes = make("div", "proc-modes");
+  for (const [mode, label, title] of [["flow", "Flow", "Follow the options from the start of the conversation. Each option opens the procedure it leads to."], ["list", "List", "Every procedure on its own, with filters"]]) {
+    const b = make("button", "chip" + (procedureView.mode === mode ? " on" : ""), label);
+    b.title = title;
+    b.onclick = () => { procedureView.mode = mode; for (const m of modes.children) m.classList.toggle("on", m === b); filters.hidden = mode === "flow"; draw(); };
+    modes.append(b);
+  }
+  filters.hidden = procedureView.mode === "flow";
+  bar.append(modes, filters);
+  filters.append(find);
+  for (const [part, label] of PROCEDURE_PARTS) filters.append(chip(label, () => procedureView.show.has(part), () => (procedureView.show.has(part) ? procedureView.show.delete(part) : procedureView.show.add(part))));
+  filters.append(
+    chip("Only conditional", () => procedureView.conditional, () => (procedureView.conditional = !procedureView.conditional), "Hide entries that always happen"),
+    chip("IQ gated", () => procedureView.iq, () => (procedureView.iq = !procedureView.iq), "Only options that need a minimum intelligence"),
+  );
+
+  const row = (kind, entry) => {
+    const item = make("div", "proc-row " + kind);
+    const when = entry.when ? entry.when.join(" and ") : "";
+    let main = "";
+    if (kind === "replies") main = said(entry.msg, entry.msg_expression);
+    else if (kind === "options") {
+      main = said(entry.msg, entry.msg_expression);
+      const tags = [];
+      if (entry.iq !== undefined && entry.iq !== null) tags.push(iqLabel(entry.iq));
+      if (entry.reaction) tags.push(entry.reaction);
+      item.append(make("span", "proc-main", main));
+      if (tags.length) item.append(make("span", "proc-tag" + (entry.iq !== undefined && entry.iq !== null ? " iq" : ""), tags.join(" · ")));
+      if (entry.to) item.append(make("span", "proc-to", "→ " + entry.to));
+      else item.append(make("span", "proc-to dim", "→ ends dialog"));
+      if (when) item.append(make("div", "proc-when", "if " + when));
+      return item;
+    } else if (kind === "effects") main = entry.do + "(" + entry.args.join(", ") + ")";
+    else main = entry.to + "()";
+    item.append(make("span", "proc-main", main));
+    if (when) item.append(make("div", "proc-when", "if " + when));
+    return item;
+  };
+
+  /* Conversation as a tree: an option opens the procedure it jumps to; a procedure already shown links back. */
+  const flow = () => {
+    const shownAt = new Map();
+    const hasDialog = (n) => procedures[n] && (procedures[n].replies || procedures[n].options);
+    const jump = (name) => {
+      if (shownAt.has(name)) {
+        const back = make("button", "link proc-back", "↩ " + name + " (shown above)");
+        back.onclick = () => { for (let up = shownAt.get(name); up && up !== list; up = up.parentElement) if (up.tagName === "DETAILS") up.open = true; shownAt.get(name).scrollIntoView({ block: "center" }); };
+        return back;
+      }
+      const wrap = make("div", "proc-nest");
+      wrap.append(block(name));
+      return wrap;
+    };
+    const block = (name) => {
+      const entry = procedures[name], card = make("details", "proc");
+      card.open = true;
+      shownAt.set(name, card);
+      card.append(make("summary", "", name));
+      for (const part of ["replies", "effects"]) for (const e of entry[part] || []) card.append(row(part, e));
+      for (const e of entry.options || []) {
+        card.append(row("options", e));
+        if (e.to && procedures[e.to]) card.append(jump(e.to));
+      }
+      for (const e of entry.calls || []) {
+        card.append(row("calls", e));
+        if (hasDialog(e.to) && !shownAt.has(e.to)) card.append(jump(e.to));
+      }
+      return card;
+    };
+    const reached = new Set();
+    for (const entry of Object.values(procedures)) for (const e of [...(entry.options || []), ...(entry.calls || [])]) if (e.to) reached.add(e.to);
+    const roots = names.filter((n) => n === "talk_p_proc").concat(names.filter((n) => n !== "talk_p_proc" && !reached.has(n) && hasDialog(n)));
+    for (const name of roots) if (!shownAt.has(name)) list.append(block(name));
+    /* what is left is only reachable through a loop */
+    for (const name of names) if (!shownAt.has(name) && hasDialog(name)) list.append(block(name));
+    if (!list.children.length) list.append(make("p", "dim", "No dialog found in this script. Switch to List."));
+  };
+
+  const draw = () => {
+    if (procedureView.mode === "flow") { list.replaceChildren(); return flow(); }
+    procedureView.text = find.value;
+    const needle = find.value.trim().toLowerCase();
+    list.replaceChildren();
+    let shown = 0;
+    for (const name of names) {
+      const entries = [];
+      for (const [part] of PROCEDURE_PARTS) {
+        if (!procedureView.show.has(part)) continue;
+        for (const entry of procedures[name][part] || []) {
+          if (procedureView.conditional && !entry.when) continue;
+          if (procedureView.iq && !(part === "options" && entry.iq !== undefined && entry.iq !== null)) continue;
+          const el = row(part, entry);
+          if (needle && !(name.toLowerCase().includes(needle) || el.textContent.toLowerCase().includes(needle))) continue;
+          entries.push(el);
+        }
+      }
+      if (!entries.length) continue;
+      shown++;
+      const card = make("details", "proc");
+      card.open = true;
+      card.append(make("summary", "", name + " (" + entries.length + ")"), ...entries);
+      list.append(card);
+    }
+    if (!shown) list.append(make("p", "dim", "Nothing matches these filters."));
+  };
+  find.oninput = draw;
+  draw();
+  box.append(head, bar, list);
+}
+
 function showDetails(query) {
   const box = byId("details");
   box.replaceChildren();
@@ -588,10 +800,7 @@ function showDetails(query) {
   for (const [key, value] of Object.entries(node.props)) if (value !== undefined && value !== "") {
     const p = make("p", "prop");
     if (typeof value === "object") {
-      /* nested data, such as what each procedure does and when */
-      const details = make("details", "prop");
-      details.append(make("summary", "", key.replace(/_/g, " ")), make("pre", "", JSON.stringify(value, null, 1)));
-      box.append(details);
+      if (key === "procedures") showProcedures(box, node, value);
       continue;
     }
     p.append(make("b", "", key.replace(/_/g, " ") + " "), String(value));
@@ -925,6 +1134,9 @@ byId("hide-unused").onchange = () => {
   apply();
 };
 byId("isolated").onchange = apply;
+byId("dialog-conditional").onchange = apply;
+let dialogTimer = null;
+byId("dialog-text").oninput = () => { clearTimeout(dialogTimer); dialogTimer = setTimeout(apply, 250); };
 byId("fit").onclick = fit;
 byId("linked").onchange = byId("reach").onchange = apply;
 byId("leave-focus").onclick = () => setFocus(null);

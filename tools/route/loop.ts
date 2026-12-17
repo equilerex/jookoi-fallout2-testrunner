@@ -1,0 +1,441 @@
+// Phase 3: Live observe-execute-repair-replay loop using CE protocol v2.
+
+import type { Spec } from '../spec.ts';
+import type { CeCapabilities, CeReadResult, CeSession, ExecutableAction } from './ce-control.ts';
+import { evaluatePredicate, fromJsonPredicate } from './predicate.ts';
+import {
+  exportReplaySpec,
+  verifyExecutionProof,
+  type DivergenceRecord,
+  type ExportableStepInfo,
+  type ProofRecord,
+} from './proof.ts';
+import {
+  ROUTE_SCHEMA_VERSION,
+  type ActionRecord,
+  type OutcomeRecord,
+  type PlannedActionStep,
+  type PredicateExpr,
+  type RouteRequest,
+  type WorkspaceIndex,
+} from './schema.ts';
+import { buildInitialState, extractPredicateFacts, searchRoutes } from './search.ts';
+
+export type LiveRunStatus =
+  | 'replayed'
+  | 'verified-once'
+  | 'needs-observation'
+  | 'blocked'
+  | 'budget-exhausted'
+  | 'failed';
+
+export interface ProbeRecord {
+  factKey: string;
+  status: CeReadResult['status'];
+  value?: number | string | boolean;
+  revision: number;
+  detail?: string;
+}
+
+export interface LiveRunResult {
+  version: typeof ROUTE_SCHEMA_VERSION;
+  status: LiveRunStatus;
+  goalId: string;
+  goalPredicate: PredicateExpr;
+  capabilities: CeCapabilities;
+  probes: ProbeRecord[];
+  proofs: ProofRecord[];
+  divergences: DivergenceRecord[];
+  repairs: number;
+  replaySpec?: Spec;
+  replayProofs: ProofRecord[];
+  stats: {
+    expansions: number;
+    elapsedMs: number;
+  };
+  stopReason: string;
+}
+
+export interface LiveLoopOptions {
+  request?: RouteRequest;
+  goalId?: string;
+  maxRepairs?: number;
+  maxProbes?: number;
+  skipReplay?: boolean;
+}
+
+function extractFactKeysFromAssumptions(assumptions: string[]): string[] {
+  const keys = new Set<string>();
+  for (const text of assumptions) {
+    const m = /^unknown\s+([a-z]+:[^\s,;)]+)/.exec(text.trim());
+    if (m) keys.add(m[1]);
+  }
+  return [...keys];
+}
+
+function findActionOutcome(
+  index: WorkspaceIndex,
+  actionId: string,
+  outcomeId: string,
+): { action?: ActionRecord; outcome?: OutcomeRecord } {
+  const action = index.actions.find((a) => a.id === actionId);
+  const outcome = action?.outcomes.find((o) => o.id === outcomeId);
+  return { action, outcome };
+}
+
+function scriptIndexForAction(index: WorkspaceIndex, action?: ActionRecord): number | undefined {
+  if (!action) return undefined;
+  if (action.targetSelector.startsWith('script-index:')) {
+    const n = Number(action.targetSelector.slice('script-index:'.length));
+    return Number.isFinite(n) ? n : undefined;
+  }
+  return index.owners[action.targetSelector]?.scriptListIndex;
+}
+
+function stateKeyForTriple(state: Record<string, number | string | boolean>, keys: string[]): string {
+  return keys.sort().map((k) => `${k}=${k in state ? JSON.stringify(state[k]) : '?'}`).join('|');
+}
+
+export async function runLiveLoop(
+  index: WorkspaceIndex,
+  ce: CeSession,
+  options: LiveLoopOptions = {},
+): Promise<LiveRunResult> {
+  const startMs = Date.now();
+  const maxRepairs = options.maxRepairs ?? 5;
+  const maxProbes = options.maxProbes ?? 16;
+
+  const capabilities = await ce.hello();
+
+  // Resolve target goal predicate.
+  let goalId = options.goalId ?? 'goal:requested';
+  let goalPredicate: PredicateExpr;
+  if (options.request?.goal) {
+    goalPredicate = fromJsonPredicate(options.request.goal);
+  } else {
+    const selectedGoal = options.goalId
+      ? index.goals.find((g) => g.id === options.goalId)
+      : index.goals[0];
+    if (!selectedGoal) {
+      throw new Error(options.goalId ? `no goal matching "${options.goalId}"` : 'no goals indexed and no request.goal provided');
+    }
+    goalId = selectedGoal.id;
+    goalPredicate = selectedGoal.predicate;
+  }
+
+  const goalFactKeys = [...extractPredicateFacts(goalPredicate)];
+  const liveState: Record<string, number | string | boolean> = buildInitialState(index, options.request);
+  const probedKeys = new Set<string>();
+  const probes: ProbeRecord[] = [];
+  const proofs: ProofRecord[] = [];
+  const divergences: DivergenceRecord[] = [];
+  const bannedOutcomes = new Set<string>(); // `${actionId}::${outcomeId}` invalidated by divergence
+  const failedTriples = new Set<string>();
+  const verifiedSteps: ExportableStepInfo[] = [];
+
+  let totalExpansions = 0;
+  let repairs = 0;
+  let proofSeq = 0;
+  let stopReason = 'in-progress';
+  let verifiedOnce = false;
+
+  // Build a working copy of index with banned outcomes filtered out when replanning.
+  const workingIndex = (): WorkspaceIndex => ({
+    ...index,
+    actions: index.actions.map((a) => ({
+      ...a,
+      outcomes: a.outcomes.filter((o) => !bannedOutcomes.has(`${a.id}::${o.id}`)),
+    })),
+  });
+
+  while (repairs <= maxRepairs) {
+    // Check if goal is already satisfied in live observed state.
+    if (evaluatePredicate(goalPredicate, (k) => liveState[k]) === 'true') {
+      verifiedOnce = true;
+      stopReason = 'goal-verified';
+      break;
+    }
+
+    const searchReq: RouteRequest = {
+      version: ROUTE_SCHEMA_VERSION,
+      start: {
+        checkpoint: 'live-observed',
+        state: { ...liveState },
+      },
+      goal: options.request?.goal,
+      forbidden: options.request?.forbidden,
+      policy: options.request?.policy,
+      limits: options.request?.limits,
+    };
+
+    const searchRes = searchRoutes(workingIndex(), {
+      request: searchReq,
+      goalId: options.request?.goal ? undefined : goalId,
+      topK: 3,
+    });
+    totalExpansions += searchRes.stats.expansions;
+
+    if (searchRes.candidates.length === 0) {
+      stopReason = searchRes.stopReason;
+      return {
+        version: ROUTE_SCHEMA_VERSION,
+        status: searchRes.status === 'budget-exhausted' ? 'budget-exhausted' : 'blocked',
+        goalId,
+        goalPredicate,
+        capabilities,
+        probes,
+        proofs,
+        divergences,
+        repairs,
+        replayProofs: [],
+        stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs },
+        stopReason,
+      };
+    }
+
+    const candidate = searchRes.candidates[0];
+
+    // If top candidate has unprobed unknown guards, resolve them via protocol v2 reads before acting!
+    if (candidate.speculative && probes.length < maxProbes) {
+      const unknownKeys = extractFactKeysFromAssumptions(candidate.assumptions).filter((k) => !probedKeys.has(k));
+      if (unknownKeys.length > 0) {
+        for (const key of unknownKeys) {
+          if (probes.length >= maxProbes) break;
+          probedKeys.add(key);
+          const read = await ce.readFact(key);
+          probes.push({
+            factKey: key,
+            status: read.status,
+            value: read.value,
+            revision: read.revision,
+            detail: read.detail,
+          });
+          if (read.status === 'ok' && read.value !== undefined) {
+            liveState[key] = read.value;
+          }
+        }
+        // Replan with newly observed values before executing!
+        continue;
+      }
+    }
+
+    // Execute candidate steps one by one, checking post-transition readback proofs.
+    let diverged = false;
+    for (let i = 0; i < candidate.steps.length; i++) {
+      const step = candidate.steps[i];
+      const { action, outcome } = findActionOutcome(index, step.actionId, step.outcomeId);
+      const expectedKeys = [
+        ...new Set([
+          ...step.expectedChanges.filter((c) => c.op !== 'unknown').map((c) => c.factKey),
+          ...goalFactKeys,
+        ]),
+      ];
+
+      const execReq: ExecutableAction = {
+        actionId: step.actionId,
+        outcomeId: step.outcomeId,
+        verb: step.verb,
+        targetSelector: step.targetSelector,
+        scriptListIndex: scriptIndexForAction(index, action),
+        dialogueChoices: outcome?.dialogueChoices,
+        expectedFactKeys: expectedKeys,
+      };
+
+      const preState = { ...liveState };
+      const maxAttempts = Math.max(1, options.request?.limits?.attemptsPerAction ?? 2);
+      let execRes = await ce.executeAction(execReq);
+      let proof = verifyExecutionProof(`proof:${++proofSeq}`, 'explore', i, step, preState, execRes);
+      proofs.push(proof);
+
+      // Update live observed state from post-transition readbacks.
+      for (const [k, read] of Object.entries(execRes.postTransitionReads)) {
+        if (read.status === 'ok' && read.value !== undefined) {
+          liveState[k] = read.value;
+        }
+      }
+
+      // Recover from transient interruption by retrying ONLY the interrupted action (never repeating confirmed earlier steps).
+      let attempt = 1;
+      while (!proof.verified && proof.divergence?.kind === 'interrupted' && attempt < maxAttempts) {
+        divergences.push(proof.divergence);
+        attempt++;
+        const retryPre = { ...liveState };
+        execRes = await ce.executeAction(execReq);
+        proof = verifyExecutionProof(`proof:${++proofSeq}`, 'explore', i, step, retryPre, execRes);
+        proofs.push(proof);
+        for (const [k, read] of Object.entries(execRes.postTransitionReads)) {
+          if (read.status === 'ok' && read.value !== undefined) {
+            liveState[k] = read.value;
+          }
+        }
+      }
+
+      if (!proof.verified && proof.divergence) {
+        divergences.push(proof.divergence);
+        const triple = `${stateKeyForTriple(preState, expectedKeys)}::${step.actionId}::${step.outcomeId}`;
+        bannedOutcomes.add(`${step.actionId}::${step.outcomeId}`);
+        if (failedTriples.has(triple)) {
+          stopReason = 'repeated-divergence-triple';
+          return {
+            version: ROUTE_SCHEMA_VERSION,
+            status: 'failed',
+            goalId,
+            goalPredicate,
+            capabilities,
+            probes,
+            proofs,
+            divergences,
+            repairs,
+            replayProofs: [],
+            stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs },
+            stopReason,
+          };
+        }
+        failedTriples.add(triple);
+        repairs++;
+        diverged = true;
+        break;
+      }
+
+      verifiedSteps.push({
+        step,
+        scriptListIndex: execReq.scriptListIndex,
+        dialogueChoices: execReq.dialogueChoices,
+      });
+
+      // Check goal immediately after each verified step.
+      if (evaluatePredicate(goalPredicate, (k) => liveState[k]) === 'true') {
+        verifiedOnce = true;
+        stopReason = 'goal-verified';
+        break;
+      }
+    }
+
+    if (verifiedOnce) break;
+    if (!diverged) {
+      // Steps finished without reaching goal despite no individual step divergence.
+      repairs++;
+      if (repairs > maxRepairs) {
+        stopReason = 'repair-budget-exhausted';
+        break;
+      }
+    }
+  }
+
+  if (!verifiedOnce) {
+    return {
+      version: ROUTE_SCHEMA_VERSION,
+      status: repairs > maxRepairs ? 'budget-exhausted' : 'failed',
+      goalId,
+      goalPredicate,
+      capabilities,
+      probes,
+      proofs,
+      divergences,
+      repairs,
+      replayProofs: [],
+      stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs },
+      stopReason: stopReason === 'in-progress' ? 'repair-budget-exhausted' : stopReason,
+    };
+  }
+
+  // Export clean replayable spec (no setup, no goto, no isolated:true).
+  const startCheckpoint = options.request?.start?.checkpoint;
+  const replaySpec = exportReplaySpec(`auto-${goalId}`, verifiedSteps, startCheckpoint);
+
+  if (options.skipReplay) {
+    return {
+      version: ROUTE_SCHEMA_VERSION,
+      status: 'verified-once',
+      goalId,
+      goalPredicate,
+      capabilities,
+      probes,
+      proofs,
+      divergences,
+      repairs,
+      replaySpec,
+      replayProofs: [],
+      stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs },
+      stopReason: 'verified-once-skip-replay',
+    };
+  }
+
+  // Clean replay from new game (or declared start checkpoint) without setup.
+  const resetRes = startCheckpoint
+    ? await ce.loadCheckpoint(startCheckpoint)
+    : await ce.restartNewGame();
+
+  if (!resetRes.ok) {
+    return {
+      version: ROUTE_SCHEMA_VERSION,
+      status: 'verified-once',
+      goalId,
+      goalPredicate,
+      capabilities,
+      probes,
+      proofs,
+      divergences,
+      repairs,
+      replaySpec,
+      replayProofs: [],
+      stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs },
+      stopReason: 'replay-reset-failed',
+    };
+  }
+
+  const replayState: Record<string, number | string | boolean> = buildInitialState(index, options.request);
+  const replayProofs: ProofRecord[] = [];
+  let replayOk = true;
+
+  for (let i = 0; i < verifiedSteps.length; i++) {
+    const item = verifiedSteps[i];
+    const expectedKeys = [
+      ...new Set([
+        ...item.step.expectedChanges.filter((c) => c.op !== 'unknown').map((c) => c.factKey),
+        ...goalFactKeys,
+      ]),
+    ];
+    const preState = { ...replayState };
+    const execRes = await ce.executeAction({
+      actionId: item.step.actionId,
+      outcomeId: item.step.outcomeId,
+      verb: item.step.verb,
+      targetSelector: item.step.targetSelector,
+      scriptListIndex: item.scriptListIndex,
+      dialogueChoices: item.dialogueChoices,
+      expectedFactKeys: expectedKeys,
+    });
+    const proof = verifyExecutionProof(`replay:${i + 1}`, 'replay', i, item.step, preState, execRes);
+    replayProofs.push(proof);
+
+    for (const [k, read] of Object.entries(execRes.postTransitionReads)) {
+      if (read.status === 'ok' && read.value !== undefined) {
+        replayState[k] = read.value;
+      }
+    }
+
+    if (!proof.verified) {
+      replayOk = false;
+      break;
+    }
+  }
+
+  const replayGoalHolds = replayOk && evaluatePredicate(goalPredicate, (k) => replayState[k]) === 'true';
+
+  return {
+    version: ROUTE_SCHEMA_VERSION,
+    status: replayGoalHolds ? 'replayed' : 'verified-once',
+    goalId,
+    goalPredicate,
+    capabilities,
+    probes,
+    proofs,
+    divergences,
+    repairs,
+    replaySpec,
+    replayProofs,
+    stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs },
+    stopReason: replayGoalHolds ? 'replayed-verified' : 'replay-diverged',
+  };
+}

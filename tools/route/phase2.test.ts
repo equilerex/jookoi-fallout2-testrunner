@@ -1,0 +1,479 @@
+// Phase 2 pass-check test suite: backward slice, forward reachability, bounded search.
+// Run: node --test tools/route/phase2.test.ts
+
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { adaptGraph, type RawGraph } from './adapter.ts';
+import { renderExplanation } from './explain.ts';
+import { indexObjectives } from './objectives.ts';
+import { searchRoutes } from './search.ts';
+import type { ActionRecord, RouteRequest } from './schema.ts';
+
+function withTempDir(fn: (dir: string) => void): void {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-p2-'));
+  try {
+    fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// Synthetic Graph 1 (based on the plan's synthetic example):
+// Exit A -> B requires `all(at(A), any(pass >= 1, skill >= 60), not(locked))`.
+// Pass branch consumes 1 pass. Later Gate B -> C ALSO consumes 1 pass!
+// Player starts at A with pass=1, skill=70, locked=false:
+//   - Route 1 (skill at A->B, save pass for B->C): FEASIBLE!
+//   - Route 2 (earn extra pass at A, then use pass at A->B and pass at B->C): FEASIBLE (distinct alternative)!
+//   - Shortcut (use only pass at A->B, then try B->C with pass=0): REJECTED (consumed-item conflict)!
+function makeGateGraph(): RawGraph {
+  const actions: ActionRecord[] = [
+    {
+      id: 'act:earn_pass',
+      verb: 'talk',
+      targetSelector: 'script:quartermaster',
+      trigger: 'talk_p_proc',
+      precondition: {
+        kind: 'cmp',
+        op: 'eq',
+        left: { kind: 'fact', key: 'location:map', scope: 'location' },
+        right: { kind: 'literal', value: 'A' },
+      },
+      outcomes: [
+        {
+          id: 'out:grant_pass',
+          guard: {
+            kind: 'cmp',
+            op: 'eq',
+            left: { kind: 'fact', key: 'global:10', scope: 'global' },
+            right: { kind: 'literal', value: 0 },
+          },
+          changes: [
+            { factKey: 'item:dude:pass', op: 'delta', delta: 1 },
+            { factKey: 'global:10', op: 'set', value: 1 },
+          ],
+          outcomeClass: 'success',
+          evidenceIds: ['ev:earn_pass'],
+        },
+      ],
+      estimatedCost: 3,
+      dependencies: ['script:quartermaster'],
+      evidenceIds: ['ev:earn_pass'],
+    },
+    {
+      id: 'act:exit_ab_pass',
+      verb: 'use-item',
+      targetSelector: 'exit:A-to-B',
+      trigger: 'use_obj_on_p_proc',
+      precondition: {
+        kind: 'all',
+        items: [
+          {
+            kind: 'cmp',
+            op: 'eq',
+            left: { kind: 'fact', key: 'location:map', scope: 'location' },
+            right: { kind: 'literal', value: 'A' },
+          },
+          {
+            kind: 'cmp',
+            op: 'gte',
+            left: { kind: 'fact', key: 'item:dude:pass', scope: 'item' },
+            right: { kind: 'literal', value: 1 },
+          },
+          {
+            kind: 'not',
+            item: {
+              kind: 'cmp',
+              op: 'eq',
+              left: { kind: 'fact', key: 'local:exit_ab:locked', scope: 'local' },
+              right: { kind: 'literal', value: true },
+            },
+          },
+        ],
+      },
+      outcomes: [
+        {
+          id: 'out:pass_ab',
+          guard: { kind: 'const', value: true },
+          changes: [
+            { factKey: 'item:dude:pass', op: 'delta', delta: -1 },
+            { factKey: 'location:map', op: 'set', value: 'B' },
+          ],
+          outcomeClass: 'success',
+          evidenceIds: ['ev:exit_ab_pass'],
+        },
+      ],
+      estimatedCost: 1,
+      dependencies: ['map:A'],
+      evidenceIds: ['ev:exit_ab_pass'],
+    },
+    {
+      id: 'act:exit_ab_skill',
+      verb: 'use-skill',
+      targetSelector: 'exit:A-to-B',
+      trigger: 'use_skill_on_p_proc',
+      precondition: {
+        kind: 'all',
+        items: [
+          {
+            kind: 'cmp',
+            op: 'eq',
+            left: { kind: 'fact', key: 'location:map', scope: 'location' },
+            right: { kind: 'literal', value: 'A' },
+          },
+          {
+            kind: 'cmp',
+            op: 'gte',
+            left: { kind: 'fact', key: 'skill:dude:lockpick', scope: 'skill' },
+            right: { kind: 'literal', value: 60 },
+          },
+          {
+            kind: 'not',
+            item: {
+              kind: 'cmp',
+              op: 'eq',
+              left: { kind: 'fact', key: 'local:exit_ab:locked', scope: 'local' },
+              right: { kind: 'literal', value: true },
+            },
+          },
+        ],
+      },
+      outcomes: [
+        {
+          id: 'out:skill_ab',
+          guard: { kind: 'const', value: true },
+          changes: [{ factKey: 'location:map', op: 'set', value: 'B' }],
+          outcomeClass: 'success',
+          evidenceIds: ['ev:exit_ab_skill'],
+        },
+        {
+          id: 'out:skill_ab_fail',
+          guard: { kind: 'const', value: true },
+          changes: [{ factKey: 'local:exit_ab:locked', op: 'set', value: true }],
+          outcomeClass: 'failure',
+          irreversible: true,
+          evidenceIds: ['ev:exit_ab_skill_fail'],
+        },
+      ],
+      estimatedCost: 2,
+      dependencies: ['map:A'],
+      evidenceIds: ['ev:exit_ab_skill'],
+    },
+    {
+      id: 'act:exit_ab_tunnel',
+      verb: 'travel',
+      targetSelector: 'exit:A-tunnel-B',
+      trigger: 'spatial_p_proc',
+      precondition: {
+        kind: 'cmp',
+        op: 'eq',
+        left: { kind: 'fact', key: 'location:map', scope: 'location' },
+        right: { kind: 'literal', value: 'A' },
+      },
+      outcomes: [
+        {
+          id: 'out:tunnel_ab',
+          guard: { kind: 'const', value: true },
+          changes: [{ factKey: 'location:map', op: 'set', value: 'B' }],
+          outcomeClass: 'success',
+          evidenceIds: ['ev:tunnel_ab'],
+        },
+      ],
+      estimatedCost: 6,
+      dependencies: ['map:A'],
+      evidenceIds: ['ev:tunnel_ab'],
+    },
+    {
+      id: 'act:gate_bc',
+      verb: 'use-item',
+      targetSelector: 'exit:B-to-C',
+      trigger: 'use_obj_on_p_proc',
+      precondition: {
+        kind: 'all',
+        items: [
+          {
+            kind: 'cmp',
+            op: 'eq',
+            left: { kind: 'fact', key: 'location:map', scope: 'location' },
+            right: { kind: 'literal', value: 'B' },
+          },
+          {
+            kind: 'cmp',
+            op: 'gte',
+            left: { kind: 'fact', key: 'item:dude:pass', scope: 'item' },
+            right: { kind: 'literal', value: 1 },
+          },
+        ],
+      },
+      outcomes: [
+        {
+          id: 'out:pass_bc',
+          guard: { kind: 'const', value: true },
+          changes: [
+            { factKey: 'item:dude:pass', op: 'delta', delta: -1 },
+            { factKey: 'location:map', op: 'set', value: 'C' },
+          ],
+          outcomeClass: 'success',
+          evidenceIds: ['ev:gate_bc'],
+        },
+      ],
+      estimatedCost: 1,
+      dependencies: ['map:B'],
+      evidenceIds: ['ev:gate_bc'],
+    },
+  ];
+
+  return {
+    project: 'synthetic-gate-puzzle',
+    engine: 'ce',
+    nodes: [
+      { id: 'map:A', kind: 'map', label: 'Sector A' },
+      { id: 'map:B', kind: 'map', label: 'Sector B' },
+      { id: 'variable:10', kind: 'variable', label: 'GVAR_EXTRA_PASS_TAKEN', props: { number: 10, initial: 0 } },
+    ],
+    edges: [],
+    actions,
+  };
+}
+
+test('Pass check: finds two distinct feasible alternatives and rejects consumed-item conflict', () => {
+  const adapted = adaptGraph(makeGateGraph(), { graphPath: 'gate.json' });
+  indexObjectives(adapted);
+
+  const request: RouteRequest = {
+    version: 1,
+    start: {
+      checkpoint: 'start-a',
+      state: {
+        'location:map': 'A',
+        'item:dude:pass': 1,
+        'skill:dude:lockpick': 70,
+        'local:exit_ab:locked': false,
+        'global:10': 0,
+      },
+    },
+    goal: { eq: ['location:map', 'C'] },
+    limits: { expansions: 500 },
+  };
+
+  const result = searchRoutes(adapted.index, { request, topK: 3 });
+  assert.equal(result.status, 'candidate');
+  assert.ok(result.candidates.length >= 2, `expected at least 2 distinct alternatives, got ${result.candidates.length}`);
+
+  // Verify NO candidate uses exit_ab_pass without first earning an extra pass!
+  for (const cand of result.candidates) {
+    const ids = cand.steps.map((s) => s.actionId);
+    if (ids.includes('act:exit_ab_pass')) {
+      assert.ok(
+        ids.includes('act:earn_pass') && ids.indexOf('act:earn_pass') < ids.indexOf('act:exit_ab_pass'),
+        `consumed-item conflict should have been rejected: ${ids.join(' -> ')}`,
+      );
+    }
+    assert.equal(cand.changedFacts['location:map'], 'C');
+  }
+
+  // Verify consumed-item threat was detected in the backward slice.
+  assert.ok(result.slice.threats.some((t) => t.kind === 'consumes' && t.factKey === 'item:dude:pass'));
+});
+
+test('Pass check: rejects known lockout and routes via unlocked alternative', () => {
+  const adapted = adaptGraph(makeGateGraph(), { graphPath: 'gate.json' });
+  indexObjectives(adapted);
+
+  // local:exit_ab:locked is TRUE -> both pass and skill exits at A->B are blocked!
+  // Search must reject them and find the tunnel route (A -> B via tunnel, then B -> C via pass).
+  const request: RouteRequest = {
+    version: 1,
+    start: {
+      checkpoint: 'locked-a',
+      state: {
+        'location:map': 'A',
+        'item:dude:pass': 1,
+        'skill:dude:lockpick': 70,
+        'local:exit_ab:locked': true,
+        'global:10': 0,
+      },
+    },
+    goal: { eq: ['location:map', 'C'] },
+    limits: { expansions: 500 },
+  };
+
+  const result = searchRoutes(adapted.index, { request, topK: 2 });
+  assert.equal(result.status, 'candidate');
+  assert.ok(result.candidates.length >= 1);
+  assert.ok(result.stats.prunedFalseGuard > 0, 'expected locked exits to be pruned');
+  for (const cand of result.candidates) {
+    const ids = cand.steps.map((s) => s.actionId);
+    assert.ok(!ids.includes('act:exit_ab_pass'), 'locked pass exit must be rejected');
+    assert.ok(!ids.includes('act:exit_ab_skill'), 'locked skill exit must be rejected');
+    assert.ok(ids.includes('act:exit_ab_tunnel'), 'expected unlocked tunnel fallback');
+  }
+});
+
+test('Pass check: terminates on a cyclic graph under budget and reports cycles', () => {
+  // Cyclic repeatable gain: action increments global:50 by +1 forever, goal requires global:50 == -5 (unreachable)
+  // plus mutual dependency cycle between global:50 and global:51.
+  const cyclicGraph: RawGraph = {
+    project: 'synthetic-cycle',
+    engine: 'ce',
+    nodes: [
+      { id: 'variable:50', kind: 'variable', label: 'GVAR_LOOP_A', props: { number: 50, initial: 0 } },
+      { id: 'variable:51', kind: 'variable', label: 'GVAR_LOOP_B', props: { number: 51, initial: 0 } },
+    ],
+    edges: [],
+    actions: [
+      {
+        id: 'act:inc_a',
+        verb: 'use',
+        targetSelector: 'obj:wheel_a',
+        trigger: 'use_p_proc',
+        precondition: {
+          kind: 'cmp',
+          op: 'gte',
+          left: { kind: 'fact', key: 'global:51', scope: 'global' },
+          right: { kind: 'literal', value: 0 },
+        },
+        outcomes: [
+          {
+            id: 'out:a_plus',
+            guard: { kind: 'const', value: true },
+            changes: [{ factKey: 'global:50', op: 'delta', delta: 1 }],
+            outcomeClass: 'success',
+            evidenceIds: ['ev:a'],
+          },
+        ],
+        estimatedCost: 1,
+        dependencies: [],
+        evidenceIds: ['ev:a'],
+      },
+      {
+        id: 'act:inc_b',
+        verb: 'use',
+        targetSelector: 'obj:wheel_b',
+        trigger: 'use_p_proc',
+        precondition: {
+          kind: 'cmp',
+          op: 'gte',
+          left: { kind: 'fact', key: 'global:50', scope: 'global' },
+          right: { kind: 'literal', value: 0 },
+        },
+        outcomes: [
+          {
+            id: 'out:b_plus',
+            guard: { kind: 'const', value: true },
+            changes: [{ factKey: 'global:51', op: 'delta', delta: 1 }],
+            outcomeClass: 'success',
+            evidenceIds: ['ev:b'],
+          },
+        ],
+        estimatedCost: 1,
+        dependencies: [],
+        evidenceIds: ['ev:b'],
+      },
+    ],
+  };
+
+  const adapted = adaptGraph(cyclicGraph, { graphPath: 'cycle.json' });
+  const result = searchRoutes(adapted.index, {
+    request: {
+      version: 1,
+      goal: { eq: ['global:50', -5] },
+      limits: { expansions: 40 },
+    },
+  });
+
+  assert.equal(result.status, 'budget-exhausted');
+  assert.equal(result.stopReason, 'expansion-budget');
+  assert.equal(result.stats.expansions, 40);
+  assert.ok(result.slice.cycles.length >= 1, 'expected dependency cycle between global:50 and global:51');
+});
+
+test('Pass check: explains missing producer on a sparse graph via search + explain CLI', () => {
+  withTempDir((dir) => {
+    const sparseGraph: RawGraph = {
+      project: 'synthetic-sparse-vault',
+      engine: 'ce',
+      nodes: [
+        { id: 'variable:99', kind: 'variable', label: 'GVAR_UNPRODUCED', props: { number: 99, initial: 0 } },
+        {
+          id: 'quest:1-100-99',
+          kind: 'quest',
+          label: 'Find Lost Keycard',
+          props: { completed_when: '>= 1' },
+        },
+      ],
+      edges: [{ from: 'quest:1-100-99', to: 'variable:99', relation: 'tracked by' }],
+    };
+
+    const graphPath = path.join(dir, 'sparse.json');
+    const workDir = path.join(dir, 'work');
+    fs.writeFileSync(graphPath, JSON.stringify(sparseGraph));
+
+    const routeTs = path.resolve('tools/route.ts');
+    execFileSync(process.execPath, [routeTs, 'index', '--graph', graphPath, '--work', workDir], { encoding: 'utf8' });
+    const searchOut = execFileSync(process.execPath, [routeTs, 'search', '--work', workDir, '--top', '3'], { encoding: 'utf8' });
+    assert.match(searchOut, /search blocked/);
+    assert.match(searchOut, /1 missing producer/);
+
+    const explainOut = execFileSync(process.execPath, [routeTs, 'explain', '--work', workDir, '--tokens', '400'], { encoding: 'utf8' });
+    assert.match(explainOut, /## Critical caveats/);
+    assert.match(explainOut, /missing-producer global:99/);
+    assert.match(explainOut, /conservative chars\/4 estimate/);
+  });
+});
+
+test('Derived procedure chains across calls/options work end-to-end in search', () => {
+  const dialogGraph: RawGraph = {
+    project: 'synthetic-dialog-chain',
+    engine: 'ce',
+    nodes: [
+      { id: 'variable:77', kind: 'variable', label: 'GVAR_STAGE', props: { number: 77, initial: 0 } },
+      {
+        id: 'script:npc_one',
+        kind: 'script',
+        label: 'npc_one',
+        props: {
+          procedures: {
+            talk_p_proc: {
+              calls: [{ to: 'Node001' }],
+            },
+            Node001: {
+              options: [
+                { iq: 4, msg: 100, to: 'Node002', reaction: 'neutral', when: ['global_var(GVAR_STAGE) == 0'] },
+                { iq: 4, msg: 101, to: 'Node003', reaction: 'good', when: ['global_var(GVAR_STAGE) == 1'] },
+              ],
+            },
+            Node002: {
+              effects: [{ do: 'set_global_var', args: ['GVAR_STAGE', '1'] }],
+            },
+            Node003: {
+              effects: [{ do: 'set_global_var', args: ['GVAR_STAGE', '2'] }],
+            },
+          },
+        },
+      },
+    ],
+    edges: [],
+  };
+
+  const adapted = adaptGraph(dialogGraph, { graphPath: 'dialog.json' });
+  const result = searchRoutes(adapted.index, {
+    request: {
+      version: 1,
+      start: { character: { intelligence: 5, smoothTalker: 0 } },
+      goal: { gte: ['global:77', 2] },
+    },
+  });
+
+  assert.equal(result.status, 'candidate');
+  assert.equal(result.candidates[0].steps.length, 2);
+  assert.equal(result.candidates[0].changedFacts['global:77'], 2);
+
+  // Verify renderExplanation formats the dossier cleanly.
+  const dossier = renderExplanation(adapted.index, { searchResult: result, tokenBudget: 600 });
+  assert.match(dossier.text, /cand:1 \[supported\]/);
+  assert.ok(dossier.estimatedTokens <= 600);
+});

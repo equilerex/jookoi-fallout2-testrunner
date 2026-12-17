@@ -282,3 +282,23 @@ summary:hover { color: var(--blue); }
 #examples { margin: 12px 0; }
 #examples label { display: block; margin-bottom: 4px; }
 #examples p { margin: 6px 0 0; }
+
+/* ---------- script procedures ---------- */
+.proc-bar { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.proc-find { flex: 1 1 100%; min-width: 0; padding: 6px 8px; background: var(--panel-2, #1b1b1b); color: inherit; border: 1px solid var(--edge); border-radius: 6px; }
+.chip { padding: 3px 9px; border: 1px solid var(--edge); border-radius: 12px; background: transparent; color: inherit; cursor: pointer; font-size: 12px; opacity: .6; }
+.chip.on { opacity: 1; border-color: var(--amber-edge); background: rgba(227, 182, 26, .15); }
+.proc { margin: 4px 0; border: 1px solid var(--edge); border-radius: 6px; }
+.proc > summary { padding: 5px 8px; cursor: pointer; font-weight: 600; word-break: break-all; }
+.proc-row { padding: 4px 8px 4px 12px; border-top: 1px solid var(--edge); border-left: 3px solid transparent; font-size: 13px; }
+.proc-row.replies { border-left-color: #6aa9e9; }
+.proc-row.options { border-left-color: #7fd38a; }
+.proc-row.effects { border-left-color: #e3b61a; font-family: ui-monospace, monospace; font-size: 12px; word-break: break-word; }
+.proc-row.calls { border-left-color: #888; font-family: ui-monospace, monospace; font-size: 12px; }
+.proc-tag { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: rgba(255, 255, 255, .1); font-size: 11px; white-space: nowrap; }
+.proc-tag.iq { background: rgba(227, 182, 26, .25); }
+.proc-to { margin-left: 6px; font-size: 12px; opacity: .85; }
+.proc-when { margin-top: 2px; font-family: ui-monospace, monospace; font-size: 11px; opacity: .7; word-break: break-word; }
+.proc-modes, .proc-filters { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 100%; }
+.proc-nest { margin: 2px 0 6px 8px; padding-left: 6px; border-left: 2px solid var(--amber-edge); }
+.proc-back { margin: 2px 8px 6px; font-size: 12px; opacity: .8; }

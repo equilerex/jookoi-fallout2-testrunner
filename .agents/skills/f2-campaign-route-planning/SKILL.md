@@ -1,57 +1,87 @@
 ---
 name: f2-campaign-route-planning
-description: Plan durable, earned Fallout 2 campaign test routes across quest dependencies, towns, and survival needs, then split them into linked checkpointed sections.
+description: "Use when asked to plan a long Fallout 2 story route, main quest playthrough, or connected quest line in a mod. Model playable actions and changing game state, then split the route into linked checkpointed sections."
 ---
 
 # Campaign route planning
 
-Use this workflow when the user asks for a long story path, main quest playthrough, or connected quest line in a Fallout 2 mod.
+Plan campaign routes as actions over changing game state. Quest titles and script references help locate dependencies; they do not establish that a route is playable.
 
-## Planning layers
+## Read first
 
-Plan in two layers and keep them connected:
+1. Read `SPEC-GUIDE.md` for test types and action evidence.
+2. Read `USAGE.md` for route commands, starting states, saves, and checkpoint behavior.
+3. Read the active architecture plan for current scope and deliverable order.
+4. Read the game's/mod's route, character, and engine references only as needed. If inspecting scripts, dialogue, maps, or engine behavior, read the matching `jookoi-fallout2-modder` reference and obey the repository's copy/source rule.
+5. Inspect existing route specs, findings, and session digests before planning a new attempt.
 
-1. **Campaign map:** identify the player-facing end goal, the major quest arcs, their prerequisites and joins, the important locations, and the likely order of travel. Separate confirmed transitions from hypotheses. Static quest titles, script edges, and map links are clues, not proof that the player can reach a location or complete a goal.
-2. **Location sections:** for each town or transition, plan the local story route, exact map changes, NPCs and objects required, hazards, useful optional content, and measurable completion evidence. Start the next section from the previous section's earned checkpoint.
+## Build one route model
 
-Maintain one campaign manifest with ordered sections so individual specs can be run from saved milestones while still composing into a start-to-ending playthrough.
+Work backward from the selected ending to discover what it needs. Then work forward from the actual new-game state to confirm that the actions can earn those conditions. Keep campaign-wide order and local town/transition routes linked, but distinguish story clues from actual game gates.
 
-## Build the campaign graph
+For every required outcome, record **each available method**. Use AND for combined preconditions of a method and OR for alternative methods. Do not turn alternatives into mandatory steps.
 
-- Read `SPEC-GUIDE.md`, `USAGE.md`, the active architecture plan, game/mod documentation, and existing campaign specs first.
-- Build or read the dependency graph for the exact mod and CE target build. Record graph coverage and any unscanned map variables, dynamic script assignments, missing source, or missing message/archive data that can affect conclusions.
-- Start from the game's actual opening state. Find quest variables and script/dialogue effects for the main arcs. Trace links through their prerequisites, town/map changes, item requirements, timed conditions, and terminal state.
-- Use dialogue tree inspection and script/message references to clarify a graph edge. Label each claim `static`, `in-game verified`, or `open`; never present inference as a proven route.
-- Identify where the main arcs merge and what the ending condition is. If the graph cannot reveal it, plan a focused inspection or earned exploration to find it rather than inventing an endpoint.
+| Field | Record |
+|---|---|
+| Goal and method | The player-facing outcome and the specific way this route attempts it |
+| Narrative lead | What the character learns, from whom, and why that suggests the next step |
+| Mechanical preconditions | The actual quest/state, NPC, location, item, skill/stat, inventory, reputation, time, or other conditions the engine checks |
+| Readiness | Whether the method is practical now: survival odds, skill reliability, equipment, healing, and resources |
+| Action and cost | The player action and money, item, ammunition, health, time, skill points, or other resources it consumes or risks |
+| Success effect and proof | Expected state change and what observation proves it happened |
+| Failure effect | Refusal, repeatable random failure, time cost, item loss, hostility, death, blocked route, or other consequence |
+| Preserved state | Conditions that must remain true or false afterward, such as a required NPC alive/non-hostile or a key item unspent |
+| Evidence and confidence | Static sources, in-game observations, and remaining limitations, recorded separately |
 
-## Keep the run story-directed
+Track only state that can change this route or the compatibility of its checkpoints. Include relevant character, inventory, NPC, faction/reputation, location, time, and quest state. A conversation that gives directions is a narrative lead unless the engine actually gates the next action on it. A quest log label is not a mechanical gate unless scripts or live behavior show that it controls access.
 
-- The main quest and its prerequisites set the route. Do not use a map sweep, object-by-object interaction, or blind crawl as the first long playthrough attempt. Those are later chaos/stress tests.
-- Add side activities only when they are required to unlock the story or serve a stated survival need: currency, weapon/ammunition, armor, healing supplies, skill checks, levels/perks, companions, or a specific gate item. State the reason for each detour and its return point to the main route.
-- Plan combat readiness against the upcoming encounters. Record the chosen baseline character, SPECIAL/tags/skills, weapon/ammo/armor needs, healing supplies, level/perk expectations, and what evidence will show the character can proceed. Do not assume the character must loot every container or do every side quest.
-- Treat protected homes as hazardous. Prefer an explicit quest-authorized interaction; for theft, use the steal/sneak path and assess detection. For locked doors/safes, attempt the relevant intended skill first. Explosives are a deliberate escalation that may make an area hostile. If an optional interaction starts combat, capture the state and action, reload the section checkpoint, record the result, and stop that section.
-- A refusal, unchanged state, or unreachable target ends that attempt. Never repeat the same failed action without a meaningful state change.
+Record evidence provenance and verification independently. A claim can have static evidence and also have been in-game verified; keep both. Example: `Source: script X reads GVAR n >= 2. Verification: observed route reached it from checkpoint Y. Limitation: map-local state was not scanned.` Use `open` for unknown conditions, not as a substitute for evidence.
 
-## Split the journey into linked sections
+## Automate candidate discovery
 
-- End each section at a meaningful completed quest, town boundary, or stable campaign junction. Make a real save/checkpoint there; do not mock quest state, use `setup`, or `goto` in an earned route.
-- Name milestones by campaign and state (for example `campaign-elko-jonas-resolved`). Record the preceding section, map, quest goals, character/loadout, inventory/currency, level, relevant variables, and whether state was earned or patched.
-- A later section must start from the previous earned checkpoint and assert the starting state it depends on. Keep a section independently rerunnable from its checkpoint.
-- Also keep a campaign manifest that orders the sections and identifies the full run's start, final goal, joins, and unresolved gaps. Reaching the final ending from the initial game state is the ultimate integration pass.
+- Let code query the indexed dependency graph. Starting from the ending state, backward-slice writers, their conditions/readers, item and NPC requirements, and map transitions; forward-slice reachable actions from the opening state. Keep the slice limited to the route's relevant state and candidate locations.
+- Make graph and mod inputs explicit command arguments. Do not hardcode machine paths, mod names, quest IDs, or town names into reusable route-analysis tools.
+- Represent actions as AND/OR precondition groups with success/failure effects, costs, and blocking consequences. Use graph search to generate a few low-cost candidate routes; do not enumerate every simple path in a cyclic graph.
+- Rank candidates against explicit objectives such as travel/action count, time pressure, resource budget, skill reliability, and combat risk. Preserve different resulting states when a choice affects future NPCs, hostility, inventory, or route options.
+- Give the AI a compact dossier: the candidate paths, relevant dialogue text, state transitions, unresolved conditions, evidence provenance, and graph coverage gaps. Keep the full graph and raw script data in local files for queries rather than placing them in the prompt.
+- Use the AI for narrative interpretation, ambiguity review, choice rationale, and route explanation. Use static search for candidate reachability and a live CE run to verify actual behavior. A static path is only a hypothesis until its gates and effects are checked.
 
-## Proof and findings
+## Make progression executable
 
-- For each section, assert the intended quest/world state after the action, not merely a sent command, generic `action-done`, heartbeat, ambient message, or script dispatch.
-- Capture map transitions, quest variable readbacks, key inventory changes, combat outcomes, survival state, milestone names, and unresolved blockers in the digest.
-- Log every real error, inconsistency, refusal, surprising aggression, timeout screenshot, or uncertain mechanic in `FINDINGS.md` or the section report. Mark uncertain interpretations for later assessment instead of silently treating them as bugs.
-- Compare the final observed route with the campaign map and update the order, dependencies, and local plan before the next section.
+- Choose the approach to each upcoming obstacle first: combat, persuasion, stealth, skill check, item, companion, or another bypass.
+- Work backward from that approach's actual requirements. Show how the character earns enough XP to level, how skill points are allocated before the check, and how required temporary modifiers or equipment are obtained. Track special-stat and Intelligence conditions when they affect dialogue or options.
+- For combat, set a specific readiness target from the encounter: character level/perks, weapon, ammunition reserve, armor, healing, companion state, and a practical survival check. For purchases, calculate a target balance and a bounded way to earn it. For skill checks, record the threshold, current value, attainable increase, and any alternate method.
+- A side activity belongs in the route only if it unlocks the story or closes a stated readiness/resource gap. Give it a stopping condition and a return point to the main path. Do not use blanket instructions such as “loot for gear” or “do side quests to level.”
+- Avoid indiscriminate looting. Protected homes can trigger aggression; use explicit quest authorization or a deliberate steal/sneak method. For locks, try the intended skill before explosives. Account for explosives making nearby actors hostile.
 
-## Deliverables
+## Plan the campaign and its sections
 
-Keep these artifacts in the test repository:
+1. Map the major story arcs, ending condition, joins, candidate locations, and required transitions. Separate confirmed edges from hypotheses.
+2. Plan each location and map transition in detail: approach, target, action, local navigation, gates, risks, proof, and any named preparation detours.
+3. End a section at a meaningful earned quest state or stable junction. Create a real checkpoint and a section spec that can be rerun independently.
+4. Make the next section's incoming-state contract explicit: map, quest variables, character build/level, inventory and currency, companions, relevant NPC/faction states, and required negative conditions. A shared quest value does not make two saves interchangeable if their NPCs, items, hostility, or other relevant state differ.
+5. Allow revisits where the story or resources require them. A location is not necessarily a one-time completed stage.
+6. Keep a manifest that orders the sections and identifies the opening, joins, ending goal, and unresolved dependencies. The final integration pass must carry continuous earned saves from the actual new-game opening through the actual ending trigger. Patched checkpoints can diagnose a section but cannot prove campaign continuity. List companion survival, town outcomes, or other optional endings as separate goals when desired.
 
-- `specs/campaign/main-quest-map.md`: campaign-wide route, arcs, candidate hub order, evidence/provenance, survival plan, endpoint, and open questions.
-- `specs/campaign/manifest.json`: ordered section specs and checkpoint names once executable sections exist.
-- `specs/campaign/locations/`: a focused route plan/spec for each location or meaningful transition.
+## Handle failed and probabilistic actions
 
-Update `SPEC-GUIDE.md` if this workflow changes so it remains discoverable without loading the skill.
+Classify a failed action before retrying:
+
+- **Unmet prerequisite:** satisfy it or choose another method; repeating unchanged is not useful.
+- **Repeatable random failure:** allow a bounded number of retries when the game's mechanic permits them. Set an attempt/time/risk budget, account for worsening odds or time passage, and stop on permanent lockout or unacceptable cost.
+- **Temporary blocker:** wait, change position, clear the screen/state, or return when the blocker ends; verify the blocker actually changed before retrying.
+- **Permanent or blocking consequence:** preserve evidence, restore a checkpoint if appropriate, and replan around the changed world state.
+- **Uncertain behavior:** record the screenshot, state, intended action, result, and uncertainty. Do not call it a bug or success until assessed.
+
+Do not use one failure rule for all actions. In particular, lockpicking or trap checks may permit retries after ordinary failure but not after a critical failure; verify the target mechanic and its current state.
+
+If an optional action unexpectedly starts combat, capture the action and world state, then reload the section checkpoint if needed. Remove or replace that optional action and continue when the remaining route is still viable. If the event exposes a required gate or makes the core route unsafe, stop and replan that section. Apply the earned route's explicit combat policy to intended fights.
+
+## Verification and route artifacts
+
+- Prove each action with target-specific state, screen/map transition, inventory delta, combat outcome, or goal readback. Heartbeats, ambient logs, generic dispatches, and a command completing are not proof.
+- After each milestone, compare actual state to the incoming/outgoing contract. Update the route when the world differs; do not silently carry forward a mismatched checkpoint.
+- Preserve bugs, inconsistencies, timeouts/screenshots, surprising hostility, refusals, and uncertain behavior in `FINDINGS.md` or the section report. Mark uncertain interpretations for later assessment.
+- Do not use blind map sweeps as a substitute for the first story-route trial. They are separate chaos/stress tests.
+
+Keep the campaign map at `specs/campaign/main-quest-map.md`, the ordered section manifest at `specs/campaign/manifest.json`, and focused section plans/specs under `specs/campaign/locations/`. These target-mod-specific files are local data and must remain covered by `.gitignore`; commit only generic tooling and instructions. Create the manifest and location specs as their route segments become concrete. `SPEC-GUIDE.md` links here and remains the short entry point.

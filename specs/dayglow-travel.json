@@ -1,9 +1,0 @@
-{
-  "isolated": true,
-  "name": "Travel: walk to another part of town and back",
-  "start": { "map": "DAYtown.map" },
-  "steps": [
-    { "do": "exit", "to": "West Side" },
-    { "do": "exit", "to": "East Side" }
-  ]
-}

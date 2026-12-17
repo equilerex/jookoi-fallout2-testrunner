@@ -17,7 +17,7 @@ Match the extension by name in assets/api-index.tsv or the hook by name or numbe
 
 ## Pick a target
 
-- **Target sfall** when the mod depends on an sfall feature CE does not implement, such as direct memory access, shader APIs, or parts of its virtual file system.
+- **Target sfall** when the mod depends on an sfall feature this CE fork does not implement, such as direct memory access or shader APIs.
 - **Target CE** when native support on macOS, Linux, Android, or iOS is a requirement, and the mod uses features available there.
 - **Target both** when wider reach is worth maintaining two tested paths. Keep the shared code within the common feature set. Guard unavoidable engine-specific code.
 
@@ -25,17 +25,16 @@ An extension marked partial needs its own review. A successful compile only chec
 
 ## What CE does not have
 
-| Area | Missing on CE | Portable way |
+| Area | Missing on CE fork | Portable way |
 |---|---|---|
 | Memory | `read_short`, `read_int`, `read_string`, all `write_*`, all `call_offset_*`. `read_byte` knows one address only | none, look for a normal function that gives the value |
-| Shaders and view | `load_shader`, `activate_shader`, the other shader functions, `set_viewport_x`, `set_viewport_y`, `set_palette` | none |
-| Files | `fs_read_*`, `fs_write_*`, `fs_size`, `fs_seek`. `fs_create` does nothing | none for binary files. `set_ini_setting` or a saved array can keep values |
-| Combat | `block_combat`, `get_last_target`, `get_last_attacker`, the knockback setters, `set_hit_chance_max` | `HOOK_TOHIT` for the hit chance, `HOOK_COMBATDAMAGE` (`ret4`) for knockback, none for the rest |
-| Perks and skills | `hide_real_perks`, `set_perkbox_title`, `has_fake_trait`, `set_base_skill_mod`, `set_xp_mod` | `set_skill_max` for `set_base_skill_mod` |
+| Shaders and palette | `load_shader`, `activate_shader`, the other shader functions, `set_palette` | none |
+| Combat | `block_combat`, the knockback setters, `set_hit_chance_max` | `HOOK_TOHIT` for the hit chance, `HOOK_COMBATDAMAGE` (`ret4`) for knockback, none for the rest |
+| Perks and skills | `hide_real_perks`, `set_perkbox_title`, `has_fake_trait`, `set_base_skill_mod` | `set_skill_max` for `set_base_skill_mod` |
 | Interface | `intface_hide`, `intface_show`, `interface_print`, the `overlay_*` metarules | none |
 | Locks and map entry | `lock_is_jammed`, `unjam_lock`, `set_map_enter_position` | none |
 | Startup | `init_hook` | `game_loaded` |
-| Hooks | `HOOK_DEATHANIM1`, `HOOK_FINDTARGET`, `HOOK_CARTRAVEL`, `HOOK_SETGLOBALVAR`, `HOOK_ONEXPLOSION`, `HOOK_SUBCOMBATDAMAGE`, `HOOK_SETLIGHTING`, `HOOK_SNEAK`, `HOOK_TARGETOBJECT`, `HOOK_ADJUSTPOISON`, `HOOK_ROLLCHECK`, `HOOK_BESTWEAPON`, `HOOK_BUILDSFXWEAPON` | none |
+| Hooks | All 46 hooks are present (`HOOK_ADJUSTPOISON` lacks the poison damage tick call site; `HOOK_SETLIGHTING` lacks the map-light call site) | see `assets/hooks.tsv` |
 
 This table is a selection. Match the needed API by name and read its CE status. On CE a missing function stops the script. A missing metarule prints an error and returns 0. Guard both.
 
@@ -66,7 +65,7 @@ Prefer feature probes close to the feature you need. A CE check tells you which 
 Most ordinary SSL scripts can be shared. Differences appear at the extension boundary and in engine behavior:
 
 - A function or metarule can be absent, partial, or differently implemented on CE. Check support before calling it.
-- Hook callbacks run in a different order when multiple scripts register the same hook. CE runs the first registered script first. sfall runs the last registered script first. Test the combined result on both.
+- Hook callbacks run in the same order on both engines (last registered first, LIFO).
 - Configuration keys can live in different files. Keep separate configuration for each engine. CE's compatibility list names settings it moved from `ddraw.ini`.
 - An engine-specific feature may need a fallback, or may force you to choose one target. Do not silently skip required gameplay when a feature probe fails.
 

@@ -1,7 +1,16 @@
 {
   "private": true,
   "scripts": {
+    "test:route": "node --test tools/route/phase1.test.ts tools/route/phase2.test.ts tools/route/phase3.test.ts tools/route/phase4.test.ts tools/route/phase5.test.ts tools/route/phase6.test.ts tools/route/phase7.test.ts tools/route/phase8.test.ts tools/route/campaign-e2e.test.ts",
     "test:fork": "node tools/run-fork-probes.ts",
-    "test:fork:nobuild": "node tools/run-fork-probes.ts --no-build"
+    "test:fork:nobuild": "node tools/run-fork-probes.ts --no-build",
+    "route:index": "node tools/route.ts index",
+    "route:goals": "node tools/route.ts goals",
+    "route:search": "node tools/route.ts search",
+    "route:explain": "node tools/route.ts explain",
+    "route:auto": "node tools/route.ts auto",
+    "route:replay": "node tools/route.ts replay",
+    "f2": "node tools/f2.ts",
+    "digest": "node tools/digest.ts"
   }
 }

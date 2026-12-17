@@ -11,7 +11,7 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { render, writeDigest } from './digest.ts';
-import { addFinding } from './findings.ts';
+import { addFinding, describeSource } from './findings.ts';
 import type { Answer, Ask } from './play.ts';
 import { jumpsWithoutSayingSo, runSpec, type Spec } from './spec.ts';
 import { crawl, defaultVerbs, verbs } from './crawl.ts';
@@ -35,6 +35,7 @@ const help = `node tools/f2.ts <command>
   crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--seed N] [--keep yes]
                        [--stay yes] keep exploring this map until the time limit, without repeating interactions
   status              current CE heartbeat, screen, action and latest telemetry
+  sessions [--prune yes] list all active/stale CE sessions (with sessionId, pid, port, gameDir)
   monitor [--seconds N] poll status during a run; print only progress changes and heartbeat checks
                        chaos monkey over several maps. Verbs: talk use items heal walk maps fight, skills sneak lockpick
                        steal traps firstaid doctor science repair. Default talk use items walk maps. Report: crawl.report.json
@@ -51,12 +52,26 @@ start also takes --setup FILE.json and --speed PERCENT (100 to 1000, default
   saves [--all yes]    milestones (saves made by a spec "save" step) and whether they are stale
 
 Game folder: --game-dir, F2_GAME_DIR, a profile (--profile NAME, F2_PROFILE, "profiles" in f2.local.json, see tools/profile.ts), or "gameDir" in f2.local.json.
+Parallel sessions: pass --session <id> (or set F2_SESSION=<id>) on start and all follow-up commands so multiple agents never collide on one session file.
 f2.local.json may also set "engineExe" (copied into the game folder on start)
 and "compiler" (compile.exe, needed for setup).`;
 
 const root = path.resolve(import.meta.dirname, '..');
-// One live session per game folder: agents that set F2_GAME_DIR do not take over each other's game.
-const sessionFile = path.join(root, `.f2-session${process.env.F2_GAME_DIR ? `-${path.basename(process.env.F2_GAME_DIR)}` : ''}.json`);
+function resolveSessionId(args: string[]): string | undefined {
+  const idx = args.indexOf('--session');
+  const raw = (idx >= 0 && args[idx + 1] ? args[idx + 1] : process.env.F2_SESSION)?.trim();
+  if (!raw) return undefined;
+  const clean = raw.replace(/[^a-zA-Z0-9_-]/g, '-');
+  return clean || undefined;
+}
+// Isolated session file per --session / F2_SESSION (or per game folder when omitted) so parallel agents never hijack each other.
+const activeSessionId = resolveSessionId(process.argv.slice(2));
+const sessionSuffix = activeSessionId
+  ? `-id-${activeSessionId}`
+  : process.env.F2_GAME_DIR
+    ? `-${path.basename(process.env.F2_GAME_DIR)}`
+    : '';
+const sessionFile = path.join(root, `.f2-session${sessionSuffix}.json`);
 const keyCodes: Record<string, number> = { f6: 320, f7: 321, space: 32, enter: 13, esc: 27, up: 328, down: 336, left: 331, right: 333 };
 const feedTypes = new Set(['monitor', 'float', 'popup', 'dialog', 'event', 'error', 'crash']);
 // Engine debug lines worth showing. The rest only goes to the session record.
@@ -181,7 +196,11 @@ async function serve(request: Request) {
     trail.push(text);
     if (trail.length > 8) trail.shift();
   };
-  const finding = (message: string) => addFinding({ message, map: view?.map ?? 'start', steps: trail, session: path.basename(runDir) }, gameSettings(request.options).findingsFile);
+  const finding = (message: string) => {
+    const settings = gameSettings(request.options);
+    const source = describeSource(settings.gameDir, process.env.F2_PROFILE ? `profile:${process.env.F2_PROFILE}` : undefined);
+    return addFinding({ message, map: view?.map ?? 'start', steps: trail, session: path.basename(runDir), source }, settings.findingsFile);
+  };
 
   // An execution error names its script on the following line.
   let unnamedError = '';
@@ -572,7 +591,19 @@ async function serve(request: Request) {
 
   let port = 0;
   const writeSession = (status: string, extra: object = {}) =>
-    fs.writeFileSync(sessionFile, JSON.stringify({ pid: process.pid, port, token, status, record: recordFile, ...extra }));
+    fs.writeFileSync(
+      sessionFile,
+      JSON.stringify({
+        sessionId: activeSessionId ?? (process.env.F2_GAME_DIR ? path.basename(process.env.F2_GAME_DIR) : 'default'),
+        pid: process.pid,
+        port,
+        token,
+        status,
+        gameDir,
+        record: recordFile,
+        ...extra,
+      }),
+    );
 
   const agentServer = net.createServer((connection) => {
     agent = connection;
@@ -596,6 +627,18 @@ async function serve(request: Request) {
   await new Promise<void>((resolve) => control.listen(0, '127.0.0.1', resolve));
   port = (control.address() as net.AddressInfo).port;
   writeSession('starting');
+
+  // Never allow fullscreen to ambush the desktop when running hidden or in background mode.
+  if (windowMode !== 'show') {
+    const cfgPath = path.join(gameDir, 'fallout2.cfg');
+    if (fs.existsSync(cfgPath)) {
+      const cfg = fs.readFileSync(cfgPath, 'utf8');
+      if (/^windowed\s*=\s*0\b/m.test(cfg)) {
+        fs.writeFileSync(cfgPath, cfg.replace(/^windowed\s*=\s*0\b/m, 'windowed=1'));
+        record({ warning: 'fallout2.cfg had windowed=0; switched to windowed=1 for non-intrusive test mode' });
+      }
+    }
+  }
 
   game = spawn(gameExe, [`--test-agent=${(agentServer.address() as net.AddressInfo).port}`, `--test-window=${windowMode}`], {
     cwd: gameDir,
@@ -699,7 +742,11 @@ function isRunning(pid: number) {
 
 async function start(argv: string[], quiet = false) {
   const existing = readSession();
-  if (existing && isRunning(existing.pid)) throw new Error('a session is already running, use "stop" first');
+  if (existing && isRunning(existing.pid)) {
+    throw new Error(
+      `session "${existing.sessionId ?? 'default'}" is already running (pid ${existing.pid}); use "stop" or pass --session <new-id>`,
+    );
+  }
   fs.rmSync(sessionFile, { force: true });
   gameSettings(parse(argv).options); // fail here, where the message is seen
 
@@ -709,6 +756,7 @@ async function start(argv: string[], quiet = false) {
     await sleep(100);
     const session = readSession();
     if (session?.status === 'ready') {
+      if (activeSessionId) console.log(`session id: ${activeSessionId}`);
       console.log(`session record: ${session.record}`);
       if (!quiet) print(session.start);
       console.log(`live panel: http://127.0.0.1:${session.port}/panel?token=${session.token}`);
@@ -718,6 +766,35 @@ async function start(argv: string[], quiet = false) {
     if (child.exitCode !== null) break;
   }
   throw new Error('session did not start');
+}
+
+function listSessions(prune = false) {
+  const files = fs.readdirSync(root).filter((name) => name.startsWith('.f2-session') && name.endsWith('.json'));
+  const results: any[] = [];
+  for (const name of files) {
+    const full = path.join(root, name);
+    try {
+      const data = JSON.parse(fs.readFileSync(full, 'utf8'));
+      const alive = typeof data.pid === 'number' && isRunning(data.pid);
+      if (prune && !alive) {
+        fs.rmSync(full, { force: true });
+        continue;
+      }
+      results.push({
+        sessionId: data.sessionId ?? (name.replace(/^\.f2-session-?|\.json$/g, '') || 'default'),
+        file: name,
+        pid: data.pid,
+        alive,
+        port: data.port,
+        status: data.status,
+        gameDir: data.gameDir,
+        record: data.record,
+      });
+    } catch {
+      if (prune) fs.rmSync(full, { force: true });
+    }
+  }
+  return results;
 }
 
 async function ask(request: Request): Promise<Answer> {
@@ -843,6 +920,7 @@ try {
   if (request.command === 'help') console.log(help);
   else if (request.command === 'serve') await serve(request);
   else if (request.command === 'start') await start(argv);
+  else if (request.command === 'sessions') console.log(JSON.stringify(listSessions(request.options.prune === 'yes'), null, 2));
   else if (request.command === 'status') console.log(JSON.stringify(await statusSnapshot(), null, 1));
   else if (request.command === 'monitor') await runMonitor(Number(request.options.seconds ?? 30));
   else if (request.command === 'run') await runSpecFile(request);
