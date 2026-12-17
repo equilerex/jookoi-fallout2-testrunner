@@ -1,26 +1,40 @@
 # jookoi-fallout2-testrunner
 
-Standalone driver that runs a Fallout 2 mod unattended in a background window, records what broke, and reruns a case after a fix. Also drives the work of bringing Community Edition (CE) closer to sfall.
+Standalone Fallout 2 test runner and CE behavior-probe workspace.
 
-## Where things are
+## First references
 
-- Flaws seen in game: `FINDINGS.md`, written by the runner. Add one by hand when you find a flaw it cannot see.
-- Starting and driving the game: read `USAGE.md`. Update it in the same change as `tools/f2.ts` or the engine agent.
-- How to decide what test to write, long walkthroughs, gated places and forcing chance outcomes: `SPEC-GUIDE.md`. Read it before writing a spec.
-- What a run leaves behind (folders, names, red flag severities) and how to read it: `TELEMETRY.md`. Read `digest.txt` of a session, not `session.jsonl`.
-- Work memory: `_architecture/` (jookoi-paper-trail). The active plan in `_architecture/plans/` holds design, deliverables and pass checks.
-- Fallout 2 knowledge (SSL, engine differences, tools, `scanner.js`): read `.agents/skills/jookoi-fallout2-modder/SKILL.md` before work that touches scripts, mods or engine behavior.
-- Sibling folders in `../`:
-  - `jookoi-fallout2-ce-forked`: engine fork. `test-agent` branch holds the agent, `sfall-alignment` holds behavior fixes, `main` equals upstream.
-  - `forked-mutantsrising`: private. Mod fixes, recipes, routes, scenarios.
-  - `fo2-mutantsrising/`: test install. Copy it to a run folder, never change it.
+- Runner commands, profiles and setup: `USAGE.md`.
+- Scenario and walkthrough design: `SPEC-GUIDE.md`.
+- Session output and findings: `TELEMETRY.md`; read the session `digest.txt` first, not the full `session.jsonl`.
+- UI controls, skilldex, inventory and hands: `docs/live-control.md`.
+- Quick vanilla item, critter and map lookup: `node tools/f2-catalog.ts search <term>` or `node tools/f2-catalog.ts list <items|critters|maps>`.
+- Skills in this repository:
+  - `.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md` — live probes and reproductions.
+  - `.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md` — campaign route planning.
+  - `.agents/skills/jookoi-fallout2-modder/SKILL.md` — SSL, prototypes, scripts, engine behavior and mod data.
 
-Plan paths are relative to `../`.
+## Fast demo workflow
 
-## Rules
+Prefer one isolated session and batch related setup into one call. Use `vanilla` for standard Fallout 2; profile sessions get a private run folder under `../_runs/f2-instances/`.
 
-- Do one deliverable at a time. Show its pass check result, then wait for the owner.
-- Never edit `../fallout2-ce/`, `../sfall/`, `../mutantsrising/` (clean upstream clones).
-- Never copy sfall code into CE (GPL-3.0 and CE's Sustainable Use License cannot be mixed). Read it for behavior, write new code.
-- No game files or saves in this repo.
-- `.agents/skills/jookoi-fallout2-modder/` is a copy. Change it in `../jookoi-fallout2-modder` and recopy.
+```powershell
+node tools/f2.ts start --profile vanilla --session quick-demo --speed 1000 --map desert1.map
+node tools/f2.ts observe --session quick-demo
+node tools/f2.ts setup --json '<setup JSON>' --session quick-demo
+node tools/f2.ts observe --session quick-demo
+node tools/f2.ts stop --session quick-demo
+```
+
+`goto`, `setup`, spawned actors and direct state changes are patched test setup. They prove behavior from that prepared state, not that normal play earns or reaches it. Equip on the field before combat. For a short combat demo, omit dialogue crawling and spawn only the targets needed.
+
+## Project rules
+
+- Flaws the runner cannot detect go in `FINDINGS.md`.
+- Keep `USAGE.md` current with changes to `tools/f2.ts` or the engine agent.
+- Never edit clean upstream clones `../fallout2-ce/`, `../sfall/` or `../mutantsrising/`.
+- Do not copy sfall code into CE; read behavior and write new code.
+- Keep game files and saves out of this repository. Use a disposable run-folder copy.
+- `.agents/skills/jookoi-fallout2-modder/` is a copy; update its source in `../jookoi-fallout2-modder` and recopy.
+
+Sibling workspaces: `../jookoi-fallout2-ce-forked` (test-agent branch), `../forked-mutantsrising` (private mod work), and `../fo2-mutantsrising/` (test install; copy it before use).
