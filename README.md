@@ -2,7 +2,7 @@
 
 Unattended Fallout 2 mod test runner and automated route discovery driver. Runs a mod inside a background windowed Community Edition (CE) instance (no fullscreen, no focus stealing, clickable to monitor or record), discovers objectives and feasible routes from a dependency graph, verifies in-game outcomes, records findings with source provenance, and replays verified walkthroughs from a clean start.
 
-Mod-agnostic by design: no game files, saves, or mod-specific routes are stored in this repository.
+The runner is mod-agnostic. The tracked examples and automated checks target the original Fallout 2 game or the CE test interface; campaign routes, game installs, saves, and mod-specific findings belong in the separate mod workspace.
 
 ## Architecture
 
@@ -15,18 +15,26 @@ Human CLI / AI Agent (JSON reports: report.json, dossier.json, digest.json)
         │
         │  JSON lines over localhost TCP (--test-agent=<port> --test-window=shown)
         ▼
-Fallout 2 Community Edition fork (jookoi-fallout2-ce-forked, branch: test-agent)
+Fallout 2 Community Edition fork ([jookoi-fallout2-ce-forked](https://github.com/equilerex/jookoi-fallout2-ce-forked), branch: `test-agent`)
 ```
 
 ## Prerequisites
 
 - **Node.js 24+** (runs `.ts` files directly via native type stripping; zero npm dependencies).
-- **CE fork binary** built from `../jookoi-fallout2-ce-forked` (`test-agent` branch).
+- **CE fork binary** built from [`jookoi-fallout2-ce-forked`](https://github.com/equilerex/jookoi-fallout2-ce-forked), on the `test-agent` branch. The runner depends on that branch's test-agent interface; a stock CE build will not work for live runs.
 - A **playable mod copy** outside this repository (never point the runner at clean upstream clones).
 
 ## Setup (once)
 
-Create a local gitignored `f2.local.json` in the repo root pointing at your mod run folder(s) and CE fork executable:
+Keep the engine as a separate checkout. From the directory containing this repository, clone the fork and check out the required branch:
+
+```powershell
+git clone https://github.com/equilerex/jookoi-fallout2-ce-forked.git
+cd jookoi-fallout2-ce-forked
+git checkout test-agent
+```
+
+Build the fork using its documented Windows build instructions. Then create a local gitignored `f2.local.json` in this repo pointing at a playable game copy and the built executable:
 
 ```json
 {
@@ -102,7 +110,7 @@ Every automated command emits structured JSON (never `.txt`-only reports):
 - `tools/route.ts` — thin CLI adapter for automated route discovery (`index`, `goals`, `search`, `explain`, `auto`, `replay`).
 - `tools/route/` — modular route engine (`schema.ts`, `predicate.ts`, `adapter.ts`, `objectives.ts`, `search.ts`, `ce-control.ts`, `proof.ts`, `loop.ts`, `trace.ts`, `checkpoints.ts`, `survival.ts`, `auto.ts`, `explain.ts`) and synthetic pass-check tests (`phase1.test.ts`–`phase8.test.ts`, `campaign-e2e.test.ts`).
 - `tools/f2.ts`, `tools/play.ts`, `tools/spec.ts`, `tools/crawl.ts`, `tools/digest.ts`, `tools/findings.ts` — live CE session driver, spec runner, chaos crawler, session digest and findings ledger.
-- `.agents/skills/reproduce-issues/SKILL.md` — workflow for triaging a mod's `FINDINGS.md` and reproducing defects in hidden CE sessions.
+- `.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md` — workflow for triaging a mod's `FINDINGS.md` and reproducing defects in CE sessions.
 - [USAGE.md](USAGE.md) — full command reference and session workflow.
 - [SPEC-GUIDE.md](SPEC-GUIDE.md) — writing play specs, milestones and proof rules.
 - [TELEMETRY.md](TELEMETRY.md) — session folder layout, red-flag severities and script error telemetry.

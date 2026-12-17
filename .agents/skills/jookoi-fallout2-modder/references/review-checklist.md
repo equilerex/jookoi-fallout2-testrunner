@@ -13,7 +13,7 @@ Use this checklist when reviewing a proposed or existing mod change. Follow the 
 
 ## Choose checks by change
 
-Run the narrow validator for changed files first. Use `scripts/validate_mod.py` for a compiled-project sweep when a build is available or the change can affect engine compatibility across scripts. These checks inspect files and write reports; they do not edit the mod.
+Run the narrow validator for changed files first. For an audit intended to identify player-facing findings, use `scripts/audit_mod.py` with `--release-dir`; it runs both scans independently, marks any incomplete step, and retains successful outputs. Triage findings against the placed-script list and MAP/PRO attachments. In this skill variant, `ce` means the sfall-aligned CE fork. Use `scripts/validate_mod.py` for a compiled-project sweep when a build is available or the change can affect engine compatibility across scripts. These checks inspect files and write reports; they do not edit the mod.
 
 | Change under review | Run | Read alongside |
 |---|---|---|
@@ -24,7 +24,7 @@ Run the narrow validator for changed files first. Use `scripts/validate_mod.py` 
 | Compiled mod or broad script/engine change | `scripts/validate_mod.py --mod-dir <mod> --engine <target> --out <report.json> --report-md <report.md>` | `setup-and-tools.md`, `sfall-on-ce.md`, and project compatibility notes |
 | Quest or connected game-data change | Run script/message checks for changed files, then trace the data chain manually | `recipes.md` (Pip-Boy quest), `data-and-config.md`, project-specific references |
 
-Use the full scan and individual checks together when both scopes matter. `validate_mod.py` currently reads compiled `.int` files and the selected language; it does not compile changed `.ssl`, consult `master.dat` or `patch000.dat`, compare all locales, or check every prototype/map/GAM/quest relationship. A finding that needs inherited archive contents must be checked against those archives before calling it a defect.
+Use the full scan and individual checks together when both scopes matter. With `--release-dir`, `validate_mod.py` resolves its effective runtime resources, including archives. It still does not compile changed `.ssl`, compare all locales, or check every prototype/map/GAM/quest relationship. A graph issue export is a separate pass and must not be used as evidence that archive-backed resources are absent. A finding's existence does not establish that a player can reach it; check the graph's placed-script list and inspect attachments, while accounting for dynamic script assignments and incomplete map coverage.
 
 ## Review evidence in this order
 
@@ -53,8 +53,8 @@ The API index has an `args` column, but that is not a guarantee of complete argu
 - Match each relevant API name in `assets/api-index.tsv`. Check the status for the actual target engine. Distinguish unsupported, partial, stubbed, and supported behavior.
 - If a CE test installation is available, `fallout2-ce.exe --scan-unimplemented > scan.txt` can flag missing APIs. It can include archive contents that CE does not load and misses partial implementations. Verify each result against active mod files and source.
 - Match a literal hook number in `assets/hooks.tsv`. For each registered hook, check when it runs, argument meanings, return handling, and behavior on every target engine. Same-number hooks can still differ by engine.
-- Consider the order of multiple scripts on one hook. sfall and Community Edition may invoke those scripts in different orders, which can change which return value wins.
-- `init_hook` is unavailable on Community Edition. Calling it there can stop the script. Do not blanket-replace it with another event. Determine what that particular hook script initializes and whether a supported lifecycle event preserves the intended behavior on each target engine.
+- Consider the order of multiple scripts on one hook. sfall and CE run the last registered first, upstream CE the first registered.
+- `init_hook` is 1 only during the first run of an `hs_*.int` file, as in sfall. It stops the script on upstream CE, which does not load those files.
 - Do not infer the engine from an sfall version number alone. Engine-specific behavior needs an explicit compatibility check.
 - Check which file owns each setting. A key may belong to a different configuration file on CE and sfall. Do not copy settings between engines without checking current support.
 

@@ -45,7 +45,6 @@ CHECKS = {
     "hook-missing-on-engine": "hook is not called by the chosen engine",
     "hook-not-literal": "hook number is not a literal, cannot be checked",
     "hook-script-not-global": "hooks are registered from a script that is not named gl*",
-    "hs-script-on-ce": "hs_*.int hook scripts are not loaded by CE",
     "entry-procedure-misspelled": "procedure name looks like a misspelled engine entry procedure",
     "procedure-stripped": "the compiler removed an unreferenced procedure",
     "call-target-stripped": "call \"name\" targets a procedure the compiler removed, so it always fails in game",
@@ -1665,16 +1664,7 @@ def check_stripped_call_targets(text: str, eliminated, file=None):
 def check_script_name_rules(base: str, engine: str, registers_hooks: bool, file=None):
     out = []
     low = base.lower()
-    if low.startswith("hs_") and engine in ("ce", "dual"):
-        out.append(
-            finding(
-                "hs-script-on-ce",
-                "error",
-                "CE does not load hs_*.int hook scripts; register the hook from a gl*.int global script with register_hook_proc",
-                file=file,
-            )
-        )
-    elif registers_hooks and not low.startswith("gl") and not low.startswith("hs_"):
+    if registers_hooks and not low.startswith("gl") and not low.startswith("hs_"):
         out.append(
             finding(
                 "hook-script-not-global",

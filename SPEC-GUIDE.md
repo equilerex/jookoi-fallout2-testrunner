@@ -2,7 +2,7 @@
 
 Commands and step fields are in `USAGE.md`. This is how to decide what to write.
 
-For a campaign-length route, use the [f2-campaign-route-planning skill](.agents/skills/f2-campaign-route-planning/SKILL.md).
+For a campaign-length route, use the [campaign route planning skill](.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md).
 
 ## Pick the kind of test
 

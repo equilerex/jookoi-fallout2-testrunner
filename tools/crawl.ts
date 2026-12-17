@@ -11,7 +11,7 @@
 // character and spoils the run). With it the fight runs with the usual limits.
 // Everything the crawl chose is in `actions` with the seed, so a failure can be tried again.
 
-import { Player, SKILLDEX, StepFailed, type Ask, type Skill } from './play.ts';
+import { Player, SKILLDEX, StepFailed, spendOfferedLevel, type Ask, type Skill } from './play.ts';
 import { sweep } from './sweep.ts';
 
 // What each skill is tried on. Pointer hover already calls look_at. A pointer click examines plain scenery.
@@ -75,6 +75,7 @@ export async function crawl(ask: Ask, limits: CrawlLimits) {
       else await player.send('key', ['esc']);
     }
     if (player.screen !== 'field' && player.screen !== 'worldmap') throw new StepFailed(`stuck on screen ${player.screen}`);
+    if (player.screen === 'field') await spendOfferedLevel(player, undefined, limits.seed);
     return true;
   };
 
@@ -241,7 +242,7 @@ export async function crawl(ask: Ask, limits: CrawlLimits) {
       }
       const entry: any = firstPass ? { map: view.map } : undefined;
       if (firstPass && (allowed('talk') || allowed('use'))) {
-        const done = await sweep(ask, { minutes: Math.max(0.5, (deadline - Date.now()) / 60_000), targets: limits.targets, fight: allowed('fight'), talk: allowed('talk'), use: allowed('use') });
+        const done = await sweep(ask, { minutes: Math.max(0.5, (deadline - Date.now()) / 60_000), targets: limits.targets, fight: allowed('fight'), talk: allowed('talk'), use: allowed('use'), seed: limits.seed });
         entry.sweep = { talked: done.talked, options: done.options, used: done.used, fights: done.fights, unreachable: done.unreachable.length, stayedShut: done.stayedShut.length, interruptedByCombat: done.interruptedByCombat, lastAction: done.lastAction, lastDoorState: done.lastDoorState };
         done.findings.forEach(note);
         done.unreachable.forEach((place) => note(`unreachable: ${place}`));

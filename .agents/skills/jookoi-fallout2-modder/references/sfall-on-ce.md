@@ -1,5 +1,29 @@
 # Using sfall extensions on CE
 
+**CE** means the sfall-aligned fork (`jookoi-fallout2-ce-forked`). **Upstream CE** means official `fallout2-ce`.
+
+## How the fork differs from upstream CE
+
+The fork column matches sfall unless noted. Upstream values were true at `2577e1cc`.
+
+| What | Upstream CE | Fork |
+|---|---|---|
+| Scripts on one hook | first registered runs first | last registered runs first |
+| `register_hook_proc_spec` | same as `register_hook_proc` | runs after all normal hooks |
+| Registering a hook the script already has | error | nothing happens |
+| `gl*.int` listed in `scripts.lst`, name over 8 characters | not loaded | loaded as global |
+| `game_loaded` in a non-global script | always 1 | 1 once after new game or load |
+| `init_hook` | stops the script | as sfall |
+| `hs_*.int` files | not loaded | loaded |
+| `HOOK_KEYPRESS` return 0 | blocks the key | ignored |
+| `HOOK_KEYPRESS` `arg2` | 0 | virtual key code |
+| `HOOK_BARTERPRICE` `arg7`, party trade | offer value | 0 |
+| `set_global_script_repeat(-1)` | runs every tick | flips the script type |
+| `map_var` out of range | -1 | 0 |
+| `local_var` past the map array, or in a global script (no sfall proof for global) | -1 | 0 |
+| `local_var` in a map script, or with no `local_vars` | -1 | -1 |
+| `ddraw.ini` `DisableArroyoEvents`, `DisableSpecialAreas` | ignored | applied |
+
 CE implements many sfall scripting extensions, but not all of them. Check each extension your script depends on. This reference covers the differences that can change script behavior to choose targets.
 
 ## Global scripts
@@ -17,9 +41,9 @@ Use the common mode values and a nonnegative repeat count:
 
 `set_global_script_repeat(frames)` schedules repeat calls. A value of `0` disables repetition. Use a positive frame count for recurring work.
 
-**Do not use `-1` as a portable repeat value.** sfall treats it as a toggle. CE stores it as the repeat value, which makes the script run on every eligible update. Keep repeat values nonnegative.
+**Do not use `-1` as a portable repeat value.** sfall and the CE fork keep the rate and flip the script type between 0 and 1. Upstream CE stores it as the repeat value, which makes the script run on every eligible update. Keep repeat values nonnegative.
 
-`available_global_script_types()` is not implemented on CE. Use the documented mode values `0` through `3`. CE ignores invalid mode values. sfall ignores values above `3`, but does not apply CE's same negative-value check.
+`available_global_script_types()` works on the fork, not on upstream CE. Use the documented mode values `0` through `3`. CE ignores invalid mode values. sfall ignores values above `3`, but does not apply CE's same negative-value check.
 
 Set a script's mode and repeat from that script. These settings apply to the calling global script.
 
@@ -98,11 +122,9 @@ Do not use `get_ini_string` when you must distinguish a missing setting from a p
 
 ## Initialization
 
-CE does not implement `init_hook`. The CE source marks the opcode obsolete and does not register it. Calling it stops the script with `Undefined opcode 81ea` (verified on CE). Do not use it in a script intended for both engines.
+CE loads `hs_*.int` hook script files and starts them before global scripts, as sfall does. `init_hook` returns 1 only during that first run. New mods should still register hooks from a global script, as the sfall docs advise.
 
-For one-time work in a global script, use `start`. Use `game_loaded()` when the script must distinguish a new game or save load from later calls. It returns `1` the first time that script calls it after a new game or load, then `0` for that script. Each script has its own state.
-
-On CE, `game_loaded()` returns `1` on every call from a non-global script. Keep this check in a global script when supporting both engines. The `game_loaded()` function is not a drop-in replacement for every use of `init_hook`, which is specifically tied to hook-script initialization.
+For one-time work in a global script, use `start`. Use `game_loaded()` when the script must tell a new game or save load from later calls. It returns `1` the first time that script calls it after a new game or load, then `0` for that script.
 
 ```ssl
 #include "sfall.h"
@@ -122,10 +144,10 @@ Register hooks in a global script, once, from `start` when `game_loaded` is true
 |---|---|
 | `register_hook_proc(hook, proc)` | runs `proc` for the hook. The normal choice |
 | `register_hook(hook)` | runs `start` for the hook |
-| `register_hook_proc_spec(hook, proc)` | sfall: runs last. CE: same as `register_hook_proc` |
+| `register_hook_proc_spec(hook, proc)` | runs after all normal hooks |
 | `register_hook_proc(hook, 0)` | removes the registration |
 
-- One script can have one procedure per hook. A second registration is refused. CE prints an error, sfall says nothing.
+- One script can have one procedure per hook. A second registration changes nothing.
 - `get_sfall_arg` gives the next argument, and 0 when none are left.
 - `set_sfall_arg` changes an argument for the scripts that run after this one.
 - The first `set_sfall_return` sets `ret0`, the second `ret1`. No call means the engine keeps its own result.
@@ -135,7 +157,7 @@ Register hooks in a global script, once, from `start` when `game_loaded` is true
 
 Match the hook number or name in assets/hooks.tsv. Read that row's arguments, return values, and CE difference.
 
-When multiple scripts register the same hook, both sfall and this CE fork run them **last registered, first called (LIFO)**. Registering the same procedure twice counts once, and `register_hook_proc(hook, 0)` unregisters it.
+When multiple scripts register the same hook, sfall and CE run them **last registered, first called (LIFO)**. Registering the same procedure twice counts once, and `register_hook_proc(hook, 0)` unregisters it.
 
 Global scripts load by name, so the file name decides registration order, and the script that sets the return value last wins.
 
@@ -143,9 +165,8 @@ Global scripts load by name, so the file name decides registration order, and th
 
 `HOOK_ADJUSTRADS` runs for the player only, on both engines.
 
-Two hooks with differences that are easy to miss:
+One hook with a difference that is easy to miss:
 
-- `HOOK_KEYPRESS`: returning 0 blocks the key on CE. On sfall it does nothing. Set no return value when the key should pass.
 - `HOOK_REMOVEINVENOBJ`: most `RMOBJ_*` values in `arg3` mean the same on both engines, but ten events give a different number, and sfall sends four numbers that have no constant. Check the hook table row before you compare `arg3`.
 
 ## Check support

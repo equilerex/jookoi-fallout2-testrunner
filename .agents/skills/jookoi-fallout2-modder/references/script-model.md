@@ -130,7 +130,9 @@ Only scripts with the procedure that are already loaded get map events. A freshl
 Details that decide bugs:
 
 - A header `#define LVAR_X (2)` only names the number. It does not create storage. Storage comes from `# local_vars=N` in `scripts.lst`. A GVAR name in a header does not exist until the `.gam` has that slot.
-- LVAR out of range, CE: a script with no `local_vars` returns -1 and writes are ignored. Index above its own count but inside the whole array reads or writes **the neighbouring script's slot** (verified on CE). The whole array is shared, so the engine does not stop it. Original engine: -1 for no `local_vars`, 0 beyond the whole array.
+- LVAR out of range, CE: a map script, or a script with no `local_vars`, reads -1 and writes are ignored. Index above its own count but inside the whole array reads or writes **the neighbouring script's slot** (verified on upstream CE, the original engine has no per-script check either). Past the whole array reads 0. Upstream CE reads -1 there. Vanilla scripts with no `local_vars` that read one, so always get -1: `milstfnd`, `ecwarpty`, `etgoo`, `ncnikki`, `nicasmac`, `bcbrahmn`. Mutants Rising adds `fsbrodor`. Reasons: `docs/BEHAVIOUR_DECISIONS.md` in the fork.
+- **A script with no `local_vars` has no variable at all.** `local_var` reads -1 and writes are dropped, so an `== 0` first-time check is never true and every bit flag reads as set. Same on the original game, upstream CE, sfall and the CE fork. `source`
+- **Vanilla ships such scripts:** `milstfnd`, `ecwarpty`, `etgoo`, `ncnikki`, `nicasmac`, `bcbrahmn` (the last is unreachable code). Mutants Rising adds `fsbrodor`. Unofficial Patch and Restoration Project give `ecwarpty`, `etgoo`, `ncnikki` and `nicasmac` a `local_vars` count, which is the fix. An engine that returned 0 instead would repeat one-time events. `source` (`scripts.lst`, decompiled scripts, not played)
 - MVAR and GVAR indexes are the position in the `.gam`, counted from 0, in file order. Reordering or inserting breaks old saves. Append at the end.
 - Adding GVARs to `vault13.gam` changes the saved block size. Old saves are not safe, start a new game.
 - Storing 0 in an sfall global deletes it. A key that is not 8 characters is silently ignored on write and returns 0 on read. Floats are kept as raw bits, read them with `get_sfall_global_float`.
@@ -213,7 +215,7 @@ A global script has no attached object. `self_obj` is not usable until `set_self
 Loading:
 
 - File name starts with `gl` and sits in `scripts\` (`scripts\glmymod.int`). CE sorts the names and runs them in that order. Do not depend on the order on sfall.
-- It must **not** be listed in `scripts.lst`. A listed name is treated as a normal object script and skipped as a global script. The engines differ for a listed name of more than 8 characters: CE still skips it, the original sfall loads it as a global script. Leaving it out of the list gives the same result on both.
+- It must **not** be listed in `scripts.lst`. A listed name is treated as a normal object script and skipped as a global script. With a name of more than 8 characters, sfall and CE load it as a global script anyway. Upstream CE skips it. Leaving it out of the list gives the same result on both.
 - CE reads only `scripts\gl*.int`. There is no path setting. sfall dropped `GlobalScriptPaths` too.
 - The scripts are created after the game has loaded or a new game has started, so the first `map_enter_p_proc` of that first map is **not** delivered to them (the next map delivers it). Do setup in `start` and use `game_loaded()` to tell a fresh load (it returns 1 once per script after it is created).
 

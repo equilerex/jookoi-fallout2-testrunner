@@ -4,6 +4,7 @@
 // Usage: node tools/f2.ts help
 
 import './profile.ts';
+import { ensureInstance } from './instance.ts';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -45,6 +46,7 @@ start also takes --setup FILE.json and --speed PERCENT (100 to 1000, default
 1000 or "speed" in f2.local.json; 100 for watching). The game always runs
 windowed in the background (windowed=1, --test-window=shown, never hidden or fullscreen).
   speed PERCENT        change it while running
+  trace on|off         toggle live opIf bytecode branch edge tracing (recorded in session.jsonl & digest.json)
   save NAME            checkpoint. Only while walking around: not in combat or dialog
   load NAME            back to a checkpoint. "start --checkpoint NAME" starts from one.
                        Warns if the mod or engine changed since it was saved
@@ -52,7 +54,11 @@ windowed in the background (windowed=1, --test-window=shown, never hidden or ful
   saves [--all yes]    milestones (saves made by a spec "save" step) and whether they are stale
 
 Game folder: --game-dir, F2_GAME_DIR, a profile (--profile NAME, F2_PROFILE, "profiles" in f2.local.json, see tools/profile.ts), or "gameDir" in f2.local.json.
-Parallel sessions: pass --session <id> (or set F2_SESSION=<id>) on start and all follow-up commands so multiple agents never collide on one session file.
+Parallel sessions: pass --session <id> (or set F2_SESSION=<id>) on start and every follow-up command.
+A session id on a profile folder gets a private copy under ../_runs/f2-instances/<game>/<id>
+(hard-linked .dat files, mods junction, own exe and saves) so two games can run at once.
+--game-dir or F2_GAME_DIR uses that folder until another live session already has it, then an instance is used.
+--shared yes stays on the named folder and refuses to start while another session has it.
 f2.local.json may also set "engineExe" (copied into the game folder on start)
 and "compiler" (compile.exe, needed for setup).`;
 
@@ -133,23 +139,61 @@ function parse(argv: string[]): Request {
   return request;
 }
 
+function folderBusy(gameDir: string) {
+  const key = path.resolve(gameDir).toLowerCase();
+  if (!fs.existsSync(root)) return false;
+  for (const name of fs.readdirSync(root)) {
+    if (!name.startsWith('.f2-session') || !name.endsWith('.json')) continue;
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
+      if (typeof data.pid !== 'number' || !isRunning(data.pid)) continue;
+      if (path.resolve(data.gameDir ?? '').toLowerCase() === key) return true;
+    } catch {
+      // A half-written session file is not a live game.
+    }
+  }
+  return false;
+}
+
+// Profile plus a session id never shares the profile folder. An explicit folder is used until another live session has it.
+function resolveGameDir(sourceDir: string, options: Record<string, string>) {
+  const explicit = Boolean(options['game-dir']) || process.env.F2_GAME_DIR_SOURCE === 'env';
+  const shared = options.shared === 'yes' || process.env.F2_SHARED === 'yes';
+  const busy = folderBusy(sourceDir);
+  if (!activeSessionId || shared) {
+    if (busy) {
+      throw new Error(
+        shared
+          ? `game folder is in use by another session (${sourceDir}). Drop --shared to start a private instance.`
+          : `game folder is in use by another session (${sourceDir}). Pass --session <id> to start a private instance.`,
+      );
+    }
+    return sourceDir;
+  }
+  if (explicit && !busy) return sourceDir;
+  return ensureInstance(sourceDir, activeSessionId);
+}
+
 function gameSettings(options: Record<string, string>) {
   const localFile = path.join(root, 'f2.local.json');
   const local = fs.existsSync(localFile) ? JSON.parse(fs.readFileSync(localFile, 'utf8')) : {};
-  const gameDir = options['game-dir'] ?? process.env.F2_GAME_DIR ?? local.gameDir;
-  if (!gameDir) throw new Error('no game folder: use --game-dir, F2_GAME_DIR or f2.local.json');
+  const requested = options['game-dir'] ?? process.env.F2_GAME_DIR ?? local.gameDir;
+  if (!requested) throw new Error('no game folder: use --game-dir, F2_GAME_DIR or f2.local.json');
+  const sourceDir = path.resolve(root, requested);
+  const gameDir = resolveGameDir(sourceDir, options);
   // What one game folder needs, such as a slower speed for a mod that stalls when sped up.
-  const folderFile = path.resolve(root, gameDir, 'f2-defaults.json');
+  // Read the pin from the source folder. An instance does not carry its own engine path.
+  const folderFile = path.join(sourceDir, 'f2-defaults.json');
   const folder = fs.existsSync(folderFile) ? JSON.parse(fs.readFileSync(folderFile, 'utf8')) : {};
   return {
-    gameDir: path.resolve(root, gameDir),
+    gameDir,
     // A run folder can pin its engine ("engineExe" in f2-defaults.json, relative to the folder), so a build someone else makes in the fork does not change its results.
     // --engine or F2_ENGINE_EXE picks one build for this start, then the folder pin, then f2.local.json.
-    engineExe: options.engine ?? process.env.F2_ENGINE_EXE ? path.resolve(root, options.engine ?? process.env.F2_ENGINE_EXE!) : folder.engineExe ? path.resolve(root, gameDir, folder.engineExe) : local.engineExe ? path.resolve(root, local.engineExe) : undefined,
+    engineExe: options.engine ?? process.env.F2_ENGINE_EXE ? path.resolve(root, options.engine ?? process.env.F2_ENGINE_EXE!) : folder.engineExe ? path.resolve(sourceDir, folder.engineExe) : local.engineExe ? path.resolve(root, local.engineExe) : undefined,
     compiler: local.compiler ? path.resolve(root, local.compiler) : undefined,
     speed: Number(options.speed ?? folder.speed ?? local.speed ?? 1000),
     // Probes cause errors on purpose and set F2_FINDINGS so the lasting list stays clean.
-    findingsFile: process.env.F2_FINDINGS ?? (folder.findings ? path.resolve(root, gameDir, folder.findings) : undefined),
+    findingsFile: process.env.F2_FINDINGS ?? (folder.findings ? path.resolve(sourceDir, folder.findings) : undefined),
     // Always run background windowed (never fullscreen, never hidden).
     windowMode: 'shown' as const,
   };
@@ -524,6 +568,9 @@ async function serve(request: Request) {
       case 'speed':
         send({ cmd: 'speed', percent: Number(values[0]) });
         return reply('speed');
+      case 'trace':
+        send({ cmd: 'trace_branch', enabled: values[0] !== 'off' && values[0] !== '0', reset: options.reset === 'yes' });
+        return reply('trace_branch');
       case 'editor':
         send({ cmd: 'editor' });
         return reply('editor');
@@ -793,6 +840,7 @@ async function start(argv: string[], quiet = false) {
     const session = readSession();
     if (session?.status === 'ready') {
       if (activeSessionId) console.log(`session id: ${activeSessionId}`);
+      if (session.gameDir) console.log(`game folder: ${session.gameDir}`);
       console.log(`session record: ${session.record}`);
       if (!quiet) print(session.start);
       console.log(`live panel: http://127.0.0.1:${session.port}/panel?token=${session.token}`);

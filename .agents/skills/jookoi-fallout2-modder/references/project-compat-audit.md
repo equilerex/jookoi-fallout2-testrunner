@@ -1,4 +1,6 @@
-# Mutants Rising 0.0.3: defects and engine dependencies
+# Mutants Rising 0.0.3: historical audit snapshot
+
+> **Snapshot warning:** This document records a source and release audit of version 0.0.3. It is not the current bug list and its rows must not be applied to later builds without rechecking the actual files. In particular, the later CEDC13, NCRC19, `ziradio`, and `init_hook` states differ from this snapshot. Treat every status below as evidence about 0.0.3 only; confirm against the current release and the placed-script list before reporting a player-facing defect. No current-release status is established by this historical report.
 
 Scope: what is wrong or fragile in the 0.0.3 scripts and config when the game runs on CE or sfall, and what to do about it.
 
@@ -15,14 +17,16 @@ Main rule:
 
 Before you edit any script: read "Decompiling and editing" below. Mod files are read only unless the user asks for a change. Show the exact change and ask first.
 
+**CE** means the fork (`jookoi-fallout2-ce-forked`). The game runs and scans quoted below were made on upstream CE, where rows 1 to 4 did occur.
+
 ## Known defects, most serious first
 
 | # | Symptom the player sees | Where | Cause | sfall | CE |
 |---|---|---|---|---|---|
-| 1 | Game over (failure movie, back to the main menu) after being caught stealing from a Brotherhood member, at the next midnight or world map visit | `CEDC13`, `CEDC53`, `CEDC53B` (all on `CEDbase.map`), `pickup_p_proc` | Counter is written to GVAR 7 instead of LVAR 7 | Hidden by `DisableArroyoEvents=1`. The counter never rises, so the NPC never turns hostile on the last catch | Game over |
-| 2 | Extra ammo use for one weapon and the reload AP costs do nothing | `gl_ammopa` (hook 1), `gl_weapon_reload` (hook 2) | `init_hook` does not exist on CE. The script stops with a fatal error at its hook call | Works | Never applies |
-| 3 | A world map place disappears and a faraway one appears as visited | `city.txt` areas 45 and 46, scripts `wendc8`, `ncrc4` | CE keeps the vanilla special handling for the fake Vault 13 areas. sfall switch `DisableSpecialAreas=1` has no CE counterpart | Off | On |
-| 4 | Dialogue branch in `ziradio` goes the wrong way, a reputation gain in `NCRC19` is lost | `ziradio`, `NCRC19` | A GVAR number is used as an LVAR number | Read gives 0 | Read gives -1 |
+| 1 | Game over after being caught stealing from a Brotherhood member | `CEDC13`, `CEDC53`, `CEDC53B` (all on `CEDbase.map`), `pickup_p_proc` | Counter is written to GVAR 7 instead of LVAR 7 | Hidden by `DisableArroyoEvents=1`. The counter never rises, so the NPC never turns hostile on the last catch | Same as sfall |
+| 2 | Upstream CE only: extra ammo use and reload AP costs do nothing | `gl_ammopa` (hook 1), `gl_weapon_reload` (hook 2) | `init_hook` is missing on upstream CE | Works | Works (`init_hook` returns 0) |
+| 3 | Upstream CE only: a world map place disappears | `city.txt` areas 45 and 46, scripts `wendc8`, `ncrc4` | Vanilla handling of the fake Vault 13 areas, switched off by `DisableSpecialAreas=1` | Off | Off |
+| 4 | A GVAR number is used as an LVAR number | `ziradio`, `NCRC19` | Script typo | Read gives 0 | Read gives 0 |
 | 5 | NPCs may not notice the player when another critter stands in the line | 575 scripts call `obj_can_see_obj` | `ObjCanSeeObj_ShootThru_Fix=1` has no CE counterpart | Fix on | Fix missing |
 | 6 | Fewer animations at once than the mod asked for | `ddraw.ini` `AnimationsAtOnceLimit=127` | CE limit is fixed at 64 | 127 | 64 |
 | 7 | The text "Error" in place of a line | 28 scripts used on maps, see "Smaller defects" | `.msg` file lacks the id | Same | Same |
@@ -62,13 +66,13 @@ Verified on CE: with the 0.0.3 release files the game logs `Undefined opcode 81e
 
 `gl_ammopa` and `gl_weapon_reload` are global scripts. Their `start` runs once with `game_loaded` true to register the hook. Then the engine runs `start` again on each hook call, and the `else` branch starts with `if (not(init_hook))`. CE does not register that opcode, and an unknown opcode is a fatal script error. CE's source marks a script with a fatal error as exited. Whether it really never runs again is not settled: the error printed about ten times in one fight, without naming the script.
 
-CE's own scan (`fallout2-ce.exe --scan-unimplemented`, run 2026-12-16) confirms that the opcode is missing and names the same two scripts. They are the only hits among the mod's 1227 scripts. The scan also lists `gl_partycontrol` in `sfall.dat`: ignore it, CE does not load that archive. The scan says nothing about functions that work only partly, or about config keys.
+Upstream CE's scan (`fallout2-ce.exe --scan-unimplemented`, run 2026-12-16) named these two scripts. The fork registers `init_hook`, so the scripts run and the fix below is only needed for upstream CE. The scan also lists `gl_partycontrol` in `sfall.dat`: ignore it, CE does not load that archive.
 
 What the two scripts do: `gl_ammopa` takes extra ammo for one weapon (PID 591) after an attack. `gl_weapon_reload` sets the reload AP cost to 3 or 4 for a list of weapon PIDs.
 
 On sfall `init_hook` is 1 only while old `hs_*.int` hook scripts run their first pass. For a global script registered with `register_hook` it is always 0, so `not(init_hook)` is always true. Removing the test changes nothing there.
 
-Fix, both engines: delete the line `if (not(init_hook)) then begin` and its matching `end`, keep the body in the `else` branch.
+Fix for upstream CE: delete the line `if (not(init_hook)) then begin` and its matching `end`, keep the body in the `else` branch.
 
 ```
 // before
@@ -89,7 +93,7 @@ After the fix the two effects apply on CE for the first time. Tell the user, bec
 
 For new code: use `game_loaded` to tell the first run from a hook call. Never use `init_hook`.
 
-### Row 3: special areas 45 and 46 on CE
+### Row 3: special areas 45 and 46 on upstream CE
 
 `wmCheckGameAreaEvents` in CE `worldmap.cc` runs after every map load. If the party's current world map area is 45, it forces area 45 to "unknown" (hidden), forces area 46 to "known" and marks it visited. In vanilla these are the two fake Vault 13 areas. sfall switches it off with `DisableSpecialAreas`. CE has no key for it.
 
@@ -97,7 +101,7 @@ In this mod `data/city.txt` uses both as real places: area 45 is "Norman Vault" 
 
 When it shows on CE: the player enters a map from area 45 on the world map, or loads a save made while the world map position is on area 45. Then Norman Vault disappears from the world map and NCR Farm appears as visited far away. Not seen in game.
 
-Options for the user. Accept it. Or move the two places to unused area numbers in `city.txt` and change the two `mark_area_known` calls to match. That touches data and scripts in several files, so scope it first. CE has no switch to turn the handling off.
+The fork applies `DisableSpecialAreas=1`, so nothing needs changing there.
 
 ### Rows 4 and 5: LVAR typos and `obj_can_see_obj`
 
@@ -113,20 +117,20 @@ Status from `assets/api-index.tsv`. 165 scripts use 77 opcodes and 7 metarules.
 |---|---|---|---|---|
 | Arrays | `create_array`, `set_array`, `get_array`, `len_array`, `resize_array`, `free_array`, `temp_array`, `fix_array`, `save_array`, `load_array`, `array_key`, `arrayexpr`, `list_as_array`, `scan_array` | yes | yes | Keep as is. Used in about 100 scripts |
 | Hook plumbing | `register_hook`, `register_hook_proc`, `set_sfall_return`, `get_sfall_arg`, `get_sfall_arg_at` (metarule), `set_global_script_type`, `set_global_script_repeat`, `game_loaded` | yes | yes | Keep. New code: `register_hook_proc(hook, proc)` with the procedure named by identifier |
-| `init_hook` | `init_hook` | yes | no | Do not copy into new code. Replace with `game_loaded` logic, see row 2 |
+| `init_hook` | `init_hook` | yes | yes | Returns 0. Do not copy into new code |
 | Items and critters | `get_weapon_ammo_count`, `set_weapon_ammo_count`, `get_weapon_ammo_pid`, `get_attack_type`, `get_critter_base_stat`, `set_critter_base_stat`, `get_critter_extra_stat`, `set_critter_extra_stat`, `get_pc_base_stat`, `set_pc_base_stat`, `get_pc_extra_stat`, `set_pc_extra_stat`, `set_critter_skill_mod`, `set_critter_pickpocket_mod`, `active_hand` | yes | yes | Keep |
 | Inventory metarule | `critter_inven_obj2` | yes | yes | Keep. On CE a slot other than 0, 1, 2 or -2 is a fatal error. All mod calls use 0, 1, 2 |
 | World and map | `objects_in_radius`, `tile_get_objs`, `obj_blocking_line`, `path_find_to`, `get_script`, `remove_script`, `get_proto_data`, `set_proto_data`, `force_encounter`, `in_world_map`, `set_can_rest_on_map`, `set_rest_mode`, `set_pipboy_available`, `mark_movie_played` | yes | yes | Keep. Both `set_can_rest_on_map` and `set_rest_mode` work on CE |
 | Input and screen | `key_pressed`, `tap_key`, `get_cursor_mode`, `tile_under_cursor`, `get_game_mode`, `get_screen_width`, `get_screen_height`, `get_ini_setting`, `set_sfall_global`, `play_sfall_sound`, `stop_sfall_sound`, `reg_anim_destroy`, `stop_game`, `resume_game`, `force_aimed_shots`, `mod_skill_points_per_level`, `set_selectable_perk`, `get_perk_owed` | yes | yes | Keep |
 | File swap | `fs_find`, `fs_delete`, `fs_copy`, `art_cache_clear` (metarule) | yes | partial | Keep. `gl_mutantsrising` only swaps `WRLDMP03.FRM` by alias, which CE supports. Do not copy into new code that needs virtual file contents (`fs_create`, `fs_read_*`, `fs_write_*` do not work on CE) |
-| Perks | `has_fake_perk`, `perk_add_mode` | yes | partial | Keep. CE needs the perk name string for `has_fake_perk` and only mode 2 for `perk_add_mode`. `glperks` already does both |
+| Perks | `has_fake_perk`, `perk_add_mode` | yes | partial | Keep. CE supports only mode 2 for `perk_add_mode`. `glperks` already uses it |
 | Iface tags | `show_iface_tag`, `hide_iface_tag` | yes | partial | Keep. CE lacks built-in tags 1 and 2. `OBJ_DUDE` uses 5, 6, 7 |
 
 Other mod calls: `get_ini_setting("ddraw.ini|Debugging|DebugNPC")` in `elkocdum`. The key is not in the mod's `ddraw.ini`, so both engines return -1 and the test `== 1` is false.
 
 ### Hooks
 
-CE has no `hs_*.int` scripts. Every hook is registered from a global script. The mod already does that.
+The mod registers every hook from a global script and uses no `hs_*.int` file.
 
 | Hook | Scripts that register it | How | Handling |
 |---|---|---|---|
@@ -138,13 +142,13 @@ CE has no `hs_*.int` scripts. Every hook is registered from a global script. The
 | 25 `HOOK_INVENWIELD` | `gl_Tesla_Lance_Glow` | `register_hook` | Keep |
 | 40 `HOOK_STDPROCEDURE` | `gl_toothache` | `register_hook` | Keep |
 
-Why the reversed order is harmless here. With several scripts on one hook, sfall runs the last registered first and CE runs the first registered first. Registration order is the load order of `scripts\gl*.int`. Both engines sort these names, and for this mod the sort is the same (`_` sorts before lowercase letters). Hooks 1, 5 and 8 have two scripts each:
+sfall and CE both run the last registered script first. Hooks 1, 5 and 8 have two scripts each:
 
 - Hook 1: neither script calls `set_sfall_return`. They touch different state (ammo, GVAR 1070). Order does not matter.
 - Hook 5: `glhmdmg` only sets GVARs and a message. `glvrax` returns three values and changes damage only for two critter PIDs. Neither calls `set_sfall_arg`. Order does not matter.
 - Hook 8: `gl_mentats` handles item PID 53 and returns 1, or -1 otherwise. `glhealit` returns nothing and handles other PIDs (642 to 645, 681, 704). The items do not overlap.
 
-This is read from the decompiled handlers, not run. If you add a script on the same hook, redo the check: the last `set_sfall_return` wins, which is the oldest script on sfall and the newest on CE.
+This is read from the decompiled handlers, not run. If you add a script on the same hook, redo the check: the last `set_sfall_return` wins, which is the oldest script.
 
 ### `ddraw.ini` settings
 
@@ -181,8 +185,8 @@ Load order of data on CE, highest first: `data\` (both patch folders), `mods\<en
 
 | Setting (mod value) | What it did on sfall | On CE | Handling |
 |---|---|---|---|
-| `DisableSpecialAreas=1` | Skips the fake Vault 13 handling | Handling stays on, row 3 | Decide with the user |
-| `DisableArroyoEvents=1` | Skips the Arroyo check (areas 0 and 22, movies, GVAR 7) | Check stays on. Only GVAR 7 matters here, row 1. The mod sets the movie timers to 5000 days in `game#patch.cfg` | Fix row 1 |
+| `DisableSpecialAreas=1` | Skips the fake Vault 13 handling | Same | None |
+| `DisableArroyoEvents=1` | Skips the Arroyo check (areas 0 and 22, movies, GVAR 7) | Same | None |
 | `AnimationsAtOnceLimit=127` | 127 animations at once | Fixed at 64 | Accept, no workaround |
 | `ObjCanSeeObj_ShootThru_Fix=1` | `obj_can_see_obj` sees through critters and shoot-through objects | Not implemented (an open item in the CE issue tracker) | Accept. If NPCs go blind behind other critters, test with the user |
 | `WorldMapEncounterFix=1`, `WorldMapEncounterRate=50` | Encounter rate independent of travel speed, rate 50 instead of 5 | No key, no matching code found in `wmRndEncounterOccurred` | Encounter pace may differ `[unverified]` |
@@ -218,7 +222,7 @@ Seven scripts use a LVAR index at or above their `local_vars` count in `scripts.
 | `CEDC8` | 13 | 1 | none | Unused |
 | `DOPPC1` | 7 | 7 | none | Unused |
 
-Engine difference for an index past the map array: a read gives -1 on CE and 0 on the original engine and sfall (sfall does not patch it). A write is dropped on both. So in `ziradio`, `if (local_var(1327) == 0)` is true on sfall and false on CE. Nothing was played, so the effect on that dialogue is predicted.
+A read past the map array gives 0 on CE, the original engine and sfall (upstream CE: -1). A write is dropped on all.
 
 An index past the script's own count but inside the map array reads and writes the next script's variables on that map. Blocks are given out in first-use order. It is harmless or it clashes, depending on the map.
 

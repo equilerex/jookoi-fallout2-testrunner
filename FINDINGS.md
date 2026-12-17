@@ -85,9 +85,10 @@ Status: `seen` (one session) → `confirmed` (another session hit it too) → `f
 ## F008 Error locking transition...
 
 - status: confirmed
-- sessions: 2026-12-17T00-43-22-430Z, 2026-12-17T14-05-41-320Z, 2026-12-17T14-24-47-784Z, 2026-12-17T14-35-42-615Z, 2026-12-17T14-38-34-041Z, 2026-12-17T15-01-35-345Z
+- sessions: 2026-12-17T00-43-22-430Z, 2026-12-17T14-05-41-320Z, 2026-12-17T14-24-47-784Z, 2026-12-17T14-35-42-615Z, 2026-12-17T14-38-34-041Z, 2026-12-17T15-01-35-345Z, 2026-12-17T20-10-26-489Z, 2026-12-17T20-21-14-109Z, 2026-12-17T20-22-14-906Z, 2026-12-17T20-34-34-835Z
 - first: 2026-12-17
 - last: 2026-12-17
+- source: forked-mutantsrising-runtime | path:D:\repos\Babylon-5\fallout-mods\forked-mutantsrising-runtime | profile:mutants-rising; d8b-chain-1 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\d8b-chain-1 | profile:mutants-rising
 - map: Main Street
 - steps:
   - click (pointer) scenery Staircase at tile 18726
@@ -100,9 +101,10 @@ Status: `seen` (one session) → `confirmed` (another session hit it too) → `f
 ## F009 Error: attempt to set_obj_visibility in load/save-game: scripts\elkocdum.int!
 
 - status: confirmed
-- sessions: 2026-12-17T01-02-59-655Z, 2026-12-17T01-05-02-586Z, 2026-12-17T02-50-38-755Z, 2026-12-17T02-51-26-544Z, 2026-12-17T03-02-08-076Z, 2026-12-17T03-07-32-766Z, 2026-12-17T03-13-00-865Z, 2026-12-17T03-24-50-456Z, 2026-12-17T13-17-11-759Z, 2026-12-17T13-19-34-951Z, 2026-12-17T14-00-37-755Z, 2026-12-17T14-05-41-320Z
+- sessions: 2026-12-17T01-02-59-655Z, 2026-12-17T01-05-02-586Z, 2026-12-17T02-50-38-755Z, 2026-12-17T02-51-26-544Z, 2026-12-17T03-02-08-076Z, 2026-12-17T03-07-32-766Z, 2026-12-17T03-13-00-865Z, 2026-12-17T03-24-50-456Z, 2026-12-17T13-17-11-759Z, 2026-12-17T13-19-34-951Z, 2026-12-17T14-00-37-755Z, 2026-12-17T14-05-41-320Z, 2026-12-17T20-10-26-489Z, 2026-12-17T20-30-41-515Z, 2026-12-17T20-31-03-469Z, 2026-12-17T20-32-13-248Z, 2026-12-17T20-32-41-477Z, 2026-12-17T20-33-08-000Z, 2026-12-17T20-36-24-058Z, 2026-12-17T20-37-45-857Z, 2026-12-17T20-38-28-755Z, 2026-12-17T20-39-12-159Z
 - first: 2026-12-17
 - last: 2026-12-17
+- source: forked-mutantsrising-runtime | path:D:\repos\Babylon-5\fallout-mods\forked-mutantsrising-runtime | profile:mutants-rising; d8b-chain-1 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\d8b-chain-1 | profile:mutants-rising
 - map: Basement
 - steps:
 - note: CE source (`interpreter_extra.cc`, `opSetObjectVisibility`) logs this when `_isLoadingGame()` and returns without applying the visibility change. The repeated log is confirmed CE behavior; it does not establish sfall behavior or a MegaMod defect in the required runtime. Keep as an unresolved engine-compatibility lead.
@@ -295,3 +297,194 @@ Status: `seen` (one session) → `confirmed` (another session hit it too) → `f
 - last: 2026-12-17
 - map: start
 - steps:
+
+## F031 Error: Critter Kill: Can't match fid!
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: start
+- steps:
+  - jump to VEGstrip.map
+
+## F032 Script Error: scripts\LVC96.int: op_obj_pid: obj is NULL
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F033 op_obj_pid: obj is NULL [scripts\LVC96.int.do_float+0x58 (bytecode 0x100e, opcode 33024)]
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F034 op_obj_pid: obj is NULL [scripts\LVC96.int.do_float+0x7c (bytecode 0x1032, opcode 33024)]
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F035 op_obj_pid: obj is NULL [scripts\LVC96.int.do_float+0xa0 (bytecode 0x1056, opcode 33024)]
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F036 op_obj_pid: obj is NULL [scripts\LVC96.int.do_float+0xc4 (bytecode 0x107a, opcode 33024)]
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F037 Script Error: scripts\LVC88.int: op_obj_pid: obj is NULL
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F038 op_obj_pid: obj is NULL [scripts\LVC88.int.do_float+0x12 (bytecode 0xefa, opcode 33024)]
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F039 op_obj_pid: obj is NULL [scripts\LVC88.int.do_float+0x36 (bytecode 0xf1e, opcode 33024)]
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F040 op_obj_pid: obj is NULL [scripts\LVC88.int.do_float+0x5a (bytecode 0xf42, opcode 33024)]
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260
+
+## F041 op_obj_pid: obj is NULL [scripts\LVC88.int.do_float+0x7e (bytecode 0xf66, opcode 33024)]
+
+- status: confirmed
+- sessions: 2026-12-17T21-11-51-020Z, 2026-12-17T21-18-18-568Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: mr-audit-vegas-strip | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip | profile:mutants-rising; mr-audit-vegas-strip-confirm | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-audit-vegas-strip-confirm | profile:mutants-rising
+- map: The Strip
+- steps:
+  - click (pointer) screen 861,406
+  - say " Uh, no, I don't think so [Leave]"
+  - click (walk) screen 1168,368
+  - click (pointer) door Door at tile 33072
+  - click (pointer) scenery Nuka-Cola Machine at tile 33271
+  - click (walk) screen 1232,512
+  - click (pointer) door Curtain at tile 35076
+  - click (walk) screen 576,260

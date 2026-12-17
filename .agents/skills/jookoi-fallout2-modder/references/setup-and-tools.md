@@ -128,7 +128,19 @@ python "<skill dir>/scripts/validate_mod.py" --profile path/to/validation-profil
 python "<skill dir>/scripts/validate_mod.py" --profile path/to/validation-profile.json --engine ce --graph-out reports/dependencies-ce.json
 ```
 
-The JSON summary goes to stdout; `--out` saves the full findings as JSON and `--report-md` writes one reviewable Markdown report with errors first and a summary table by check. Exit code 1 means findings need review; the report distinguishes errors from unresolved checks. For a browsable dependency graph, see [Dependency graph](#dependency-graph). This is a compiled-script and effective-message pass: it does not compile `.ssl`, parse `.map`/`.pro` attachments, scan runtime `set_script`/`create_object_sid` assignments, validate broad cross-file game-data links, or prove that code behaves correctly in game. Any runtime layer the profile cannot establish is reported as not checked. The original Steam installation may be used for a separate vanilla comparison, but it never fills a missing resource in the selected release's runtime chain.
+The JSON summary goes to stdout; `--out` saves the full findings as JSON and `--report-md` writes one reviewable Markdown report with errors first and a summary table by check. Exit code 1 means findings need review; the report distinguishes errors from unresolved checks. For a browsable dependency graph, see [Dependency graph](#dependency-graph). This is a compiled-script and effective-message pass: it does not compile `.ssl`, parse `.map`/`.pro` attachments, scan runtime `set_script`/`create_object_sid` assignments, validate broad cross-file game-data links, or prove that code behaves correctly in game. Any runtime layer the profile cannot establish is reported as not checked. The original game installation may be used for a separate vanilla comparison, but it never fills a missing resource in the selected release's runtime chain.
+
+### Audit sequence for player-facing findings
+
+Run the end-to-end wrapper; it makes the two scans and joins script findings to graph placement data:
+
+```console
+python "<skill dir>/scripts/audit_mod.py" --mod-dir "<mod>" --release-dir "<installed release>" --engine ce --out-dir "<reports>"
+```
+
+In this skill variant, `ce` targets the sfall-aligned Fallout 2 CE fork described in [engine choice](engine-choice.md). The runner also accepts `sfall` or `dual` when those are actual target engines; for `dual`, the validator checks both engines and the graph pass uses CE attachment data. It writes `validate-mod.md` and `validate-mod.json`, a graph export in `graph.json`, and the joined `audit-triage.md`. Each scan runs even if the other fails. The triage report records which scans completed, preserves successful outputs, and is still written for a partial run; exit code 2 means at least one scan could not complete. The graph builder's `--game-dir` reads base archives only and does not resolve the release's loose folders or mod load order; the validator remains the authoritative pass for effective runtime resources. Findings without static placement stay unresolved pending checks for dynamic assignments and incomplete map coverage.
+
+If the wrapper cannot run, use the individual commands below and apply the same triage rules. Do not append a `scripts.lst` entry just because a script has a finding or is absent from the placed-script list. Add a line only when the mod needs the engine to load that script; preserve existing line numbers and append new entries at the end.
 
 When `game_dir` is set in the profile, missing runtime MSG files and IDs include a separate presence check against the original install's resource files. A vanilla match is shown as comparison evidence and remains a runtime error until the selected release itself supplies it.
 
@@ -171,6 +183,7 @@ The checker's compiler invocation includes quiet/logo/preprocess flags and the c
 | `msg_lint.py` | Find structural `.msg` risks across one file or a directory | Correct dialogue flow or runtime message lookup |
 | `msg_compare.py` | Compare message IDs/files across language folders | Translation quality or missing runtime-generated text |
 | `validate_mod.py` | Scan compiled scripts and effective `.msg` files across a mod, including API/engine support, literal message references (with list IDs and nearby `.msg` lines), `.msg` syntax, script list rules and multi-script hook-order risks | SSL compilation, `.map`/`.pro` attachments, runtime script assignments, broad game-data relationships or runtime behavior |
+| `audit_mod.py` | Run the release-aware validator and graph placement pass, then join findings into one triage report | Proven runtime reachability; graph placement is static and may not include dynamic assignments or every map |
 
 The project scan is one layer of a broader review. Cross-file prototype, map, GAM, AI, party, quest, and world-map consistency still require focused inspection and AI review; those relationships are not yet deterministic validator checks.
 
@@ -202,7 +215,7 @@ Plain HTML and JavaScript. No Python, server or network. Not the same scan as `v
 - Open [`assets/dependency-graph-viewer.html`](../assets/dependency-graph-viewer.html) and pick a folder. The game folder gives quests, towns and all text. A mod or source folder alone also works.
 - The page can be hosted as a static file. It holds no game data, each visitor picks their own folder.
 - "Save as HTML" or `node "<skill dir>/scripts/build-dependency-graph.js" <project> --out graph.html [--engine sfall]` writes one shareable file. It contains the game's text unless "with dialog text" is unticked (place names stay).
-- Results as files, from the Export menu or the command line: `<project> --export issues.md|issues.csv|graph.json`, or `--export tree.md --tree <node name> [--depth 3]` for one dependency tree. For review work, read `issues.md` or a tree, not the whole JSON.
+- Results as files, from the Export menu or the command line: `<project> --export issues.md|issues.csv|graph.json`, or `--export tree.md --tree <node name> [--depth 3]` for one dependency tree. For review work, read `issues.md` or a tree, not the whole JSON. Example after the validate_mod release scan (graph scan uses the mod files and optional base archives separately): `node "<skill dir>/scripts/build-dependency-graph.js" "<mod>" --engine ce --game-dir "<release>" --export "<report>/issues.md"`. The graph builder's `--game-dir` reads base archives only; it does not resolve the release's loose folders or mod load order.
 - `--install-hooks` (with `<repository> --out graph.html`) rebuilds after commit, merge, checkout and rebase. Add `--pre-commit` to stage the file into each commit instead.
 - A compiled script has `props.procedures` in `graph.json`, by procedure name, for planning a playthrough. Every entry carries `when`, the conditions that must all hold (absent means always).
   - `replies` and `options`: message number, target procedure `to`, `reaction` good/neutral/bad, `iq` (negative means at most that intelligence).

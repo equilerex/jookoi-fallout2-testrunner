@@ -42,6 +42,7 @@ Commands, flags and setup are in [`setup-and-tools.md`](references/setup-and-too
 | [`msg_compare.py`](scripts/msg_compare.py) | Compare message files or ID coverage across languages |
 | [`decompile.py`](scripts/decompile.py) | Decompile a compiled script for inspection. The output is reconstructed source |
 | [`validate_mod.py`](scripts/validate_mod.py) | Whole-mod scan of compiled scripts and effective messages, with report and graph output |
+| [`audit_mod.py`](scripts/audit_mod.py) | One-command release audit: independent validator and graph scans, with partial outputs retained and joined triage |
 | [`build_sources.py`](scripts/build_sources.py) | Build `.ssl` sources into compiled scripts for a source repository |
 | [`f2graph.py`](scripts/f2graph.py) and [`build-dependency-graph.js`](scripts/build-dependency-graph.js) | Dependency graph data and the graph viewer build |
 | [`dependency-graph-viewer.html`](assets/dependency-graph-viewer.html) | Open in a browser, pick a mod folder |

@@ -16,6 +16,9 @@ const root = path.resolve(import.meta.dirname, '..');
 const localFile = path.join(root, 'f2.local.json');
 const local = fs.existsSync(localFile) ? JSON.parse(fs.readFileSync(localFile, 'utf8')) : {};
 
+// A child process inherits F2_GAME_DIR. Keep a profile-set dir marked as profile so it still gets its own instance.
+if (process.env.F2_GAME_DIR && process.env.F2_GAME_DIR_SOURCE !== 'profile') process.env.F2_GAME_DIR_SOURCE = 'env';
+
 const flag = process.argv.indexOf('--profile');
 const name: string | undefined = (flag >= 0 ? process.argv[flag + 1] : undefined) ?? process.env.F2_PROFILE ?? local.profile;
 
@@ -23,6 +26,9 @@ if (name) {
   const profile = local.profiles?.[name];
   if (!profile) throw new Error(`unknown profile "${name}". Known: ${Object.keys(local.profiles ?? {}).join(', ') || '(none, add "profiles" to f2.local.json)'}`);
   process.env.F2_PROFILE = name;
-  if (profile.gameDir && !process.env.F2_GAME_DIR) process.env.F2_GAME_DIR = path.resolve(root, profile.gameDir);
+  if (profile.gameDir && !process.env.F2_GAME_DIR) {
+    process.env.F2_GAME_DIR = path.resolve(root, profile.gameDir);
+    process.env.F2_GAME_DIR_SOURCE = 'profile';
+  }
   if (profile.engineExe && !process.env.F2_ENGINE_EXE) process.env.F2_ENGINE_EXE = path.resolve(root, profile.engineExe);
 }

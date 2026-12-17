@@ -28,13 +28,12 @@ An extension marked partial needs its own review. A successful compile only chec
 | Area | Missing on CE fork | Portable way |
 |---|---|---|
 | Memory | `read_short`, `read_int`, `read_string`, all `write_*`, all `call_offset_*`. `read_byte` knows one address only | none, look for a normal function that gives the value |
-| Shaders and palette | `load_shader`, `activate_shader`, the other shader functions, `set_palette` | none |
-| Combat | `block_combat`, the knockback setters, `set_hit_chance_max` | `HOOK_TOHIT` for the hit chance, `HOOK_COMBATDAMAGE` (`ret4`) for knockback, none for the rest |
-| Perks and skills | `hide_real_perks`, `set_perkbox_title`, `has_fake_trait`, `set_base_skill_mod` | `set_skill_max` for `set_base_skill_mod` |
-| Interface | `intface_hide`, `intface_show`, `interface_print`, the `overlay_*` metarules | none |
-| Locks and map entry | `lock_is_jammed`, `unjam_lock`, `set_map_enter_position` | none |
-| Startup | `init_hook` | `game_loaded` |
-| Hooks | All 46 hooks are present (`HOOK_ADJUSTPOISON` lacks the poison damage tick call site; `HOOK_SETLIGHTING` lacks the map-light call site) | see `assets/hooks.tsv` |
+| Shaders | `load_shader`, `activate_shader`, the other shader functions | none |
+| Combat | the knockback setters, `set_spray_settings` | `HOOK_COMBATDAMAGE` (`ret4`) for knockback |
+| Perks and skills | `set_perk_level_mod`, `set_base_skill_mod`, NPC fake perks and traits | `set_skill_max` for `set_base_skill_mod` |
+| Interface | `interface_print`, the `overlay_*` metarules | none |
+| Hero appearance and items | `hero_select_win`, `set_hero_race`, `set_hero_style`, `set_dm_model`, `set_df_model`, `item_make_explosive`, `set_drugs_data` | none |
+| Hooks | The four `HOOK_HEX*BLOCKING` hooks. `HOOK_REMOVEINVENOBJ` never sends four sfall reason values | see `assets/hooks.tsv` |
 
 This table is a selection. Match the needed API by name and read its CE status. On CE a missing function stops the script. A missing metarule prints an error and returns 0. Guard both.
 

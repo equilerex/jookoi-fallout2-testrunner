@@ -232,23 +232,23 @@ def render_markdown(report):
                     where += " @ 0x%x" % item["offset"]
                 if item.get("line") is not None:
                     where += ":%s" % item["line"]
-                lines += ["#### %d. %s — %s" % (index, item["severity"], item["check"]), "",
-                          "**Location:** `%s`" % where, "", item["message"]]
+                lines += ["- **%d. %s — `%s`** at `%s`: %s" % (
+                    index, item["severity"], item["check"], where, item["message"])]
                 for key in ("op", "resource", "msg_file", "message_id", "message_list", "hook"):
                     if item.get(key) is not None:
-                        lines.append("- **%s:** `%s`" % (key.replace("_", " ").title(), item[key]))
+                        lines.append("  - **%s:** `%s`" % (key.replace("_", " ").title(), item[key]))
                 comparison = item.get("comparison")
                 if comparison:
                     state = comparison.get("message_id_status") or comparison.get("status")
-                    lines.append("- **Original game comparison:** `%s` (`%s`); comparison evidence only, not a runtime fallback." % (
+                    lines.append("  - **Original game comparison:** `%s` (`%s`); comparison evidence only, not a runtime fallback." % (
                         state, (comparison.get("winner") or {}).get("layer", "no archive match")))
                 if item.get("winner"):
-                    lines.append("- **Winner:** `%s` (%s)" % (item["winner"].get("layer"), item["winner"].get("path")))
+                    lines.append("  - **Winner:** `%s` (%s)" % (item["winner"].get("layer"), item["winner"].get("path")))
                 if item.get("source_line"):
-                    lines += ["", "```text", item["source_line"], "```"]
+                    lines += ["  ```text", "  " + item["source_line"].replace("\n", "\n  "), "  ```"]
                 if item.get("nearby_lines"):
-                    lines += ["", "Nearby `.msg` lines:", "", "```text", *item["nearby_lines"], "```"]
-                lines.append("")
+                    lines += ["  Nearby `.msg` lines:", "  ```text",
+                              *["  " + line for line in item["nearby_lines"]], "  ```"]
         if bulk:
             lines += ["## Bulk / informational findings (collapsed)", ""]
             bulk_counts = Counter((item["severity"], item["check"]) for item in bulk)

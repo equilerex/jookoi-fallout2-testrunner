@@ -65,6 +65,14 @@ python validate_mod.py --mod-dir "C:/mods/mymod" --engine sfall --report-md "C:/
 
 Open `report.md`. Use `--engine ce` for Community Edition, or `dual` for both.
 
+For a release-aware sweep plus graph placement triage in one command:
+
+```bash
+python audit_mod.py --mod-dir "C:/mods/mymod" --release-dir "C:/Games/Fallout2" --engine ce --out-dir "C:/mods/out/audit"
+```
+
+In this skill variant, `ce` targets the sfall-aligned CE fork. This writes validator JSON/Markdown, graph JSON and a joined `audit-triage.md`. Each scan runs even if the other fails; successful outputs are retained and the triage report marks incomplete steps. Exit code 2 means at least one scan could not complete. The graph pass uses static placement information and does not prove runtime reachability.
+
 ---
 
 ## I want to compile

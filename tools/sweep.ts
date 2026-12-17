@@ -1,11 +1,11 @@
 // Tries everything reachable on the current map: every person and option, every object.
 // Finds crashes, engine errors, dead ends. Does not leave the map on purpose.
 
-import { Player, StepFailed, type Ask } from './play.ts';
+import { Player, StepFailed, spendOfferedLevel, type Ask, type Leveling } from './play.ts';
 
 const optionLimit = 25;
 
-export async function sweep(ask: Ask, limits: { minutes: number; targets: number; fight: boolean; talk?: boolean; use?: boolean }) {
+export async function sweep(ask: Ask, limits: { minutes: number; targets: number; fight: boolean; talk?: boolean; use?: boolean; seed?: number; leveling?: Leveling }) {
   const player = new Player(ask);
   const done = new Set<string>();
   const report = { targets: 0, talked: 0, options: 0, used: 0, fights: 0, findings: [] as string[], unreachable: [] as string[], stayedShut: [] as string[], interruptedByCombat: false, lastAction: '', lastDoorState: '' };
@@ -37,6 +37,7 @@ export async function sweep(ask: Ask, limits: { minutes: number; targets: number
       }
     }
     if (player.screen !== 'field') throw new StepFailed(`stuck on screen ${player.screen}`);
+    await spendOfferedLevel(player, limits.leveling, limits.seed);
   };
 
   const talk = async (who: any) => {
@@ -68,6 +69,7 @@ export async function sweep(ask: Ask, limits: { minutes: number; targets: number
   };
 
   try {
+    await player.observe(1);
     while (report.targets < limits.targets && Date.now() < deadline) {
       try {
         await settle();

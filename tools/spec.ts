@@ -1,7 +1,7 @@
 // Runs a written test spec step by step and stops at the first failure.
 // Format: see USAGE.md and specs/.
 
-import { Player, StepFailed, refusal, type Ask } from './play.ts';
+import { Player, StepFailed, refusal, skillValue, spendOfferedLevel, type Ask, type Leveling, type TakenPerk } from './play.ts';
 
 export type Step = {
   do: 'talk' | 'leave' | 'choose' | 'use' | 'walk' | 'exit' | 'travel' | 'goto' | 'key' | 'wait' | 'fight' | 'save' | 'load';
@@ -24,12 +24,24 @@ export type Step = {
   expect?: { dialog?: string; heard?: string; screen?: string; map?: string; tile?: number; open?: boolean; event?: Record<string, string | number> };
 };
 
+export type LevelProof = {
+  skillUp?: string[];
+  skillSame?: string[];
+  unspent?: number;
+  perkUp?: boolean;
+  screen?: string;
+};
+
 export type Spec = {
   name: string;
   // Not play: may jump, use setup and `goto`. Continuous runs must leave it out.
   isolated?: boolean;
   // Saves before each step when possible, to rerun a failure from there. Default true.
   checkpoints?: boolean;
+  // Absent spends the default (Speech, Science, Repair). "ignore" does not press c.
+  leveling?: Leveling;
+  // Read after the steps. A wait step cannot see skills or perks.
+  prove?: LevelProof;
   start: { map?: string; tile?: number; elevation?: number; character?: number; checkpoint?: string; setup?: object };
   steps: Step[];
 };
@@ -133,13 +145,50 @@ export function jumpsWithoutSayingSo(spec: Spec) {
   return used.length ? `${used.join(', ')} jumps or changes the game. Only an isolated test may: add "isolated": true` : undefined;
 }
 
+async function proveLevel(player: Player, spec: Spec, before: Record<string, number>, taken: TakenPerk[]) {
+  const prove = spec.prove;
+  if (!prove) return;
+  if (prove.screen && player.screen !== prove.screen) throw new StepFailed(`screen is ${player.screen}, wanted ${prove.screen}`);
+  if (prove.unspent !== undefined) {
+    const view = await player.send('editor');
+    if (view.unspent !== prove.unspent) throw new StepFailed(`unspent is ${view.unspent}, wanted ${prove.unspent}`);
+  }
+  for (const name of prove.skillUp ?? []) {
+    const now = await skillValue(player, name);
+    if (!(now > before[name])) throw new StepFailed(`${name} is ${now}, was ${before[name]}`);
+  }
+  for (const name of prove.skillSame ?? []) {
+    const now = await skillValue(player, name);
+    if (now !== before[name]) throw new StepFailed(`${name} changed from ${before[name]} to ${now}`);
+  }
+  if (prove.perkUp && !taken.some((perk) => perk.after > perk.before)) throw new StepFailed('no perk rank increased');
+}
+
 export async function runSpec(ask: Ask, spec: Spec, evidence: (name: string) => Promise<string>, id = 'spec', file?: string) {
   const player = new Player(ask);
   await player.observe(1); // learns the current screen
+  const watched = [...(spec.prove?.skillUp ?? []), ...(spec.prove?.skillSame ?? [])];
+  const before: Record<string, number> = {};
+  for (const name of watched) before[name] = await skillValue(player, name);
+  const taken: TakenPerk[] = [];
   const results: object[] = [];
   let failed = false;
   let checkpoint: string | undefined;
+  const spend = async () => {
+    const result = await spendOfferedLevel(player, spec.leveling);
+    taken.push(...result.taken);
+  };
+  try {
+    await spend();
+  } catch (error) {
+    if (!(error instanceof StepFailed)) throw error;
+    failed = true;
+    const picture = await evidence('fail-level-up.png').catch(() => undefined);
+    console.log(`FAIL level-up: ${error.message}${picture ? ` (${picture})` : ''}`);
+    results.push({ step: { do: 'level-up' }, status: 'fail', reason: error.message, picture });
+  }
   for (const [index, step] of spec.steps.entries()) {
+    if (failed) break;
     const label = `${index + 1}/${spec.steps.length} ${step.do} ${step.who ?? step.script ?? step.name ?? step.to ?? step.option ?? step.tile ?? step.map ?? ''}`.trim();
     // Not possible in combat, dialog or on the world map: the last one stays.
     if (spec.checkpoints !== false && player.screen === 'field') {
@@ -162,6 +211,25 @@ export async function runSpec(ask: Ask, spec: Spec, evidence: (name: string) => 
       results.push({ step, status: 'fail', reason: error.message, checkpoint, heard: player.heard(), events: player.said.filter((message) => message.type === 'event'), dialog: player.dialog, picture });
       break;
     }
+    try {
+      await spend();
+    } catch (error) {
+      if (!(error instanceof StepFailed)) throw error;
+      failed = true;
+      console.log(`FAIL level-up after step ${index + 1}: ${error.message}`);
+      results.push({ step: { do: 'level-up' }, status: 'fail', reason: error.message });
+      break;
+    }
   }
-  return { name: spec.name, passed: !failed, ran: results.length, of: spec.steps.length, steps: results };
+  if (!failed) {
+    try {
+      await proveLevel(player, spec, before, taken);
+    } catch (error) {
+      if (!(error instanceof StepFailed)) throw error;
+      failed = true;
+      console.log(`FAIL proof: ${error.message}`);
+      results.push({ step: { do: 'proof' }, status: 'fail', reason: error.message, skills: before, perks: taken });
+    }
+  }
+  return { name: spec.name, passed: !failed, ran: results.length, of: spec.steps.length, steps: results, perks: taken };
 }

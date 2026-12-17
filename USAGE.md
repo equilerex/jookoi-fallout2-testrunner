@@ -32,13 +32,11 @@ A profile names a game folder and an engine build, so one flag switches the whol
 Pick with `--profile NAME`, `F2_PROFILE=NAME`, or the `profile` key. `--game-dir`, `--engine`, `F2_GAME_DIR` and `F2_ENGINE_EXE` still win. A profile with an `engineExe` overrides a pin in the run folder's `f2-defaults.json`.
  Optional `"speed"`: 100 to 1000, default 1000.
 
-For the processed MegaMod working copy, select `--profile megamod-fe-aligned`. It uses `../_runs/megamod` with the current `jookoi-fallout2-ce-forked` build. This runs the mod on the aligned CE fork; it is not the original sfall 4 runtime. Keep those results distinct when a behavior depends on sfall-specific runtime details.
-
 ## Start anywhere
 
 ```text
-node tools/f2.ts start --map DAYtown.map
-node tools/f2.ts start --map DAYtown.map --tile 16651 --elevation 0 --character 1
+node tools/f2.ts start --map <map-name.map>
+node tools/f2.ts start --map <map-name.map> --tile <tile> --elevation 0 --character 1
 ```
 
 `--checkpoint NAME` starts from a saved checkpoint instead. Without `--map` the player stays where a new game begins. With `--map` it is a jump (teleport), for checking one thing: story routes must not use it.
@@ -47,14 +45,18 @@ Starts the game, makes a new character (`--character` = how many times to press 
 
 - Speed is the maximum by default. Watching: `--speed 100`, or change it any time with `speed 100`. Clicks themselves run at normal speed.
 - `--setup FILE.json` prepares the character, see below.
-- A test run can start while another game is open. When multiple agents run in parallel, pass `--session <id>` (or set `F2_SESSION=<id>`) on `start` and every follow-up command so each agent uses its own `.f2-session-id-<id>.json` and ephemeral TCP/HTTP ports without colliding. Run `node tools/f2.ts sessions [--prune yes]` to inspect active sessions.
+- Pass `--session <id>` (or `F2_SESSION=<id>`) on `start` and every follow-up command. Each id gets its own session file and port.
+- A session id on a profile folder gets its own game folder: `../_runs/f2-instances/<game>/<id>`. Large `.dat` files are hard links. `mods` is a junction. The exe, config and saves are copies. The profile folder stays as it is, so two sessions can run at once.
+- `--game-dir` or `F2_GAME_DIR` uses that folder. If a session is already running there, the new id gets an instance instead of replacing the exe.
+- `--shared yes` stays on the named folder and refuses to start when another session has it.
+- `node tools/f2.ts sessions [--prune yes]` lists session id, pid and game folder.
 - The game window always opens windowed in the background behind your other windows (`--test-window=shown`, `windowed=1` enforced in `fallout2.cfg` and `f2_res.ini`) and cannot take focus while loading. After that, click it to bring it forward. Hidden mode is intentionally disabled so you can always see and monitor running instances.
 
 - Map names are the file names in the mod's `maps` folder.
 - Without `--tile` you land on the map's own entry point. Get tile numbers from `observe`.
 - A jump is test setup, not play. It is recorded as `patched`.
 - A place the character has not earned (rank, affection) reacts wrongly to a jump. Prefer a save with that state earned. A forced variable checks one script handler, not that play reaches it. Set the variable first, jump after: guards read it as the map loads.
-- A fresh character can be attacked at once in a hostile area (`CEDbase.map` does).
+- A fresh character may be attacked immediately in a hostile area; use an appropriate checkpoint or setup when testing one specific interaction.
 
 ## Commands
 
@@ -142,9 +144,9 @@ Look is not its own mode. A click in pointer mode rests 300ms, then holds the bu
 Talk to someone:
 
 ```text
-node tools/f2.ts observe          # find {"name":"Pete", ... "at":[352,49]}
+node tools/f2.ts observe          # find the target NPC and its screen coordinates
 node tools/f2.ts key m            # pointer cursor
-node tools/f2.ts click 352 49     # walks there, dialog lines appear
+node tools/f2.ts click 352 49     # walks there; dialog lines appear
 node tools/f2.ts key 1            # pick option 1
 ```
 
@@ -171,10 +173,10 @@ A spec is play by default: it starts at a new game or a checkpoint and walks. `s
 A spec is a JSON file with a start and steps. The run stops at the first failed step, takes a screenshot and writes `<spec>.report.json`. Combat that no step asked for also fails it. Examples: `specs/`.
 
 ```json
-{ "name": "Talk to Pete",
-  "start": { "map": "DAYtown.map", "tile": 16651, "setup": { "heal": true } },
+{ "name": "Talk to an NPC",
+  "start": { "map": "<map-name.map>", "tile": 12345, "setup": { "heal": true } },
   "steps": [
-    { "do": "talk", "who": "Pete", "expect": { "dialog": "Name's Pete", "event": { "name": "script", "script": "DGC18.int" } } },
+    { "do": "talk", "who": "Example NPC", "expect": { "dialog": "Example greeting", "event": { "name": "script", "script": "EXAMPLE.int" } } },
     { "do": "choose", "option": "I want information" }
   ] }
 ```
@@ -353,7 +355,7 @@ If an action or screen timeout fires, the runner requests a screenshot before te
 ## Not yet proven
 
 - `exit` to West Side from East Side: the exit grid lies past where the view scrolls, no click reaches it.
-- Combat: winning a fight, a hit by the player, fleeing, `walkAp`, several turns. `CEDbase.map` with a fresh character ends in death.
+- Combat: winning a fight, a hit by the player, fleeing, `walkAp`, and several turns.
 - Live panel in a browser.
 - Setup `items` and `globals` arriving.
 - `toward` as the only way to a target. In the last sweep two targets stayed "covered or cannot be shown".

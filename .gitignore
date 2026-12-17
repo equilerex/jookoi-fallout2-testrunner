@@ -16,3 +16,8 @@ reports/
 /specs/fork-combat.json
 /specs/planned/
 /specs/story/
+/specs/level-up*.json
+
+# Mutants Rising audit evidence and local autorunner output.
+/MUTANTS-RISING-AUDIT.md
+/_runs/
