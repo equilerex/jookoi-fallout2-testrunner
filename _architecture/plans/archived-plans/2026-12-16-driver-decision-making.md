@@ -1,5 +1,7 @@
 # Driver decision-making: play toward goals like a player
 
+Status: done.
+
 Status: ready
 
 Session 16-12-2026. Planning spike for `2026-12-16-in-game-test-runner.md` (Play like a player, Unexpected events). Source read: engine fork `test-agent` working tree (agent uncommitted), skill copies of `scanner.js` and `story.js`. Nothing built or run. Line numbers are from those files today. Owner answered the open questions on 2026-12-16. Companion to the main plan, which holds the deliverables.

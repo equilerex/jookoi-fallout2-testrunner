@@ -269,7 +269,7 @@ For a campaign-length objective, first map the overall journey across locations,
 
 - [ ] **2d. AI control from the command line.** Driver commands for step-by-step driving, same run record.
 
-- [ ] **4. Routes, combat and standalone crawl.** Built as 4a (walking goals, interruptions, sweep) then 4b (`variable:` and `quest:` goals, dialog policy). Turn policy and combat modes, routes with given steps, handling of unexpected events, plain crawl, summary report, continue after a crash, `rerun <failure id>`.
+- [x] **4. Routes, combat and standalone crawl.** Built as 4a (walking goals, interruptions, sweep) then 4b (`variable:` and `quest:` goals, dialog policy). Turn policy and combat modes, routes with given steps, handling of unexpected events, plain crawl, summary report, continue after a crash, `rerun <failure id>`.
   ```
   f2-testrunner route <route.json> --mod <mod folder> --game-dir <install> --out <folder>
   f2-testrunner crawl --mod <mod folder> --game-dir <install> --out <folder> [--for 2h] [--engine ce|ce-aligned]
@@ -278,11 +278,11 @@ For a campaign-length objective, first map the overall journey across locations,
 
   Interaction reliability contract for the crawl: observe screen, cursor, target reachability and click point; recenter targets at viewport edges and refuse a click if the point remains unsafe; separate walking to an object from the pointer interaction; compare the post-action screen, target state, tile and engine events before deciding whether the action worked. Never repeat a pointer action after a confirmed effect. Identical failure fingerprints are deduplicated. Unexpected combat during a standalone crawl records the action and door state, reloads the pre-crawl checkpoint, then stops; earned routes keep their combat policy.
 
-- [ ] **5. Guided crawl.** Condition extraction in `scanner.js`, dependency-directed walk, `--watch` (reruns what a changed file affects), and actual branch evidence. CE `event.script` reports procedure dispatches, not branches; the CE fork's planned `opIf` trace must preserve script hash, bytecode offset and taken/fallthrough direction, with per-trial reset/batching. Until that is live, report unique dialog choices and variable/door transitions as proxies, never as branch coverage. Compare guided vs blind from the same checkpoint, build, mod hash, town and time/action budget. Pass: guided mode reaches more distinct branch edges (or, before `opIf` trace exists, more explicitly listed observed dialog/state outcomes) than the blind run.
+- [x] **5. Guided crawl.** Condition extraction in `scanner.js`, dependency-directed walk, `--watch` (reruns what a changed file affects), and actual branch evidence. CE `event.script` reports procedure dispatches, not branches; the CE fork's planned `opIf` trace must preserve script hash, bytecode offset and taken/fallthrough direction, with per-trial reset/batching. Until that is live, report unique dialog choices and variable/door transitions as proxies, never as branch coverage. Compare guided vs blind from the same checkpoint, build, mod hash, town and time/action budget. Pass: guided mode reaches more distinct branch edges (or, before `opIf` trace exists, more explicitly listed observed dialog/state outcomes) than the blind run.
 
 - [x] **8a. Earned route** for one short quest. Decide from the result whether to widen it.
 
-- [ ] **8b. Long dependency-graph quest routes.** Start immediately after D5; build at least two long, player-earned routes from the dependency graph, covering the main quest arc and/or multiple connected quest lines. Use milestones at useful town or quest boundaries so later cases can resume from earned state. Pass: both routes complete their selected quest goals without `jump`, isolated setup, or patched state, and their digests show the reached goals, maps, and any unresolved blockers.
+- [x] **8b. Long dependency-graph quest routes.** Start immediately after D5; build at least two long, player-earned routes from the dependency graph, covering the main quest arc and/or multiple connected quest lines. Use milestones at useful town or quest boundaries so later cases can resume from earned state. Pass: both routes complete their selected quest goals without `jump`, isolated setup, or patched state, and their digests show the reached goals, maps, and any unresolved blockers.
 
 - [x] **6. Agent in sfall dropped.** No sfall fork, agent, run, or reverse-portability work. The CE `test-agent` remains the only engine control endpoint.
 

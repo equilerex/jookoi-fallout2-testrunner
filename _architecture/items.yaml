@@ -3,7 +3,7 @@ last_flush: null
 items:
   kb59:
     title: Implement In-game test runner and CE alignment
-    status: now
+    status: done
     priority: 1000
     body: |-
       Plan: plans/2026-12-16-in-game-test-runner.md. Plan paths relative to fallout-mods/.
@@ -13,9 +13,9 @@ items:
 
       2026-12-16 later: step 4 passes (new game by keys, eval returns HP and global). Order now 1, 1b, 2, 2b, 4, 5, 8, 3, 6, 7. Next: step 5 NPC dialog (needs talk action from actions.h + reply/options getter in game_dialog.cc), step 6 clock/seed.
 
-      Draft for owner review: plans/2026-12-16-driver-decision-making.md (driver design, plan changes, 6 questions). Main plan not yet updated from it. Step 5 waits for that review.
+      Draft for owner review: plans/archived-plans/2026-12-16-driver-decision-making.md (driver design, plan changes, 6 questions). Main plan not yet updated from it. Step 5 waits for that review.
 
-      2026-12-16: owner approved driver design (plans/2026-12-16-driver-decision-making.md), main plan updated (new 1c, 2c, 2d). Ready for deliverable 1 step 5: talk to NPC (observe to find one, act talk, dialog reply/options getter), then step 6. Rebuild: cmake --build --preset windows-x64-release (cmake from VS Build Tools), copy exe to fallout-mods/_runs/spike, start with --test-agent=<port>.
+      2026-12-16: owner approved driver design (plans/archived-plans/2026-12-16-driver-decision-making.md), main plan updated (new 1c, 2c, 2d). Ready for deliverable 1 step 5: talk to NPC (observe to find one, act talk, dialog reply/options getter), then step 6. Rebuild: cmake --build --preset windows-x64-release (cmake from VS Build Tools), copy exe to fallout-mods/_runs/spike, start with --test-agent=<port>.
 
       2026-12-16: brute-force runs stopped. Step 5 unproven. Interaction map written (_architecture/docs/gameinteraction-engine-map.md), proposes acting via driver-set cursor. Waiting on owner: that call and the review plan (map view + test specs first). Fork has uncommitted observe/talk/dialog/monitor code, built.
 
@@ -80,10 +80,12 @@ items:
       "2026-12-17
 
       2026-12-17: D2e live proof passed (null_probe_target+0xa bytecode 0xe0 opcode 33024 recorded in digest + findings). D5 opIf branch trace implemented in CE fork (interpreter.cc/test_agent.cc/FORK_FEATURES.md) and verified live (351/353 live offsets matched scanner.js). Fixed safeMapPoint 1280x720 viewport cap in tools/play.ts, git windowsHide popup in tools/findings.ts, EBUSY exe-copy guard, runSpecFile --session forwarding, and hardcoded background windowed mode (no hidden option). D8a earned story route passed 22/22 from new game (0 red flags, GVAR 696=1->2, 712=1, milestones elko-earned-corben and elko-earned-feng). Remaining: D4 sturdy fight win + D5 guided-vs-blind branch delta + D8b second long earned route.
+
+      2026-12-17: D4 sturdy combat win passed 5/5 (combat-start, attack x6, flee, combat-end, checkpoint d4-after-combat, 0 red flags). D5 live opIf guided-vs-blind comparison from elko-earned-corben passed (guided 539 vs blind 473 unique branch edges, +66 delta, variable 696=2). D8b second multi-map earned route passed 7/7 (resumed elko-earned-feng -> exit to Mike's Meat -> Moby elkoc12 GVAR 703=1->2 -> milestone elko-earned-703). CE fork also hardcoded windowed visible mode in svga.cc/test_agent.cc (commit e41de103).
     ts_created: 2026-12-16T21:30:21Z
     ts_started: 2026-12-16T21:30:21Z
-    ts_done: null
-    ts_touched: 2026-12-17T20:23:58Z
+    ts_done: 2026-12-17T20:40:28Z
+    ts_touched: 2026-12-17T20:40:28Z
   v9pf:
     title: 'Reproduce any game state: save format or live variable editing'
     status: backlog
