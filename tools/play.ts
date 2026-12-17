@@ -193,30 +193,100 @@ export class Player {
     return this.clickTile(tile);
   }
 
+  // Walks through a forced/encounter dialogue by preferring explicit leave options, else option 1.
+  async walkThroughDialog(maxTurns = 12) {
+    for (let turn = 0; turn < maxTurns && this.screen === 'dialog'; turn++) {
+      const options: string[] = this.dialog?.options ?? [];
+      if (!options.length) {
+        await this.send('wait', [1]);
+        continue;
+      }
+      const exitIdx = options.findIndex((text) => /\[leave\]|\b(bye|goodbye|later|done|see ya|leave)\b/i.test(text));
+      const pick = exitIdx >= 0 ? exitIdx + 1 : 1;
+      await this.send('key', [String(pick)]);
+      await this.send('wait', [1]);
+    }
+  }
+
   // Walks onto the exit grid that leads to a map, or to the world map.
-  async exit(to: string) {
+  // If a scripted dialogue opens on exit, walks through it by default unless allowDialog is set.
+  async exit(to: string, options: { allowDialog?: boolean } = {}) {
     const way = (await this.observe()).objects.find((object: any) => object.kind === 'exit' && object.to === to);
     if (!way || way.steps === -1) throw new StepFailed(`no way to an exit to ${to}`);
     await this.walk(way.tile);
     await this.send('wait', [3]);
-    const view = await this.observe(1);
+    let view = await this.observe(1);
+    if (view.screen === 'dialog') {
+      if (options.allowDialog) return;
+      await this.walkThroughDialog();
+      view = await this.observe(1);
+    }
     const arrived = to === 'world map' ? view.screen === 'worldmap' : view.map === to;
     if (!arrived) throw new StepFailed(`did not leave for ${to}, still on ${view.map ?? view.screen}`);
   }
 
   // On the world map: walk to a known town and go in.
-  async travel(to: string) {
-    const look = async () => {
+  // Handles scripted/random encounters along the way by default (walk through dialogue, survive combat, exit back to world map, resume).
+  async travel(to: string, options: { onEncounter?: 'pass' | 'stop' | 'fail'; sturdy?: boolean; maxEncounters?: number } = {}) {
+    const onEncounter = options.onEncounter ?? 'pass';
+    const maxEncounters = options.maxEncounters ?? 3;
+    let encounters = 0;
+
+    const handleEncounter = async (view: any) => {
+      if (onEncounter === 'fail') {
+        throw new StepFailed(`left the world map on the way to ${to} (screen ${view.screen}), likely an encounter`);
+      }
+      if (onEncounter === 'stop') return false;
+      if (++encounters > maxEncounters) {
+        throw new StepFailed(`exceeded ${maxEncounters} encounters on the way to ${to}`);
+      }
+      for (let guard = 0; guard < 6 && this.screen !== 'worldmap'; guard++) {
+        if (this.screen === 'dialog') {
+          await this.walkThroughDialog();
+        } else if (this.screen.startsWith('combat')) {
+          await this.fight(options.sturdy ?? true);
+        } else if (this.screen === 'field') {
+          const encView = await this.observe();
+          const out = encView.objects.find((o: any) => o.kind === 'exit' && o.to === 'world map')
+            ?? encView.objects.find((o: any) => o.kind === 'exit' && o.steps !== -1);
+          if (!out) throw new StepFailed(`stuck on encounter map "${encView.map}" with no reachable exit back to world map`);
+          await this.walk(out.tile);
+          await this.send('wait', [3]);
+        } else {
+          await this.send('wait', [1]);
+        }
+        await this.observe(1);
+      }
+      if (this.screen !== 'worldmap') {
+        throw new StepFailed(`could not return to worldmap after encounter (screen ${this.screen})`);
+      }
+      return true;
+    };
+
+    const startLeg = async () => {
       const view = await this.observe(1);
-      if (view.screen !== 'worldmap') throw new StepFailed(`left the world map on the way to ${to} (screen ${view.screen}), likely an encounter`);
+      if (view.screen !== 'worldmap') {
+        const resumed = await handleEncounter(view);
+        if (!resumed) return undefined;
+        return this.observe(1);
+      }
+      const area = view.areas.find((candidate: any) => candidate.name === to);
+      if (!area?.at) throw new StepFailed(`${to} is not ${area ? 'in view' : 'a known place'}, known: ${view.areas.map((known: any) => known.name).join(', ')}`);
+      await this.send('click', [area.at[0], area.at[1]]);
       return view;
     };
-    let view = await look();
-    const area = view.areas.find((candidate: any) => candidate.name === to);
-    if (!area?.at) throw new StepFailed(`${to} is not ${area ? 'in view' : 'a known place'}, known: ${view.areas.map((known: any) => known.name).join(', ')}`);
-    await this.send('click', [area.at[0], area.at[1]]);
+
+    let view = await startLeg();
+    if (!view) return;
     for (let waited = 0; waited < 60; waited++) {
-      view = await look();
+      view = await this.observe(1);
+      if (view.screen !== 'worldmap') {
+        const resumed = await handleEncounter(view);
+        if (!resumed) return;
+        view = await startLeg();
+        if (!view) return;
+        continue;
+      }
       if (!view.party.walking) break;
       await this.send('wait', [1]);
     }
@@ -226,7 +296,12 @@ export class Player {
     await this.send('wait', [3]);
     if (this.screen === 'worldmap') await this.send('key', ['1']);
     await this.send('wait', [3]);
-    if (this.screen !== 'field') throw new StepFailed(`did not get into ${to}, screen is ${this.screen}`);
+    if (this.screen === 'dialog' && onEncounter === 'pass') {
+      await this.walkThroughDialog();
+    }
+    if (this.screen !== 'field' && !(this.screen === 'dialog' && onEncounter === 'stop')) {
+      throw new StepFailed(`did not get into ${to}, screen is ${this.screen}`);
+    }
   }
 
   // Opens the skilldex, picks the skill, then clicks the target like a player. Sneak has no target.
