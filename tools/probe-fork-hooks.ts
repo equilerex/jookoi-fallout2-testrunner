@@ -60,7 +60,20 @@ procedure deathanim_hook begin
 end
 `;
 
+// A predefined hook script file: no registration, init_hook is true on the first run only.
+const hookScriptFile = `
+procedure start begin
+   variable id; variable value;
+   if init_hook then display_msg("PROBE H init");
+   else begin
+      id := get_sfall_arg; value := get_sfall_arg;
+      if id == 600 then display_msg("PROBE H gvar hook id " + id + " value " + value);
+   end
+end
+`;
+
 try {
+  install('hs_setglobalvar', hookScriptFile);
   install('gl_f2fa', hookScript('A', true));
   install('gl_f2fb', hookScript('B', false));
   start();

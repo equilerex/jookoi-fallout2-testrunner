@@ -49,6 +49,8 @@ const output = `${scriptOutput}\n${eventOutput}`;
 const checks: [string, RegExp][] = [
   ['SETGLOBALVAR: scripts run last registered first (B, then A)', /PROBE B gvar hook id 600 value 5[\s\S]*PROBE A gvar hook id 600/],
   ['SETGLOBALVAR: hook return replaces the value (5 becomes 6)', /PROBE gvar read back 6/],
+  ['hs_setglobalvar.int: loaded at start with init_hook true', /PROBE H init/],
+  ['hs_setglobalvar.int: runs after the registered hooks', /PROBE A gvar hook id 600[\s\S]*PROBE H gvar hook id 600/],
   ['ADJUSTPOISON: three args, damage 0', /PROBE A poison hook player 1 amount 5 damage 0/],
   ['SETLIGHTING: intensity 32768 and radius 4 reach the hook', /PROBE A light hook intensity 32768 radius 4/],
   ['ONEXPLOSION: per checked tile with the found critter', /explosion hook event 0 explosion tile \d+ checked \d+ found Deathclaw/],

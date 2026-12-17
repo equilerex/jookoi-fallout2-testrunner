@@ -139,16 +139,16 @@ procedure run_checks begin
 
    // Hook registration: registering twice is one registration, proc 0 unregisters.
    hook_calls := 0;
-   register_hook_proc(29, counting_hook);
-   register_hook_proc(29, counting_hook);
-   set_global_var(601, 1);
+   register_hook_proc(44, counting_hook);      // HOOK_ADJUSTPOISON: runs during load, set_global_var does not
+   register_hook_proc(44, counting_hook);
+   poison(dude_obj, 1);
    call eq("register twice runs the hook once", hook_calls, 1);
    hook_calls := 0;
-   register_hook_proc(29, 0);
-   set_global_var(601, 2);
+   register_hook_proc(44, 0);
+   poison(dude_obj, 1);
    call eq("proc 0 unregisters", hook_calls, 0);
-   register_hook_proc(29, 0);
-   set_global_var(601, 3);
+   register_hook_proc(44, 0);
+   poison(dude_obj, 1);
    call eq("unregister of an unregistered hook is harmless", hook_calls, 0);
 
    display_msg("TEST done " + checks + " checks, " + errors + " failed");
