@@ -16,22 +16,40 @@ Status: \`seen\` (one session) â†’ \`confirmed\` (another session hit it too) â†
 
 export type Sighting = { message: string; map: string; steps: string[]; session: string; source?: string };
 
-// Build a compact source provenance string (folder + git describe/commit when available).
+const sourceCache = new Map<string, string>();
+
+// Build a compact source provenance string (folder + RUNTIME-SOURCE or git describe when available).
 export function describeSource(targetPath?: string, extra?: string): string | undefined {
   const parts: string[] = [];
   if (targetPath) {
     const resolved = path.resolve(targetPath);
-    parts.push(path.basename(resolved));
-    try {
-      const rev = execFileSync('git', ['-C', resolved, 'describe', '--tags', '--always', '--dirty'], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim();
-      if (rev) parts.push(`git:${rev}`);
-    } catch {
-      // Not a git repository; folder name + path suffices.
+    let base = sourceCache.get(resolved);
+    if (!base) {
+      const baseParts = [path.basename(resolved)];
+      const runtimeSource = path.join(resolved, 'RUNTIME-SOURCE.txt');
+      if (fs.existsSync(runtimeSource)) {
+        const line = fs
+          .readFileSync(runtimeSource, 'utf8')
+          .split(/\r?\n/)
+          .find((l) => l.startsWith('source_commit='));
+        if (line) baseParts.push(`rev:${line.slice('source_commit='.length).trim()}`);
+      } else if (fs.existsSync(path.join(resolved, '.git'))) {
+        try {
+          const rev = execFileSync('git', ['-C', resolved, 'describe', '--tags', '--always', '--dirty'], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+            windowsHide: true,
+          }).trim();
+          if (rev) baseParts.push(`git:${rev}`);
+        } catch {
+          // Ignore git errors; folder name + path suffices.
+        }
+      }
+      baseParts.push(`path:${resolved}`);
+      base = baseParts.join(' | ');
+      sourceCache.set(resolved, base);
     }
-    parts.push(`path:${resolved}`);
+    parts.push(base);
   }
   if (extra) parts.push(extra);
   return parts.length ? parts.join(' | ') : undefined;

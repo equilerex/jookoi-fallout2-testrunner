@@ -228,6 +228,10 @@ export class TcpCeSession implements CeSession {
     return this.revision;
   }
 
+  getEvents(): CeEvent[] {
+    return [...this.events];
+  }
+
   private onData(text: string): void {
     this.buffer += text;
     let idx: number;
@@ -367,9 +371,9 @@ export class TcpCeSession implements CeSession {
     };
   }
 
-  async setTraceBranch(enabled: boolean): Promise<{ ok: boolean; enabled: boolean; dropped: number }> {
-    const res = await this.sendRaw(JSON.stringify({ cmd: 'trace_branch', enabled }), (m) => m.type === 'trace_branch');
-    return { ok: Boolean(res.ok), enabled: Boolean(res.enabled), dropped: Number(res.dropped ?? 0) };
+  async setTraceBranch(enabled: boolean, reset = false): Promise<{ ok: boolean; enabled: boolean; edges: number; dropped: number }> {
+    const res = await this.sendRaw(JSON.stringify({ cmd: 'trace_branch', enabled, reset }), (m) => m.type === 'trace_branch');
+    return { ok: Boolean(res.ok), enabled: Boolean(res.enabled), edges: Number(res.edges ?? 0), dropped: Number(res.dropped ?? 0) };
   }
 
   async listActions(radius = 200): Promise<LiveActionList> {
@@ -607,30 +611,44 @@ export interface LiveCeLaunchOptions {
   gameDir: string;
   engineExe?: string;
   speed?: number;
-  windowMode?: 'hidden' | 'shown';
   character?: number;
 }
 
-// Spawns fallout2-ce in hidden windowed mode, enters a new game, and returns a live TcpCeSession.
+// Spawns fallout2-ce in background windowed mode (never fullscreen, never hidden), enters a new game, and returns a live TcpCeSession.
 export async function launchLiveCeSession(options: LiveCeLaunchOptions): Promise<TcpCeSession> {
   const gameDir = path.resolve(options.gameDir);
-  // Default to 'shown': opens windowed in the background (HWND_BOTTOM, no focus steal) so the user can watch or focus it.
-  const windowMode = options.windowMode ?? 'shown';
   const speed = options.speed ?? 1000;
   const gameExe = path.join(gameDir, 'fallout2-ce.exe');
   if (options.engineExe && fs.existsSync(options.engineExe)) {
-    fs.copyFileSync(options.engineExe, gameExe);
+    const sameExe =
+      fs.existsSync(gameExe) &&
+      fs.statSync(options.engineExe).size === fs.statSync(gameExe).size &&
+      fs.readFileSync(options.engineExe).equals(fs.readFileSync(gameExe));
+    if (!sameExe) {
+      try {
+        fs.copyFileSync(options.engineExe, gameExe);
+      } catch (err: any) {
+        if (err?.code !== 'EBUSY' && err?.code !== 'EPERM') throw err;
+      }
+    }
   }
   if (!fs.existsSync(gameExe)) {
     throw new Error(`fallout2-ce.exe not found in ${gameDir}`);
   }
 
-  // Never allow fullscreen to ambush the desktop.
+  // Always enforce windowed mode (never fullscreen, never hidden).
   const cfgPath = path.join(gameDir, 'fallout2.cfg');
   if (fs.existsSync(cfgPath)) {
     const cfg = fs.readFileSync(cfgPath, 'utf8');
     if (/^windowed\s*=\s*0\b/m.test(cfg)) {
       fs.writeFileSync(cfgPath, cfg.replace(/^windowed\s*=\s*0\b/m, 'windowed=1'));
+    }
+  }
+  const resPath = path.join(gameDir, 'f2_res.ini');
+  if (fs.existsSync(resPath)) {
+    const res = fs.readFileSync(resPath, 'utf8');
+    if (/^WINDOWED\s*=\s*0\b/m.test(res)) {
+      fs.writeFileSync(resPath, res.replace(/^WINDOWED\s*=\s*0\b/m, 'WINDOWED=1'));
     }
   }
 
@@ -651,9 +669,9 @@ export async function launchLiveCeSession(options: LiveCeLaunchOptions): Promise
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as net.AddressInfo).port;
 
-  child = spawn(gameExe, [`--test-agent=${port}`, `--test-window=${windowMode}`], {
+  child = spawn(gameExe, [`--test-agent=${port}`, '--test-window=shown'], {
     cwd: gameDir,
-    env: windowMode === 'hidden' ? { ...process.env, SDL_AUDIODRIVER: 'dummy' } : process.env,
+    env: process.env,
   });
 
   const sock = await socketPromise;

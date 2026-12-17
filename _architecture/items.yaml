@@ -78,10 +78,12 @@ items:
       "2026-12-17:
 
       "2026-12-17
+
+      2026-12-17: D2e live proof passed (null_probe_target+0xa bytecode 0xe0 opcode 33024 recorded in digest + findings). D5 opIf branch trace implemented in CE fork (interpreter.cc/test_agent.cc/FORK_FEATURES.md) and verified live (351/353 live offsets matched scanner.js). Fixed safeMapPoint 1280x720 viewport cap in tools/play.ts, git windowsHide popup in tools/findings.ts, EBUSY exe-copy guard, runSpecFile --session forwarding, and hardcoded background windowed mode (no hidden option). D8a earned story route passed 22/22 from new game (0 red flags, GVAR 696=1->2, 712=1, milestones elko-earned-corben and elko-earned-feng). Remaining: D4 sturdy fight win + D5 guided-vs-blind branch delta + D8b second long earned route.
     ts_created: 2026-12-16T21:30:21Z
     ts_started: 2026-12-16T21:30:21Z
     ts_done: null
-    ts_touched: 2026-12-17T14:02:40Z
+    ts_touched: 2026-12-17T20:23:58Z
   v9pf:
     title: 'Reproduce any game state: save format or live variable editing'
     status: backlog
@@ -199,7 +201,9 @@ items:
       Owner call 17-12-2026: spend as soon as a level-up is offered, before the next field action. Policy from the route guidance. Initial priority Speech 120, Science 100, then Repair. Perks random or an ordered list. Traits are not on that screen.
 
       Added to the plan: leveling ignore is an opt-out for a probe. Walkthroughs still spend on offer. A key sequence is not a second format. skill_add stays the spend path.
+
+      Implementation started. editor and skill_add are in the test-agent build. The runner spends on offer. Proof specs are specs/level-up.json and specs/level-up-ignore.json. Live proof is waiting because session fools-errand is using the runtime.
     ts_created: 2026-12-17T19:29:05Z
     ts_started: 2026-12-17T19:29:46Z
     ts_done: null
-    ts_touched: 2026-12-17T19:47:47Z
+    ts_touched: 2026-12-17T20:15:14Z

@@ -225,8 +225,7 @@ export async function cmdAuto(args: string[]): Promise<void> {
   let liveCe: TcpCeSession | undefined;
   if (live) {
     if (!gameDir) throw new Error('--live requires --game-dir <dir> or --mod <dir>');
-    const windowMode = getOption(args, '--window') === 'hidden' ? 'hidden' : 'shown';
-    liveCe = await launchLiveCeSession({ gameDir, windowMode });
+    liveCe = await launchLiveCeSession({ gameDir });
   }
 
   try {

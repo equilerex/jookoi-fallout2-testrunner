@@ -48,7 +48,7 @@ Starts the game, makes a new character (`--character` = how many times to press 
 - Speed is the maximum by default. Watching: `--speed 100`, or change it any time with `speed 100`. Clicks themselves run at normal speed.
 - `--setup FILE.json` prepares the character, see below.
 - A test run can start while another game is open. When multiple agents run in parallel, pass `--session <id>` (or set `F2_SESSION=<id>`) on `start` and every follow-up command so each agent uses its own `.f2-session-id-<id>.json` and ephemeral TCP/HTTP ports without colliding. Run `node tools/f2.ts sessions [--prune yes]` to inspect active sessions.
-- The game window opens behind your other windows and cannot take focus while loading. After that, click it to bring it forward. `--window hidden` (or `"window": "hidden"` in `f2.local.json`) keeps it off the desktop and mutes it. Choose at start: a running window is never shown, hidden or focused by the tool.
+- The game window always opens windowed in the background behind your other windows (`--test-window=shown`, `windowed=1` enforced in `fallout2.cfg` and `f2_res.ini`) and cannot take focus while loading. After that, click it to bring it forward. Hidden mode is intentionally disabled so you can always see and monitor running instances.
 
 - Map names are the file names in the mod's `maps` folder.
 - Without `--tile` you land on the map's own entry point. Get tile numbers from `observe`.
@@ -195,6 +195,48 @@ A `fight` step gives up and fails on a fight not worth testing: more than 15 tur
 
 Before each step the runner saves a checkpoint when the game allows it (`"checkpoints": false` turns it off). A failure prints the command that restarts from there.
 
+### Level-up
+
+On the field, before the first step and after every step, a pending level-up is spent. Crawl does the same when it is back on the field. Dialog, combat, and the world map wait.
+
+`"leveling": "ignore"` does not press `c`. That is for a probe. A walkthrough does not use it. Escape is not the opt-out. Escape restores the character and still clears the level-up flag, so the next open grants the points again.
+
+Absent `leveling` uses this policy. A spec object replaces it.
+
+```json
+"leveling": {
+  "skills": [
+    { "name": "speech", "until": 120 },
+    { "name": "science", "until": 100 },
+    { "name": "repair" }
+  ],
+  "perks": "random",
+  "seed": 1
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `skills` | Spend in order. `until` is a ceiling. No `until` fills until the skill is maxed |
+| `perks` | `"random"`, `"skip"`, or a list of perk ids. The first listed id that is offered is taken |
+| `seed` | Random perk pick. The same seed picks the same perk. Crawl uses `--seed` |
+
+Names are `skill_defs.h` in lowercase: Science 12, Repair 13, Speech 14. When every listed skill is at its ceiling or the game max, leftover points go to the first listed skill that still accepts them. Tag (`51`) and Mutate (`52`) are never chosen. If they are the only options, the run presses Escape and fails. `"skip"` leaves the perk owed and still spends the skills.
+
+The chosen perk id is a `levelUp` line in `session.jsonl`.
+
+Proof is not `action-done`. `prove` is read after the steps:
+
+| Field | Pass |
+|---|---|
+| `skillUp` | each named skill is higher than at the start |
+| `skillSame` | each named skill is unchanged (`ignore`) |
+| `unspent` | `0` |
+| `perkUp` | a taken perk has a higher rank |
+| `screen` | `field` |
+
+`editor` reads `open`, `creation`, `perkDialog`, `unspent`, `level`, `owed`, `levelUp`, `options`, `current`. `skill_add N` spends one purchase while the editor is open, creation is off, and the perk list is closed. Any other state changes nothing. Done is `d`. Cancel is Escape.
+
 ### Crawl (chaos monkey)
 
 `node tools/f2.ts crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--stay yes] [--targets N] [--walks N] [--seed N]`. An optimistic script on each map: talks to everyone and tries every dialog option, uses every object, uses every inventory item on every person, uses skills through the skilldex, and walks to reachable places once. It records blocked targets and does not repeat those interactions. At the first safe map, it makes a recovery checkpoint. If an unexpected fight interrupts a standalone crawl, it records the target action and door state when relevant, reloads that checkpoint, and stops the crawl. By default it moves to another map while under the map limit. `--stay yes` keeps exploring the current map until the time limit, then waits in bounded intervals after unique reachable places have been visited. The digest prints at the end; `crawl.report.json` contains the seed, verbs, map results, and actions.
@@ -203,7 +245,7 @@ Verbs say what it may do. `--allow talk,use` is exactly those. `--deny walk` rem
 
 - `talk` every NPC and option. `use` every object (doors, containers, scenery). `items` every inventory item on every person (script call, a patch). `heal` drugs on everyone and self. `walk` to random things. `maps` leave for another map or town afterwards. `fight` fight when combat starts, otherwise a hostile ends the map and is reported.
 - Skills, one verb each: `sneak lockpick steal traps firstaid doctor science repair`. Each opens the skilldex (`s`), picks the skill, then clicks a fitting thing: doors and containers for lockpick, people for steal and first aid. The target is brought on screen first, because the skilldex cursor cannot scroll.
-- Not built yet: look, plant (reverse steal), shoot, throw, level-up, companions. See the backlog item `ek04 Test runner: later improvements list`.
+- Not built yet: held action-menu Look (critter description), plant (reverse steal), shoot, throw, companions. See the backlog item `ek04 Test runner: later improvements list`. Pointer hover already calls `look_at_p_proc`. A pointer click already examines plain scenery.
 
 The flags go to the digest (engine errors) and to the findings list (unreachable things, doors that stay shut, stuck screens). The same seed picks the same things.
 
@@ -321,7 +363,7 @@ If an action or screen timeout fires, the runner requests a screenshot before te
 
 ## Still to build
 
-1. Held action-menu Look (critter description), plant, shoot, throw, level-up, companions (list in `ek04`). Pointer hover already calls `look_at_p_proc`. A pointer click already examines plain scenery.
+1. Held action-menu Look (critter description), plant, shoot, throw, companions (list in `ek04`). Pointer hover already calls `look_at_p_proc`. A pointer click already examines plain scenery. Level-up is the handler above.
 2. Planner: `map:` and `quest:` nodes, `use` and item goals, replanning on interruption.
 3. Faster dialog (engine switch to skip fades and head animation).
 4. Parity: tests for the other ledger items (tier 1 S1-02, 03, 05, 06, 07, 10 to 14, tier 2 S2-01 to S2-07 need runner actions or mod files for some).

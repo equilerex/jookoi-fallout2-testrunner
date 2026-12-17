@@ -64,7 +64,7 @@ npm run route:search -- --work ..\work --goal <goal-id> --top 3
 npm run route:explain -- --work ..\work --tokens 1200 --json
 ```
 
-Run unattended discovery + report generation (`report.json`, `dossier.json`, `replay-spec.json`); add `--live --game-dir ..\my-mod-runtime` to execute and verify against a background windowed CE session (add `--window hidden` only if you want no window):
+Run unattended discovery + report generation (`report.json`, `dossier.json`, `replay-spec.json`); add `--live --game-dir ..\my-mod-runtime` to execute and verify against a background windowed CE session:
 
 ```powershell
 npm run route:auto -- --graph ..\work\graph.json --mod ..\my-mod-runtime --profile my-mod --work ..\work --findings ..\my-mod-runtime\FINDINGS.md --json
@@ -82,7 +82,7 @@ npm run f2 -- stop --profile my-mod --session agent-a
 npm run digest -- latest --run ..\my-mod-runtime --json yes
 ```
 
-> Parallel agents should pass distinct `--session <id>` flags (or set `F2_SESSION=<id>`) so each agent gets its own `.f2-session-id-<id>.json` and ephemeral TCP/HTTP ports without colliding. Hidden and background sessions automatically enforce `windowed=1` in the run folder's `fallout2.cfg` so CE cannot grab fullscreen focus.
+> Parallel agents should pass distinct `--session <id>` flags (or set `F2_SESSION=<id>`) so each agent gets its own `.f2-session-id-<id>.json` and ephemeral TCP/HTTP ports without colliding. All CE sessions are hardcoded to background windowed mode (`--test-window=shown`, `windowed=1` in `fallout2.cfg` and `f2_res.ini`; never fullscreen, never hidden).
 
 ## Machine-Readable Outputs (for AI Agents)
 

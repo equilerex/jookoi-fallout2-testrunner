@@ -42,8 +42,8 @@ const help = `node tools/f2.ts <command>
   stop
 
 start also takes --setup FILE.json and --speed PERCENT (100 to 1000, default
-1000 or "speed" in f2.local.json; 100 for watching), and --window shown|hidden
-(default shown, in the background, or "window" in f2.local.json).
+1000 or "speed" in f2.local.json; 100 for watching). The game always runs
+windowed in the background (windowed=1, --test-window=shown, never hidden or fullscreen).
   speed PERCENT        change it while running
   save NAME            checkpoint. Only while walking around: not in combat or dialog
   load NAME            back to a checkpoint. "start --checkpoint NAME" starts from one.
@@ -150,7 +150,8 @@ function gameSettings(options: Record<string, string>) {
     speed: Number(options.speed ?? folder.speed ?? local.speed ?? 1000),
     // Probes cause errors on purpose and set F2_FINDINGS so the lasting list stays clean.
     findingsFile: process.env.F2_FINDINGS ?? (folder.findings ? path.resolve(root, gameDir, folder.findings) : undefined),
-    windowMode: String(options.window ?? local.window ?? 'shown'),
+    // Always run background windowed (never fullscreen, never hidden).
+    windowMode: 'shown' as const,
   };
 }
 
@@ -159,7 +160,19 @@ function gameSettings(options: Record<string, string>) {
 async function serve(request: Request) {
   const { gameDir, engineExe, compiler, speed, windowMode } = gameSettings(request.options);
   const gameExe = path.join(gameDir, 'fallout2-ce.exe');
-  if (engineExe && fs.existsSync(engineExe)) fs.copyFileSync(engineExe, gameExe);
+  if (engineExe && fs.existsSync(engineExe)) {
+    const sameExe =
+      fs.existsSync(gameExe) &&
+      fs.statSync(engineExe).size === fs.statSync(gameExe).size &&
+      fs.readFileSync(engineExe).equals(fs.readFileSync(gameExe));
+    if (!sameExe) {
+      try {
+        fs.copyFileSync(engineExe, gameExe);
+      } catch (err: any) {
+        if (err?.code !== 'EBUSY' && err?.code !== 'EPERM') throw err;
+      }
+    }
+  }
 
   // Records stay with the game copy, never in the repository.
   const runDir = path.join(gameDir, 'f2-sessions', new Date().toISOString().replace(/[:.]/g, '-'));
@@ -511,6 +524,24 @@ async function serve(request: Request) {
       case 'speed':
         send({ cmd: 'speed', percent: Number(values[0]) });
         return reply('speed');
+      case 'editor':
+        send({ cmd: 'editor' });
+        return reply('editor');
+      case 'skill':
+        send({ cmd: 'get_skill', skill: Number(values[0]) });
+        return reply('skill');
+      case 'perk':
+        send({ cmd: 'get_perk', perk: Number(values[0]) });
+        return reply('perk');
+      case 'skill_add':
+        send({ cmd: 'skill_add', skill: Number(values[0]) });
+        return reply('skill_add');
+      case 'reach':
+        await reach(String(values[0]), Number(values[1] ?? 8));
+        return { screen };
+      case 'note':
+        record(JSON.parse(options.json ?? '{}'));
+        return { noted: true };
       case 'stop':
         return { stopped: true };
       default:
@@ -628,22 +659,27 @@ async function serve(request: Request) {
   port = (control.address() as net.AddressInfo).port;
   writeSession('starting');
 
-  // Never allow fullscreen to ambush the desktop when running hidden or in background mode.
-  if (windowMode !== 'show') {
-    const cfgPath = path.join(gameDir, 'fallout2.cfg');
-    if (fs.existsSync(cfgPath)) {
-      const cfg = fs.readFileSync(cfgPath, 'utf8');
-      if (/^windowed\s*=\s*0\b/m.test(cfg)) {
-        fs.writeFileSync(cfgPath, cfg.replace(/^windowed\s*=\s*0\b/m, 'windowed=1'));
-        record({ warning: 'fallout2.cfg had windowed=0; switched to windowed=1 for non-intrusive test mode' });
-      }
+  // Always enforce windowed mode (never fullscreen, never hidden).
+  const cfgPath = path.join(gameDir, 'fallout2.cfg');
+  if (fs.existsSync(cfgPath)) {
+    const cfg = fs.readFileSync(cfgPath, 'utf8');
+    if (/^windowed\s*=\s*0\b/m.test(cfg)) {
+      fs.writeFileSync(cfgPath, cfg.replace(/^windowed\s*=\s*0\b/m, 'windowed=1'));
+      record({ warning: 'fallout2.cfg had windowed=0; switched to windowed=1 for background windowed mode' });
+    }
+  }
+  const resPath = path.join(gameDir, 'f2_res.ini');
+  if (fs.existsSync(resPath)) {
+    const res = fs.readFileSync(resPath, 'utf8');
+    if (/^WINDOWED\s*=\s*0\b/m.test(res)) {
+      fs.writeFileSync(resPath, res.replace(/^WINDOWED\s*=\s*0\b/m, 'WINDOWED=1'));
+      record({ warning: 'f2_res.ini had WINDOWED=0; switched to WINDOWED=1 for background windowed mode' });
     }
   }
 
-  game = spawn(gameExe, [`--test-agent=${(agentServer.address() as net.AddressInfo).port}`, `--test-window=${windowMode}`], {
+  game = spawn(gameExe, [`--test-agent=${(agentServer.address() as net.AddressInfo).port}`, '--test-window=shown'], {
     cwd: gameDir,
-    // Sound from a window that cannot be seen is only confusing.
-    env: windowMode === 'hidden' ? { ...process.env, SDL_AUDIODRIVER: 'dummy' } : process.env,
+    env: process.env,
   });
   game.on('error', (error) => (ended = `game did not start: ${error.message}`));
   game.on('exit', (code) => {
@@ -856,7 +892,9 @@ async function runSpecFile(request: Request) {
   try {
     if (startedHere) {
       const options = ['map', 'tile', 'elevation', 'character', 'checkpoint'] as const;
-      const passed = ['speed', 'window'].flatMap((name) => (request.options[name] ? [`--${name}`, request.options[name]] : []));
+      const passed = ['speed', 'window', 'session', 'profile', 'game-dir', 'engine'].flatMap((name) =>
+        request.options[name] ? [`--${name}`, request.options[name]] : [],
+      );
       await start(['start', ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...passed], true);
     } else if (spec.start.checkpoint) {
       await must(command('load', [spec.start.checkpoint]));

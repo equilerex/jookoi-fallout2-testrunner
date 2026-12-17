@@ -9,7 +9,8 @@ export const CURSOR = { walk: 0, pointer: 1, attack: 2 } as const;
 // Skilldex buttons (key s), x is the same for all. Read from a screenshot of the skilldex.
 export const SKILLDEX = { sneak: 125, lockpick: 160, steal: 197, traps: 233, firstaid: 269, doctor: 305, science: 341, repair: 377 } as const;
 export type Skill = keyof typeof SKILLDEX;
-const safeMapPoint = (point: [number, number] | undefined) => !!point && point[0] >= 16 && point[0] <= 944 && point[1] >= 16 && point[1] <= 430;
+// CE's testAgentOnMap already clips to [0..screenWidth, 0..screenHeight - INTERFACE_BAR_HEIGHT]; keep a 16px margin from viewport edges.
+const safeMapPoint = (point: [number, number] | undefined) => !!point && point[0] >= 16 && point[1] >= 16;
 export const refusal = /cannot get there|can't get there|can not get there|out of range|not enough action points|is locked|does not work|doesn't work|you can't|you cannot/i;
 
 export class StepFailed extends Error {}
@@ -108,7 +109,7 @@ export class Player {
       at = await look();
     }
     const cursor = (await this.observe(1)).player.cursor;
-    for (let hop = 0; hop < 8 && !at && !this.screen.startsWith('combat'); hop++) {
+    for (let hop = 0; hop < 8 && !safeMapPoint(at) && !this.screen.startsWith('combat'); hop++) {
       await this.send('center', [(await this.observe(1)).player.tile]);
       const point = await this.send('toward', [object.tile]);
       if (!safeMapPoint(point.at)) break;
@@ -139,7 +140,7 @@ export class Player {
       point = await this.send('point', [tile], beside ? { beside: 'yes' } : {});
     }
     // Too far for the view to scroll to: walk closer first.
-    for (let hop = 0; hop < 8 && point.tile !== -1 && !point.at && !this.screen.startsWith('combat'); hop++) {
+    for (let hop = 0; hop < 8 && point.tile !== -1 && !safeMapPoint(point.at) && !this.screen.startsWith('combat'); hop++) {
       await this.send('center', [(await this.observe(1)).player.tile]);
       const nearer = await this.send('toward', [point.tile]);
       if (!safeMapPoint(nearer.at)) break;
@@ -342,5 +343,209 @@ export class Player {
     // Some clicks above tolerate failure, death must still come through.
     if (this.died) throw new StepFailed('the player died');
     return turns;
+  }
+}
+
+// skill_defs.h order. SKILL_SMALL_GUNS is 0.
+const SKILL_ID: Record<string, number> = {
+  small_guns: 0,
+  big_guns: 1,
+  energy_weapons: 2,
+  unarmed: 3,
+  melee_weapons: 4,
+  throwing: 5,
+  first_aid: 6,
+  doctor: 7,
+  sneak: 8,
+  lockpick: 9,
+  steal: 10,
+  traps: 11,
+  science: 12,
+  repair: 13,
+  speech: 14,
+  barter: 15,
+  gambling: 16,
+  outdoorsman: 17,
+};
+
+// perk_defs.h. Excluded from random and from a perk list.
+const PERK_TAG = 51;
+const PERK_MUTATE = 52;
+
+export type SkillSpend = { name: string; until?: number };
+export type Leveling =
+  | 'ignore'
+  | {
+      skills?: SkillSpend[];
+      perks?: 'random' | 'skip' | number[];
+      seed?: number;
+    };
+
+const DEFAULT_SKILLS: SkillSpend[] = [
+  { name: 'speech', until: 120 },
+  { name: 'science', until: 100 },
+  { name: 'repair' },
+];
+
+export type TakenPerk = { id: number; before: number; after: number };
+
+type ResolvedLevel = { skills: SkillSpend[]; perks: 'random' | 'skip' | number[]; seed: number };
+
+function roll(seed: number) {
+  let state = seed >>> 0;
+  state = (state + 0x6d2b79f5) >>> 0;
+  let value = state;
+  value = Math.imul(value ^ (value >>> 15), value | 1);
+  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+  return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+}
+
+function policyOf(leveling: Leveling | undefined, seed?: number): 'ignore' | ResolvedLevel {
+  if (leveling === 'ignore') return 'ignore';
+  const body = leveling ?? {};
+  return {
+    skills: body.skills?.length ? body.skills : DEFAULT_SKILLS,
+    perks: body.perks ?? 'random',
+    seed: body.seed ?? seed ?? 1,
+  };
+}
+
+export async function skillValue(player: Player, name: string) {
+  const id = SKILL_ID[name];
+  if (id === undefined) throw new StepFailed(`unknown skill "${name}"`);
+  const reply = await player.send('skill', [id]);
+  if (!reply.ok) throw new StepFailed(`could not read ${name}`);
+  return reply.value as number;
+}
+
+async function editorView(player: Player) {
+  const view = await player.send('editor');
+  if (!view?.ok) throw new StepFailed('editor was read outside the game');
+  return view;
+}
+
+// Escape on the perk list only skips that perk. A second Escape restores the character.
+async function cancelLevel(player: Player) {
+  const view = await editorView(player);
+  await player.send('key', ['esc']);
+  if (view.perkDialog) await player.send('key', ['esc']);
+  if (player.screen !== 'field') await player.send('reach', ['field']);
+}
+
+async function highlightPerk(player: Player, perk: number) {
+  for (let step = 0; step < 60; step++) {
+    const view = await editorView(player);
+    if (!view.perkDialog) throw new StepFailed('perk list closed before the choice');
+    if (view.current === perk) return;
+    const options: number[] = view.options ?? [];
+    const at = options.indexOf(view.current);
+    const want = options.indexOf(perk);
+    if (want < 0) throw new StepFailed(`perk ${perk} left the list`);
+    await player.send('key', [want < at ? 'up' : 'down']);
+  }
+  throw new StepFailed(`could not highlight perk ${perk}`);
+}
+
+async function spendSkills(player: Player, skills: SkillSpend[]) {
+  const values = new Map<string, number>();
+  for (const skill of skills) values.set(skill.name, await skillValue(player, skill.name));
+  let unspent = (await editorView(player)).unspent as number;
+  for (let guard = 0; unspent > 0 && guard < 200; guard++) {
+    let spent = false;
+    const trySkill = async (skill: SkillSpend, ignoreUntil: boolean) => {
+      const current = values.get(skill.name) ?? 0;
+      if (!ignoreUntil && skill.until !== undefined && current >= skill.until) return false;
+      const reply = await player.send('skill_add', [SKILL_ID[skill.name]]);
+      if (reply.ok) {
+        values.set(skill.name, reply.value);
+        unspent = reply.unspent;
+        return true;
+      }
+      if (reply.code !== -3 && reply.code !== -4) throw new StepFailed(`skill_add ${skill.name} returned ${reply.code}`);
+      return false;
+    };
+    for (const skill of skills) {
+      if (SKILL_ID[skill.name] === undefined) throw new StepFailed(`unknown skill "${skill.name}"`);
+      if (await trySkill(skill, false)) {
+        spent = true;
+        break;
+      }
+    }
+    if (!spent) {
+      for (const skill of skills) {
+        if (await trySkill(skill, true)) {
+          spent = true;
+          break;
+        }
+      }
+    }
+    if (!spent) break;
+  }
+  if (unspent !== 0) {
+    await cancelLevel(player);
+    throw new StepFailed(`left ${unspent} skill points unspent`);
+  }
+}
+
+// Spend a pending level-up before the next field action. "ignore" does not press c.
+export async function spendOfferedLevel(player: Player, leveling?: Leveling, seed?: number): Promise<{ taken: TakenPerk[]; levelUp?: boolean; ignored?: boolean; skipped?: string }> {
+  const policy = policyOf(leveling, seed);
+  if (policy === 'ignore') return { ignored: true, taken: [] };
+  if (player.screen !== 'field') return { skipped: player.screen, taken: [] };
+  const pending = await editorView(player);
+  if (!pending.levelUp) return { levelUp: false, taken: [] };
+  if (pending.perkDialog) throw new StepFailed('perk dialog is open on the field');
+
+  await player.send('key', ['c']);
+  await player.send('reach', ['character-editor']);
+  const taken: TakenPerk[] = [];
+  try {
+    let view = await editorView(player);
+    if (view.creation) throw new StepFailed('character creation is not a level-up');
+    let dialogs = 0;
+    let nextSeed = policy.seed;
+    while (view.perkDialog) {
+      if (++dialogs > 8) throw new StepFailed('perk dialog did not close');
+      const options: number[] = view.options ?? [];
+      const usable = options.filter((id) => id !== PERK_TAG && id !== PERK_MUTATE);
+      if (policy.perks === 'skip') {
+        await player.send('key', ['esc']);
+        view = await editorView(player);
+        continue;
+      }
+      if (!usable.length) {
+        await cancelLevel(player);
+        throw new StepFailed('only Tag or Mutate were offered');
+      }
+      let perk: number;
+      if (policy.perks === 'random') {
+        perk = usable[Math.floor(roll(nextSeed) * usable.length)];
+        nextSeed = (nextSeed + 1) >>> 0;
+      } else {
+        const listed = policy.perks.filter((id) => id !== PERK_TAG && id !== PERK_MUTATE);
+        const found = listed.find((id) => usable.includes(id));
+        if (found === undefined) {
+          await cancelLevel(player);
+          throw new StepFailed(`none of the listed perks are offered (${options.join(', ')})`);
+        }
+        perk = found;
+      }
+      await highlightPerk(player, perk);
+      const before = Number((await player.send('perk', [perk])).rank ?? 0);
+      await player.send('key', ['enter']);
+      await player.send('note', [], { json: JSON.stringify({ levelUp: { perk } }) });
+      view = await editorView(player);
+      taken.push({ id: perk, before, after: before });
+    }
+    await spendSkills(player, policy.skills);
+    await player.send('key', ['d']);
+    await player.send('reach', ['field']);
+    const after = await editorView(player);
+    if (after.unspent !== 0 || after.open) throw new StepFailed(`level-up did not finish: unspent ${after.unspent}, screen ${player.screen}`);
+    for (const perk of taken) perk.after = Number((await player.send('perk', [perk.id])).rank ?? perk.before);
+    return { levelUp: true, taken };
+  } catch (error) {
+    if (player.screen === 'character-editor') await cancelLevel(player).catch(() => {});
+    throw error;
   }
 }
