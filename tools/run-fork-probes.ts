@@ -26,14 +26,15 @@ if (!process.argv.includes('--no-build')) {
 // The windows stay shown with sound, so a run that goes wrong can be seen and stopped. PROBE_WINDOW=hidden hides them.
 // A game left running by an earlier probe makes the next `f2 start` fail, so every probe starts from no session.
 const stopSession = () => {
-  spawnSync(process.execPath, [path.join(root, 'tools/f2.ts'), 'stop'], { cwd: root, encoding: 'utf8', env: { F2_PROFILE: 'vanilla', ...process.env, F2_ENGINE_EXE: engineExe } });
-  spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 3000)']);
+  spawnSync(process.execPath, [path.join(root, 'tools/f2.ts'), 'stop'], { cwd: root, encoding: 'utf8', windowsHide: true, env: { F2_PROFILE: 'vanilla', ...process.env, F2_ENGINE_EXE: engineExe } });
+  spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 3000)'], { windowsHide: true });
 };
 
 const runProbe = (file: string) => {
   stopSession();
   const probe = spawnSync(process.execPath, [path.join(root, 'tools', file)], {
     cwd: root,
+    windowsHide: true,
     encoding: 'utf8',
     env: { F2_PROFILE: 'vanilla', ...process.env, F2_ENGINE_EXE: engineExe },
     timeout: 1_200_000,
