@@ -1,5 +1,5 @@
 ---
-name: f2-campaign-route-planning
+name: jookoi-fallout2-e2e-test-planning
 description: "Use when asked to plan a long Fallout 2 story route, main quest playthrough, or connected quest line in a mod. Model playable actions and changing game state, then split the route into linked checkpointed sections."
 ---
 
@@ -50,6 +50,7 @@ Record evidence provenance and verification independently. A claim can have stat
 
 - Choose the approach to each upcoming obstacle first: combat, persuasion, stealth, skill check, item, companion, or another bypass.
 - Work backward from that approach's actual requirements. Show how the character earns enough XP to level, how skill points are allocated before the check, and how required temporary modifiers or equipment are obtained. Track special-stat and Intelligence conditions when they affect dialogue or options.
+- Record the level-up policy for the route: skill order with ceilings, and perks as an ordered list or `random`. That policy is what the character spends as soon as a level-up is offered. Traits are not a level-up choice. Do not add a grinding section to pay for skill points. The handler is `_architecture/plans/2026-12-17-level-up.md` and is not built yet.
 - For combat, set a specific readiness target from the encounter: character level/perks, weapon, ammunition reserve, armor, healing, companion state, and a practical survival check. For purchases, calculate a target balance and a bounded way to earn it. For skill checks, record the threshold, current value, attainable increase, and any alternate method.
 - A side activity belongs in the route only if it unlocks the story or closes a stated readiness/resource gap. Give it a stopping condition and a return point to the main path. Do not use blanket instructions such as “loot for gear” or “do side quests to level.”
 - Avoid indiscriminate looting. Protected homes can trigger aggression; use explicit quest authorization or a deliberate steal/sneak method. For locks, try the intended skill before explosives. Account for explosives making nearby actors hostile.

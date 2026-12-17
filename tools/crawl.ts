@@ -14,7 +14,8 @@
 import { Player, SKILLDEX, StepFailed, type Ask, type Skill } from './play.ts';
 import { sweep } from './sweep.ts';
 
-// What each skill is tried on. Not built yet: look, plant, shoot, throw (see the later improvements list).
+// What each skill is tried on. Pointer hover already calls look_at. A pointer click examines plain scenery.
+// Not a crawl verb yet: held-menu Look (critter description), plant, shoot, throw (see the later improvements list).
 const skillTargets: Record<Skill, string[]> = { sneak: [], lockpick: ['door', 'container'], steal: ['critter'], traps: ['door', 'container', 'scenery'], firstaid: ['critter'], doctor: ['critter'], science: ['scenery', 'critter', 'container'], repair: ['scenery', 'critter', 'container'] };
 export const verbs = ['talk', 'use', 'items', 'heal', 'walk', 'maps', 'fight', ...Object.keys(SKILLDEX)];
 export const defaultVerbs = ['talk', 'use', 'items', 'walk', 'maps'];

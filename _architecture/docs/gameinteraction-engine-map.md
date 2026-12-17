@@ -40,7 +40,7 @@ Owner call 2026-12-16: the driver reads it all the time and decides the next ste
 | Open, use, climb | arrow, click scenery | `_action_use_an_object` | object state or map changes | message line (unverified) |
 | Pick up | arrow, click item | `actionPickUp` | item in inventory | message line (unverified) |
 | Loot body | arrow, click it | `actionLootCritter` | loot screen | message line (unverified) |
-| Look | arrow, click wall or plain scenery | `objectExamine` | message line | none |
+| Look | arrow. Hover 250ms, or click a wall or plain scenery | hover is `objectLookAt` (`look_at_p_proc`). Click is `objectExamine` (`description_p_proc`) | message line | none |
 | Verb menu | arrow, hold button, drag up or down (10 px per entry), release | `_gmouse_handle_event` | chosen action runs | entry not offered |
 | Use skill | key `1` sneak, `2` lockpick, `3` steal, `4` traps, `5` first aid, `6` doctor, `7` science, `8` repair, then click target | `actionUseSkill` | message line or screen | cursor stays in skill mode |
 | Use item on | verb menu, backpack entry, click item | `inventoryOpenUseItemOn` | message line | message line (unverified) |

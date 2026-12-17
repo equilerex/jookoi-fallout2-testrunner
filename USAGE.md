@@ -122,7 +122,15 @@ To learn why a fight ended or went wrong, read the `event` and `monitor` lines o
 
 `action-done` also reports `from` and `tile`, the player's position before and after.
 
-`cursor`: 0 walk, 1 pointer (talk, use, look), 2 attack.
+`cursor` is `gameMouseGetMode()` (`game_mouse.h`). Out of combat, `m` cycles 0 and 1. Mode 2 is skipped until combat.
+
+| Value | Engine | Runner name | What a click does |
+|---|---|---|---|
+| 0 | `MOVE` | walk | walk |
+| 1 | `ARROW` | pointer | talk, use, pick up, and look |
+| 2 | `CROSSHAIR` | attack | attack. Combat only |
+
+Look is not its own mode. A click in pointer mode rests 300ms, then holds the button for 80ms (`kMoveMs` and `kPressMs` in `test_agent.cc`). The rest is long enough for the engine's 250ms hover, which calls `objectLookAt` (`look_at_p_proc`). The short press then calls `objectExamine` (`description_p_proc`) on a wall or plain scenery. The same press talks to a critter who can talk. Description on a critter is the held action menu, the Look entry. A click is too short to open that menu.
 
 ## How to play through it
 
@@ -313,7 +321,7 @@ If an action or screen timeout fires, the runner requests a screenshot before te
 
 ## Still to build
 
-1. Crawl verbs still missing: look, plant, shoot, throw, level-up, companions (list in `ek04`).
+1. Held action-menu Look (critter description), plant, shoot, throw, level-up, companions (list in `ek04`). Pointer hover already calls `look_at_p_proc`. A pointer click already examines plain scenery.
 2. Planner: `map:` and `quest:` nodes, `use` and item goals, replanning on interruption.
 3. Faster dialog (engine switch to skip fades and head animation).
 4. Parity: tests for the other ledger items (tier 1 S1-02, 03, 05, 06, 07, 10 to 14, tier 2 S2-01 to S2-07 need runner actions or mod files for some).
