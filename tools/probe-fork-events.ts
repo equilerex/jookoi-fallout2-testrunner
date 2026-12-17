@@ -88,8 +88,11 @@ try {
     const area = jsonLines(f2('observe')).flatMap((line) => line.areas ?? []).find((candidate: any) => candidate.at);
     if (area) f2('click', String(area.at[0] + offsetX), String(area.at[1] + offsetY));
     f2('wait', '5');
-    const after = hp(f2('observe'));
-    return { before, after, events: record && fs.existsSync(record) ? hooksIn(record) : [] };
+    const observed = f2('observe');
+    // A random encounter takes the party off the world map. The hp reading then says nothing about travel healing.
+    const interrupted = !jsonLines(observed).some((line) => line.screen === 'worldmap');
+    const after = interrupted ? undefined : hp(observed);
+    return { before, after, interrupted, events: record && fs.existsSync(record) ? hooksIn(record) : [] };
   };
 
   const healing = drive(['sfall_func1("encounter_detection", 0);', 'metarule(32, 80000);', 'metarule(31, 0);', 'sfall_func1("set_worldmap_heal_time", 1);', 'critter_dmg(dude_obj, 20, 0);'], 70, 25);
@@ -97,14 +100,15 @@ try {
   results.push(
     healing.before !== undefined && healing.after !== undefined
       ? ['set_worldmap_heal_time(1): hp rises during travel', healing.after > healing.before ? 'pass' : 'fail', `hp ${healing.before} to ${healing.after}`]
-      : ['set_worldmap_heal_time(1): hp rises during travel', 'unseen', 'no hp reading'],
+      : ['set_worldmap_heal_time(1): hp rises during travel', 'unseen', healing.interrupted ? 'random encounter, rerun' : 'no hp reading'],
   );
 
-  const noHealing = drive(['sfall_func1("set_worldmap_heal_time", -1);', 'critter_dmg(dude_obj, 10, 0);'], 20, 60);
+  // After an encounter the party is in combat and hurt, so more damage would kill the character.
+  const noHealing = healing.interrupted ? undefined : drive(['sfall_func1("set_worldmap_heal_time", -1);', 'critter_dmg(dude_obj, 10, 0);'], 20, 60);
   results.push(
-    noHealing.before !== undefined && noHealing.after !== undefined
+    noHealing?.before !== undefined && noHealing.after !== undefined
       ? ['set_worldmap_heal_time(-1): hp unchanged during travel', noHealing.after === noHealing.before ? 'pass' : 'fail', `hp ${noHealing.before} to ${noHealing.after}`]
-      : ['set_worldmap_heal_time(-1): hp unchanged during travel', 'unseen', 'no hp reading'],
+      : ['set_worldmap_heal_time(-1): hp unchanged during travel', 'unseen', !noHealing || noHealing.interrupted ? 'random encounter, rerun' : 'no hp reading'],
   );
 } finally {
   f2('stop');
