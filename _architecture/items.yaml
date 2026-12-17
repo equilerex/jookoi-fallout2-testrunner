@@ -1,0 +1,147 @@
+repo: jookoi-fallout2-testrunner
+last_flush: null
+items:
+  kb59:
+    title: Implement In-game test runner and CE alignment
+    status: now
+    priority: 1000
+    body: |-
+      Plan: plans/2026-12-16-in-game-test-runner.md. Plan paths relative to fallout-mods/.
+      2026-12-16: deliverable 0 done (fork branches test-agent + sfall-alignment at 2577e1cc, local, not pushed). Repo setup done: AGENTS.md, README.md, skill copy. Next: deliverable 1 step 1 (build fork, start mod from copied run folder).
+
+      Deliverable 1, 2026-12-16: steps 1, 2 pass. Step 3 passes for focus (unfocused, heartbeat max gap 1.0 s), real input ignored not yet confirmed. Step 4 half: new game by keys reaches field (n, arrow right, t), eval not built. Code uncommitted on fork branch test-agent (src/test_agent.*, main.cc, input.cc, dinput.cc, CMakeLists.txt). Run folder fallout-mods/_runs/spike (cfg: windowed=1); spike scripts were in session scratchpad. Next: eval (SSL via compile.exe, catch @eval in opDebugMessage).
+
+      2026-12-16 later: step 4 passes (new game by keys, eval returns HP and global). Order now 1, 1b, 2, 2b, 4, 5, 8, 3, 6, 7. Next: step 5 NPC dialog (needs talk action from actions.h + reply/options getter in game_dialog.cc), step 6 clock/seed.
+
+      Draft for owner review: plans/2026-12-16-driver-decision-making.md (driver design, plan changes, 6 questions). Main plan not yet updated from it. Step 5 waits for that review.
+
+      2026-12-16: owner approved driver design (plans/2026-12-16-driver-decision-making.md), main plan updated (new 1c, 2c, 2d). Ready for deliverable 1 step 5: talk to NPC (observe to find one, act talk, dialog reply/options getter), then step 6. Rebuild: cmake --build --preset windows-x64-release (cmake from VS Build Tools), copy exe to fallout-mods/_runs/spike, start with --test-agent=<port>.
+
+      2026-12-16: brute-force runs stopped. Step 5 unproven. Interaction map written (_architecture/docs/gameinteraction-engine-map.md), proposes acting via driver-set cursor. Waiting on owner: that call and the review plan (map view + test specs first). Fork has uncommitted observe/talk/dialog/monitor code, built.
+
+      2026-12-16: owner approved cursor-and-keys control and new build order (plan, deviations). Step 1 (controls) built and passed in game. Next: map view. Fork and this repo uncommitted.
+
+      2026-12-16: map view built and passed; talk by click in DAYtown works, so deliverable 1 step 5 is proven. Open: step 6 clock/seed. Next in new order: one test spec in DAYtown. Combat fields untested.
+
+      2026-12-17: tools/f2.ts (start at any map, drive, records) built and shown working; USAGE.md holds interface and status. Next: first test spec in DAYtown. Fork and repo uncommitted.
+
+      2026-12-17: runner usable (specs, sweep, setup, speed, engine events, FINDINGS.md). Next: exercise combat (CEDbase.map) and the live panel, then save/load, drag, clock/seed, specs from quest graph. Open: FINDINGS.md F001 (opcode 81ea), F002 (DGC18 obj NULL). Fork changes uncommitted on test-agent.
+
+      2026-12-17: hidden window default, fight limits and death detection done. Combat still unproven beyond abort and death (CEDbase.map). Live panel unchecked.
+
+      2026-12-17: combat events (attack, flee, end roster) and critter side in engine; CEDbase fight record shows guards hp 191 killing a fresh character, so a winnable fight is needed to prove combat.
+
+      2026-12-17: travel step 1 mostly done (checkpoints, world map exit and travel). Open: East Side->West Side exit unreachable by click (past view limit), locked-room proof. Next: sturdy test character, then graph data and first Dayglow route from a new game. Backlog v9pf (state reproduction).
+
+      2026-12-17: story route 01 (Elko to Councilor Corben) passes from new game. Open: window takes focus at start (owner decides next attempt). Next route step: Corben's town trouble, check option consequences in the graph first.
+
+      2026-12-17: window focus at start fixed (owner confirmed). Next: check story route 01 dialog choices against the dependency graph, then Corben's town trouble.
+
+      2026-12-17: route 01 takes Corben's quest. Next: Doctor Feng (elkoc6) with node tools/dialog.ts. Modder repo changes uncommitted; its page check hung, rerun by owner or find why.
+
+      2026-12-17 state: deliverable 2 first scenario y32h passes (done). zsy9 left, see plan deviations. Skill verification: combat and data file groups done, 14 open in jookoi-fallout2-modder/findings/to-verify.md, another agent updates the skill from _research/handoff-skill-update-2026-12-17.md. Next after zsy9: 2b panel proof, 4a/4b routes (sturdy fight win, 4-step route), then 3, 6, 7.
+
+      2026-12-17: planner built and proven (tools/plan.ts, 2 nodes to a 13-step route, passes). Next in order: telemetry conventions and digest command, crawl modes, spec guide plus gated places guide, panel proof.
+
+      Owner call 2026-12-17: milestone saves from earned walkthroughs (manifest, staleness warning, refresh). Order: planner done, milestone saves, telemetry and digest, crawl modes, guides, panel proof.
+
+      2026-12-17: milestone saves done (manifest, stale warning, saves command, save node). Next: telemetry conventions and digest, crawl modes, guides, panel proof. Parallel agent does CE-sfall alignment in the engine fork.
+
+      2026-12-17: telemetry conventions + digest done (TELEMETRY.md, tools/digest.ts), milestone reuse proven. Next: crawl modes, guides, panel proof.
+
+      2026-12-17: crawl (chaos monkey) built with allow/deny verbs incl. skills, proven on Elko. Next: guides (spec guide, gated places), panel proof, then cases and parity.
+
+      2026-12-17: SPEC-GUIDE.md written. Next: panel proof (2b), then cases and parity. Open: lowering Luck by script (ek04).
+
+      2026-12-17: panel proof (2b) passed and ticked. Next: cases and parity (deliverable 3, list A: sfall_testing scripts on ce).
+
+      2026-12-17: parity runner rebuilt (one start, cache, offline scoring). ce vs ce-aligned measured: S1-01, 08, 09 fixed, S1-04 map_var still -1, no regressions. Open: more ledger tests, sfall side by hand (parity/SFALL-RUN.md), adopt protocol v2.
+
+      2026-12-17: results stored in parity/RESULTS.md (+ parity/*.json). Handoff for full-suite run on newest engine: parity/HANDOFF.md. Next: sfall manual run (parity/SFALL-RUN.md), triage 6 scripts failing on both builds.
+
+      "2026-12-17
+
+      "2026-12-17:
+
+      "2026-12-17:
+
+      "2026-12-17:
+
+      "2026-12-17:
+
+      "2026-12-17:
+
+      "2026-12-17:
+
+      "2026-12-17:
+
+      "2026-12-17:
+
+      "2026-12-17
+    ts_created: 2026-12-16T21:30:21Z
+    ts_started: 2026-12-16T21:30:21Z
+    ts_done: null
+    ts_touched: 2026-12-17T14:02:40Z
+  v9pf:
+    title: 'Reproduce any game state: save format or live variable editing'
+    status: backlog
+    priority: 2000
+    body: |-
+      Owner goal 2026-12-17: set up a specific history (variables, quest state, items) to trigger given events and dialogs, to reproduce a case.
+      Two routes: (a) learn the save format and generate saves, (b) edit state live. (b) partly exists: `setup` sets global variables, items, experience, raw SSL lines (arrival of `globals`/`items` not verified). Missing: map and script-local variables, NPC state, quest-to-variable mapping (needs graph data, plan 2c).
+      Next: try (b) first, verify by the engine `variable` events; study `SAVE.DAT` and map `.SAV` only if (b) cannot reach a case.
+    ts_created: 2026-12-16T23:54:32Z
+    ts_started: null
+    ts_done: null
+    ts_touched: 2026-12-16T23:54:32Z
+  k03r:
+    title: Test playthroughs with extreme character builds
+    status: backlog
+    priority: 3000
+    body: |-
+      Owner call 2026-12-17, stretch after the three default characters: very low and very high Intelligence, weak and strong, no and maximum Charisma. Dialog branches depend on them: graph `props.procedures` `when` shows `get_critter_stat(dude_obj, intelligence)` gates and `iq` on options (negative means at most).
+      Next: find how the runner creates a character with chosen stats (premade file or character screen), then run route 01 with a low-Intelligence one.
+    ts_created: 2026-12-17T01:16:50Z
+    ts_started: null
+    ts_done: null
+    ts_touched: 2026-12-17T01:16:50Z
+  ek04:
+    title: 'Test runner: later improvements list'
+    status: backlog
+    priority: 4000
+    body: |-
+      Owner call 2026-12-17: not all of this now, keep the list. Plan: `plans/2026-12-16-in-game-test-runner.md`. Verbs of the crawl (`tools/crawl.ts`) grow from this list.
+
+      Player actions still missing
+      - Level up screen: pick perks, tag and spend skill points, trait/stat choice. A helper to level a character to N and choose by a build file (see k03r character builds).
+      - Companions: party member control (equip, give items, set combat behavior, use items on them, dismiss, talk), party in fights, companion levelling.
+      - Skills through the skilldex: sneak, lockpick, steal, plant (reverse steal), traps, first aid, doctor, science, repair. Targets by kind: doors and containers, people, scenery.
+      - Items: use any item on a target, healing (stimpak) on self and others, drugs, equip and swap weapons and armor, reload, drop, container take and put.
+      - Combat styles: shoot (single, burst, aimed shots), throw (grenades, knives), melee, unarmed, run away, flee a map. Fight policy per run: avoid, fight, or any.
+      - Barter and trade, container and loot screens (drag coordinates, quantity dialog).
+      - Pipboy: read quests, holodisks, map, status, alarm clock and rest.
+      - Look at (examine) every object and read the text (verb menu by holding the left button).
+      - World map: encounters, car, travel speed, resting.
+      - Time: wait, rest until, day and night effects on quests.
+      - Hotkeys, options menu, save and load through the game menus.
+      - Death: detect game over, report, reload a milestone.
+
+      Crawl and reporting
+      - Verb allow and deny list per run (started: `--allow`, `--deny`, `--config`).
+      - Replay a crawl from its action list and seed.
+      - Map flags to FINDINGS ids, show flags in the live panel.
+      - Coverage: which maps, objects and dialog options a crawl touched against the dependency graph.
+      - Planner goals for map, quest, item and fight nodes, replanning when interrupted.
+
+      Speed and tooling
+      - Faster dialog: engine test-mode switch for fades and head animation.
+      - Fingerprint cache so checkpoints do not hash the whole mod folder each time.
+      - Graph viewer page check hang.
+
+      Update 2026-12-17: skills (sneak lockpick steal traps firstaid doctor science repair) and heal are built as crawl verbs. Still open from this list: plant, look, shoot, throw, level-up, companions, skill via the object action menu (hold left button).
+
+      Open 2026-12-17: lowering Luck via setup script fails on CE. set_critter_stat adds (5 to 6 proven), lowering and set_pc_base_stat left it at 6. Try set_pc_extra_stat or a character built with Luck 1 (k03r builds).
+    ts_created: 2026-12-17T03:15:25Z
+    ts_started: null
+    ts_done: null
+    ts_touched: 2026-12-17T03:23:58Z

@@ -1,0 +1,88 @@
+{
+  "name": "Planned: Corben's job, milestone, then Doctor Feng",
+  "start": {
+    "checkpoint": "01-elko-cassidy-corben-step-9"
+  },
+  "steps": [
+    {
+      "do": "talk",
+      "script": 1307,
+      "note": "variable:696=1 by elkoc3: Steve Corben, elkoc3"
+    },
+    {
+      "do": "choose",
+      "option": "Cass\\s+told\\s+me\\s+to\\s+stop\\s+by,\\s+Mr\\.\\s+Corben\\.\\s+Som",
+      "note": "good: Cass told me to stop by, Mr. Corben. Something abo"
+    },
+    {
+      "do": "choose",
+      "option": "I\\s+guess\\s+Cassidy\\s+won't\\s+be\\s+satisfied\\s+until",
+      "note": "neutral: I guess Cassidy won't be satisfied until this mess",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 696,
+          "to": 1
+        }
+      }
+    },
+    {
+      "do": "choose",
+      "option": "So\\s+how\\s+do\\s+I\\s+fit\\s+in\\s+here\\?",
+      "note": "leave: So how do I fit in here?"
+    },
+    {
+      "do": "choose",
+      "option": "Okay,\\s+I'll\\s+get\\s+back\\s+to\\s+you\\s+once\\s+Feng\\s+has",
+      "note": "leave: Okay, I'll get back to you once Feng has something"
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "save",
+      "name": "elko-after-corben",
+      "note": "milestone elko-after-corben"
+    },
+    {
+      "do": "talk",
+      "script": 1310,
+      "note": "variable:696=2 by elkoc6: Daniel Feng, elkoc6"
+    },
+    {
+      "do": "choose",
+      "option": "I've\\s+heard\\s+that\\s+you've\\s+been\\s+having\\s+some\\s+",
+      "note": "good: I've heard that you've been having some troubles i"
+    },
+    {
+      "do": "choose",
+      "option": "Only\\s+the\\s+Arroyans\\s+have\\s+been\\s+afflicted\\?",
+      "note": "neutral: Only the Arroyans have been afflicted?"
+    },
+    {
+      "do": "choose",
+      "option": "The\\s+Trench\\s+boy,\\s+Jonas,\\s+is\\s+still\\s+sick\\?",
+      "note": "neutral: The Trench boy, Jonas, is still sick?"
+    },
+    {
+      "do": "choose",
+      "option": "So\\s+what\\s+should\\s+I\\s+do\\?",
+      "note": "neutral: So what should I do?",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 696,
+          "to": 2
+        }
+      }
+    },
+    {
+      "do": "choose",
+      "option": "A\\s+blood\\s+sample,\\s+huh\\?\\s+I'll\\s+see\\s+what\\s+I\\s+can",
+      "note": "leave: A blood sample, huh? I'll see what I can do, Doc."
+    },
+    {
+      "do": "leave"
+    }
+  ]
+}

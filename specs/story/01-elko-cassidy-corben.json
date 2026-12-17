@@ -1,0 +1,96 @@
+{
+  "name": "Story 01: wake up in Elko, hear Cassidy out, take Councilor Corben's job",
+  "start": {},
+  "steps": [
+    {
+      "do": "use",
+      "name": "Staircase",
+      "expect": {
+        "map": "Main Street"
+      },
+      "note": "up from the basement"
+    },
+    {
+      "do": "talk",
+      "who": "Cassidy",
+      "expect": {
+        "dialog": "need to talk with you"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "Sure thing"
+    },
+    {
+      "do": "choose",
+      "option": "Yes, I remember"
+    },
+    {
+      "do": "choose",
+      "option": "tell me what I need to do",
+      "note": "marked good (elkoc1 334), skips two exchanges"
+    },
+    {
+      "do": "choose",
+      "option": "Go on",
+      "expect": {
+        "dialog": "Councilor Corben"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "what are \\*you\\* going to do",
+      "expect": {
+        "dialog": "store down by the gates"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "speak with Corben",
+      "expect": {
+        "screen": "field"
+      }
+    },
+    {
+      "do": "talk",
+      "who": "Councilor Corben",
+      "expect": {
+        "dialog": "brings you to my office"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "Cass told me to stop by",
+      "note": "good (301). 'Cut the crap' is the neutral one"
+    },
+    {
+      "do": "choose",
+      "option": "help anyway I can",
+      "note": "good (331). 333 is marked bad and can end the talk"
+    },
+    {
+      "do": "choose",
+      "option": "Yeah\\.",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 696,
+          "to": 1
+        }
+      },
+      "note": "GVAR_ELKO_SICK_JONAS_QUEST"
+    },
+    {
+      "do": "choose",
+      "option": "how do I fit in",
+      "expect": {
+        "dialog": "."
+      }
+    },
+    {
+      "do": "choose",
+      "option": 1,
+      "note": "leave the briefing (411)"
+    }
+  ]
+}

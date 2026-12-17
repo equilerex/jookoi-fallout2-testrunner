@@ -1,0 +1,18 @@
+// Calls obj_pid on no object five times from a named procedure. Used to check the engine's script error telemetry:
+// the event must name this script and procedure and carry a bytecode offset, and repeated errors must be counted.
+#include "sfall.h"
+#include "define_lite.h"
+
+procedure null_probe_target(variable nothing) begin
+   return obj_pid(nothing);
+end
+
+procedure start begin
+   variable i;
+   if game_loaded then begin
+      for (i := 0; i < 5; i++) begin
+         call null_probe_target(0);
+      end
+      display_msg("TEST nullprobe done");
+   end
+end

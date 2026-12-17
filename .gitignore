@@ -1,0 +1,10 @@
+__pycache__/
+
+# skill copy: local machine paths
+.agents/skills/jookoi-fallout2-modder/scripts/f2_local.json
+f2.local.json
+.f2-session*.json
+.probe-findings.md
+
+.f2-run.lock
+reports/

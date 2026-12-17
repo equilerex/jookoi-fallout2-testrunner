@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<title>Fallout 2 dependency graph</title>
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button id="menu-toggle" class="btn btn--icon" aria-controls="left" aria-expanded="false" aria-label="Menu"><span class="burger"></span></button>
+  <div class="brand"><b>Dependency graph</b><span id="title"></span></div>
+  <div class="searchbox"><input id="search" type="search" placeholder="Search names, text, quests" aria-label="Search names, dialog text, quests, variables" enterkeyhint="search"><div id="results" hidden></div></div>
+  <span class="dim header-credit">© 2026 Joosep Kõivistik · MIT · <a href="https://github.com/equilerex/jookoi-fallout2-modder" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/equilerex/jookoi-fallout2-modder#credits" target="_blank" rel="noopener">Credits</a> · <a href="https://mutantsrising.info/" target="_blank" rel="noopener" class="mr-link" title="Fallout: Mutants Rising">MR</a></span>
+</header>
+
+<nav class="views segmented" aria-label="View">
+  <button data-view="all" class="on">Everything</button>
+  <button data-view="story">Story</button>
+  <button data-view="text">Dialog</button>
+  <button data-view="code">Code</button>
+  <button id="reset" title="Clear selection, focus, location and search; keeps the view and filters switches">Reset</button>
+</nav>
+
+<aside id="left" aria-label="Menu">
+  <button class="btn btn--wide" id="menu-close">Close menu</button>
+  <section class="panel">
+    <h3>Project</h3>
+    <div class="buttons stack">
+      <button class="btn btn--primary" id="pick">Open folder…</button><input id="folder" type="file" webkitdirectory multiple hidden>
+      <button class="btn" id="rescan" hidden title="Read the same folder again">Rescan</button>
+    </div>
+    <fieldset id="engine" class="field">
+      <legend>Engine to check against</legend>
+      <div class="segmented">
+        <label><input type="radio" name="engine" value="ce" checked><span>CE</span></label>
+        <label><input type="radio" name="engine" value="sfall"><span>sfall</span></label>
+      </div>
+    </fieldset>
+    <label class="switch" title="Also scan scripts inside master.dat and other base game archives"><span>Base game scripts</span><input id="base" type="checkbox" role="switch" checked></label>
+  </section>
+
+  <section class="panel">
+    <h3>Location</h3>
+    <select id="location" aria-label="Location"><option value="">All locations</option></select>
+  </section>
+
+  <section class="panel">
+    <h3>Filter</h3>
+    <label class="switch"><span>Only problems and unchecked</span><input id="problems" type="checkbox" role="switch"></label>
+    <label class="switch" title="Scripts with no map, prototype or script call attaching them are usually leftovers. A computed id at run time could still use one."><span>Hide faults in unused scripts</span><input id="hide-unused" type="checkbox" role="switch" checked></label>
+    <label class="switch"><span>Only isolated</span><input id="isolated" type="checkbox" role="switch"></label>
+  </section>
+
+  <section class="panel">
+    <h3>Selection</h3>
+    <label class="switch" title="Selecting a node also follows the connections of what it connects to, until the trail ends. Stops at things half the game shares."><span>Interconnected</span><input id="linked" type="checkbox" role="switch" checked></label>
+    <fieldset id="reach" class="field">
+      <legend>How far to follow</legend>
+      <div class="segmented">
+        <label><input type="radio" name="reach" value="2"><span>2 steps</span></label>
+        <label><input type="radio" name="reach" value="4" checked><span>4</span></label>
+        <label><input type="radio" name="reach" value="6"><span>6</span></label>
+        <label><input type="radio" name="reach" value="999"><span>All</span></label>
+      </div>
+    </fieldset>
+    <p id="linked-count" class="dim"></p>
+  </section>
+
+  <section class="panel"><h3>Nodes</h3><div id="kinds" class="chips"></div></section>
+  <section class="panel"><h3 title="calls lines are drawn for the selected node; tick calls to draw all">Links</h3><div id="relations" class="chips"></div></section>
+  <section class="panel"><h3>Flagged</h3><div id="findings"></div><p class="dim">Not checked here: <code>.msg</code> syntax and encoding. <a href="https://github.com/equilerex/jookoi-fallout2-modder/blob/main/.agents/skills/jookoi-fallout2-modder/scripts/validate_mod.py" target="_blank" rel="noopener">validate_mod.py</a> checks those.</p></section>
+  <section class="panel"><h3>Scan coverage</h3><div id="coverage"></div></section>
+
+  <section class="panel">
+    <h3>Share</h3>
+    <button class="btn btn--wide" id="issues" title="All problems, grouped by category, as a Markdown checklist" hidden>Download issues (<span id="issues-count"></span>)</button>
+    <div id="export" class="buttons" hidden>
+      <button class="btn" data-export="issues.csv">Issues .csv</button>
+      <button class="btn" data-export="tree.md" title="Select a node first" disabled>Node tree .md</button>
+      <button class="btn" data-export="graph.json">Graph .json</button>
+    </div>
+    <button class="btn btn--wide" id="save" title="One self-contained HTML with this graph, to send or upload" hidden>Save as HTML</button>
+    <label class="switch" id="save-text-label" title="Off: no dialog lines, quest wording or script descriptions. Place names stay." hidden><span>Include dialog text</span><input id="save-text" type="checkbox" role="switch" checked></label>
+  </section>
+
+  <p class="dim credit narrow-credit">© 2026 Joosep Kõivistik · MIT · <a href="https://github.com/equilerex/jookoi-fallout2-modder" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/equilerex/jookoi-fallout2-modder#credits" target="_blank" rel="noopener">Credits</a> · <a href="https://mutantsrising.info/" target="_blank" rel="noopener" class="mr-link" title="Fallout: Mutants Rising">MR</a></p>
+</aside>
+
+<main>
+  <div id="graph"></div>
+  <div id="tip" hidden></div>
+  <div id="notice" role="status" hidden title="Click to hide" onclick="this.hidden = true" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;max-width:60%;padding:8px 14px;border-radius:6px;background:#3a2f10;border:1px solid #e3b61a;color:#f3e2a8;cursor:pointer"></div>
+  <div id="trace" role="status" hidden></div>
+  <div class="tools">
+    <button class="btn" id="leave-focus" hidden>Show whole graph</button>
+    <button class="btn" id="details-toggle" aria-controls="right">Details</button>
+    <button class="btn" id="fit">Fit</button>
+  </div>
+  <div id="empty"><div class="card">
+    <h2>Open a game or mod</h2>
+    <div id="examples" hidden>
+      <label for="example">Default example</label>
+      <select id="example"></select>
+      <p class="dim">Dialogue is copyrighted. Open your own copy to read it.</p>
+      <p><a id="own" hidden>Back to my folder</a></p>
+    </div>
+    <p>To graph your own game or mod, open its folder. Best is the one with <b>master.dat</b>, your mod installed in <b>mods/</b>.</p>
+    <button class="btn btn--primary btn--wide" id="pick2">Open folder</button>
+    <p class="dim">For folders outside system locations. Remembered, with Rescan.</p>
+    <button class="btn btn--wide" id="pick-files2">Open protected folder</button>
+    <p class="dim">For Program Files, where Steam installs. The browser may say "upload": the files stay on your computer.</p>
+    <div id="progress"><div id="status">Loading…</div><div id="bar"><i></i></div></div>
+    <button class="btn btn--wide" id="forget" hidden title="Forget the folder you opened and its graph">Clear my folder</button>
+    <button class="btn btn--wide" id="card-close" hidden>Close and look around</button>
+    <p class="dim narrow-credit">© 2026 Joosep Kõivistik · MIT · <a href="https://github.com/equilerex/jookoi-fallout2-modder" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/equilerex/jookoi-fallout2-modder#credits" target="_blank" rel="noopener">Credits</a> · <a href="https://mutantsrising.info/" target="_blank" rel="noopener" class="mr-link" title="Fallout: Mutants Rising">MR</a></p>
+  </div></div>
+</main>
+
+<aside id="right" aria-label="Details">
+  <div class="sheetbar">
+    <button class="btn" id="sheet-size" aria-pressed="false">Expand</button>
+    <button class="btn" id="details-close">Close</button>
+  </div>
+  <div id="details"></div>
+</aside>
+
+<div id="scrim"></div>
+<!--SCRIPTS-->
+</body>
+</html>

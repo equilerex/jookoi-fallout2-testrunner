@@ -1,0 +1,946 @@
+/* Dependency graph browser. Needs globals: graphology, Sigma, F2Scan, F2_API_TSV, F2_SNAPSHOT, F2_DEMO. */
+"use strict";
+/* the page as built, before anything is added to it: "Save as HTML" reuses it */
+const PAGE = document.documentElement.outerHTML;
+F2Ui.start();
+const byId = (id) => document.getElementById(id);
+/* the engine and reach controls are radio groups */
+const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+const choose = (name, value) => (document.querySelector(`input[name="${name}"][value="${value}"]`).checked = true);
+/* node sizes are in screen pixels, so a small screen needs smaller ones; zooming in grows them */
+const SMALL_SCREEN = matchMedia("(max-width: 899px), (max-height: 560px)").matches;
+const SIZE_SCALE = SMALL_SCREEN ? 0.65 : 1;
+const make = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+};
+
+const KINDS = {
+  script: "#5b8fd6", header: "#8d7bd6", api: "#3fbfa6", hook: "#d67bc4",
+  "message-file": "#7fa86a", "message-id": "#ff6677", "message-list": "#c08a5a",
+  variable: "#e8d35a", quest: "#ff9d3c", town: "#f4f4f4", map: "#b08968",
+};
+const BASE_SIZE = { "message-file": 2.5, quest: 6, town: 8, map: 5, variable: 4 };
+const VIEWS = {
+  all: { kinds: null, relations: [] },
+  story: { kinds: ["script", "variable", "quest", "town", "map"], relations: ["uses message file", "registers hook"] },
+  text: { kinds: ["script", "message-file", "message-id"], relations: ["reads", "sets"] },
+  code: { kinds: ["script", "api", "hook", "header"], relations: [] },
+};
+const STATUS_COLOR = { error: "#ff5468", warning: "#f6bd60" };
+const SEVERITY = ["error", "warning", "not-checked"];
+
+let data = null, graph = null, renderer = null, files = null;
+let nodes = new Map(), links = new Map(), home = new Map();
+let selected = null, focus = null, history = [];
+/* a folder handle from an earlier visit, so engine and base game choices can rescan it */
+let remembered = false, searchTimer = null;
+let groups = [], shape = "", labels = null, location_ = "", pathStart = null, chain = null;
+const hiddenKinds = new Set(), hiddenRelations = new Set();
+/* Too many to draw at once; shown for the selected node, or all via the toggle. */
+const ON_DEMAND = new Set(["calls", "reads", "sets", "has script"]);
+/* What actually moves a story along. Places are only used when no such route exists. */
+const STORY = new Set(["tracked by", "reads", "sets", "references", "missing ID"]);
+const PLACES = new Set([...STORY, "has script", "in town"]);
+/* followed by the "Interconnected" toggle */
+const LINKED = new Set([...STORY, "uses message file", "registers hook"]);
+/* Links into a hub (a shared message file, a hook everyone uses) are also drawn only on selection. */
+const HUB = 30;
+
+/* ---------- graph ---------- */
+
+/* a fault in a script nothing was found to use is shown only on request */
+const shelved = (node) => byId("hide-unused").checked && F2Export.isUnused(node);
+const statusColor = (node) => (shelved(node) ? undefined : STATUS_COLOR[node.status]);
+const nodeSize = (node) => SIZE_SCALE * (Math.min(node.kind in BASE_SIZE ? 10 : 7, (BASE_SIZE[node.kind] || 3.5) + Math.sqrt(links.get(node.id).length) / 10) + (node.status === "error" && !shelved(node) ? 1.5 : 0));
+
+const clip = (text) => (text.length > 34 ? text.slice(0, 32) + "…" : text);
+const graphLabel = (node) => clip(node.title && node.kind === "script" ? node.label + " · " + node.title : node.label);
+
+/* two rows: the id, then what it is called */
+function showTip(id) {
+  const node = nodes.get(id), at = renderer.graphToViewport(graph.getNodeAttributes(id)), box = byId("graph").getBoundingClientRect(), tip = byId("tip");
+  tip.replaceChildren(make("b", "", node.label), make("span", "", [node.title || node.kind, node.town].filter((part, i, all) => part && all.indexOf(part) === i).join(" · ")));
+  tip.hidden = false;
+  tip.style.left = Math.max(4, Math.min(at.x + 14, box.width - tip.offsetWidth - 4)) + "px";
+  tip.style.top = Math.max(4, Math.min(at.y + 14, box.height - tip.offsetHeight - 4)) + "px";
+}
+const hideTip = () => (byId("tip").hidden = true);
+
+/* the side panels and the sheet change the graph's size without a window resize */
+const observer = new ResizeObserver(() => { if (renderer) { renderer.resize(); renderer.refresh(); } });
+
+function load(result, keepCard, isExample) {
+  data = result;
+  choose("engine", data.engine);
+  byId("base").checked = !!data.include_base;
+  /* a saved page has no folder to read again, so these would do nothing or scan another project */
+  byId("engine").disabled = byId("base").disabled = !files && !remembered;
+  nodes = new Map(data.nodes.map((n) => [n.id, n]));
+  links = new Map(data.nodes.map((n) => [n.id, []]));
+  for (const link of data.edges) {
+    links.get(link.from).push(link);
+    if (link.to !== link.from) links.get(link.to).push(link);
+  }
+  if (renderer) renderer.kill();
+  graph = new graphology.MultiDirectedGraph();
+  for (const node of data.nodes) {
+    graph.addNode(node.id, { x: 0, y: 0, label: graphLabel(node), size: nodeSize(node), color: statusColor(node) || KINDS[node.kind], baseColor: statusColor(node) || KINDS[node.kind], hidden: false, dim: false });
+  }
+  hiddenKinds.clear();
+  hiddenRelations.clear();
+  ON_DEMAND.forEach((r) => hiddenRelations.add(r));
+  selected = focus = pathStart = chain = null;
+  location_ = "";
+  history = [];
+  byId("trace").hidden = byId("leave-focus").hidden = true;
+  markView("all");
+  /* a saved page holds its own graph, there is nothing to forget */
+  byId("forget").hidden = !!F2_SNAPSHOT || !!isExample;
+  buildLocations();
+  home = F2Layout.compute(data.nodes, nodes, links);
+  shape = "";
+  place(home);
+
+  renderer = new Sigma(graph, byId("graph"), {
+    styles: {
+      nodes: [
+        Sigma.DEFAULT_STYLES.nodes,
+        { x: { attribute: "x" }, y: { attribute: "y" }, size: { attribute: "size" }, color: { attribute: "color" }, label: { attribute: "label" }, labelColor: "#f2f0e8" },
+        /* the built-in hover box is white; #tip replaces it */
+        { backdropVisibility: "hidden" },
+        { when: (a) => a.dim, then: { color: "#282720", label: "" } },
+        { when: (a) => a.forceLabel, then: { labelVisibility: "visible", depth: "topNodes" } },
+        { when: (a) => a.hidden, then: { visibility: "hidden" } },
+      ],
+      edges: [
+        Sigma.DEFAULT_STYLES.edges,
+        { color: "#46422f", size: 0.4 },
+        { when: (a) => a.lit, then: { color: "#ffd229", size: 1.4, depth: "topEdges" } },
+        { when: (a) => a.hidden, then: { visibility: "hidden" } },
+      ],
+    },
+    settings: { allowInvalidContainer: true, autoRescale: "once", enableNodeDrag: true, hideEdgesOnMove: true, enableEdgeEvents: false, stagePadding: 40, itemSizesReference: "screen", zoomToSizeRatioFunction: (ratio) => Math.pow(ratio, 0.4), minEdgeThickness: 0.5 },
+  });
+  renderer.on("clickNode", ({ node }) => (pathStart ? tracePath(node) : select(node)));
+  renderer.on("doubleClickNode", ({ node, event }) => { event.preventSigmaDefault(); select(node); setFocus(node, 1); });
+  renderer.on("clickStage", () => select(null));
+  renderer.on("enterNode", ({ node }) => showTip(node));
+  renderer.on("leaveNode", hideTip);
+  renderer.on("downNode", hideTip);
+  renderer.getCamera().on("updated", hideTip);
+  hideTip();
+
+  labels?.remove();
+  labels = make("canvas");
+  labels.id = "groups";
+  byId("graph").parentElement.append(labels);
+  renderer.on("afterRender", drawGroups);
+  byId("empty").hidden = !keepCard;
+  byId("progress").hidden = true;
+  byId("card-close").hidden = false;
+  observer.observe(byId("graph"));
+  byId("save").hidden = byId("save-text-label").hidden = byId("export").hidden = false;
+  byId("title").textContent = data.project + " · " + data.engine.toUpperCase() + " · " + data.nodes.length.toLocaleString() + " nodes · " + data.edges.length.toLocaleString() + " links";
+  buildFilters();
+  showFindings();
+  showDetails();
+  apply();
+  window.f2graph = { data, graph, renderer, select, setFocus, reveal, startPath, tracePath, standalone, exported, groups: () => groups };
+  /* quests are the easiest way in; a project without any starts with everything */
+  if (data.nodes.some((node) => node.kind === "quest")) setView("story");
+}
+
+const otherEnd = (link, id) => (link.from === id ? link.to : link.from);
+const linksOf = (id, ...relations) => links.get(id).filter((l) => relations.includes(l.relation)).length;
+
+/* Things half the game touches: following them connects everything to everything. */
+function isHub(id) {
+  const kind = nodes.get(id).kind;
+  if (kind === "variable") return linksOf(id, "reads", "sets") > 20;
+  if (kind === "message-file") return linksOf(id, "uses message file") > HUB;
+  if (kind === "script") return linksOf(id, "has script") > 10 || linksOf(id, "reads", "sets") > 60;
+  return kind === "hook" || kind === "api";
+}
+
+/* Breadth first from the start, not continuing through hubs. With `only`, follows just those
+ * relations. Returns id -> [steps, previous, link]. */
+function walk(start, depth, stopAt, only) {
+  const found = new Map([[start, [0]]]);
+  let frontier = [start];
+  for (let step = 1; step <= depth && frontier.length && !found.has(stopAt); step++) {
+    const next = [];
+    for (const at of frontier) {
+      if (at !== start && isHub(at)) continue;
+      for (const link of links.get(at)) {
+        if (only ? !only.has(link.relation) : link.relation === "calls" ? at !== start || depth > 1 : hiddenRelations.has(link.relation) && !ON_DEMAND.has(link.relation)) continue;
+        const other = otherEnd(link, at);
+        /* karma and the like would swamp a longer chain */
+        if (only && step > 1 && other !== stopAt && nodes.get(other).kind === "variable" && isHub(other)) continue;
+        if (!found.has(other)) { found.set(other, [step, at, link]); next.push(other); }
+      }
+    }
+    frontier = next;
+  }
+  return found;
+}
+const neighborhood = (id, depth) => new Set(walk(id, depth).keys());
+
+/* A town or map: its quests and their variables, its maps, the scripts on them, what those use. */
+function around(id) {
+  const found = new Set([id]);
+  const take = (from, test) => {
+    for (const at of [...found]) if (nodes.get(at).kind === from) for (const link of links.get(at)) if (test(link, at)) found.add(otherEnd(link, at));
+  };
+  take("town", (l) => l.relation === "in town");
+  take("quest", (l) => l.relation === "tracked by");
+  take("map", (l) => l.relation === "has script");
+  for (const at of [...found]) if (nodes.get(at).kind === "script" && isHub(at)) found.delete(at);
+  take("script", (l) => ["uses message file", "references", "reads", "sets", "registers hook"].includes(l.relation));
+  for (const at of [...found]) if (nodes.get(at).kind === "variable" && isHub(at)) found.delete(at);
+  return found;
+}
+
+function place(result) {
+  groups = result.groups;
+  for (const [id, [x, y]] of result.positions) graph.mergeNodeAttributes(id, { x, y });
+}
+
+/* Only the links that are drawn live in the renderer, so hidden ones cost nothing. */
+function drawLinks(visible, web) {
+  graph.clearEdges();
+  const seen = new Set();
+  const add = (link) => {
+    if (!visible.has(link.from) || !visible.has(link.to)) return;
+    const key = link.from + "|" + link.relation + "|" + link.to;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const lit = !!selected && (link.from === selected || link.to === selected || (web && web.has(link.from) && web.has(link.to)));
+    graph.addEdgeWithKey(key, link.from, link.to, { lit, hidden: false });
+  };
+  if (chain) return chain.links.forEach(add);
+  if (selected) links.get(selected).forEach(add);
+  if (web) for (const link of data.edges) if (LINKED.has(link.relation) && web.has(link.from) && web.has(link.to)) add(link);
+  if (selected && !focus) return;
+  /* in a neighbourhood view every link between the shown nodes matters, except function calls */
+  const local = focus || location_;
+  const hidden = (link) => (local ? link.relation === "calls" || (hiddenRelations.has(link.relation) && !ON_DEMAND.has(link.relation)) : hiddenRelations.has(link.relation));
+  const hub = (link) => !focus && link.relation === "uses message file" && isHub(link.to);
+  for (const link of data.edges) if (!hidden(link) && !hub(link)) add(link);
+}
+
+function apply() {
+  if (!graph) return;
+  const problems = byId("problems").checked, isolated = byId("isolated").checked;
+  const steps = focus ? walk(focus.id, focus.depth, undefined, focus.depth > 1 ? STORY : undefined) : null;
+  const scope = chain ? new Set(chain.ids) : steps ? new Set(steps.keys()) : null;
+  const near = !scope && selected ? (byId("linked").checked ? new Set(walk(selected, Number(chosen("reach")), undefined, LINKED).keys()) : neighborhood(selected, 1)) : null;
+  const place_ = location_ && !scope ? around(location_) : null;
+  const visible = new Set(data.nodes.filter((node) => (scope ? scope.has(node.id)
+    : (!place_ || place_.has(node.id)) && !hiddenKinds.has(node.kind) && !(problems && !statusColor(node)) && !(isolated && links.get(node.id).length > 0))).map((n) => n.id));
+
+  /* a different set of nodes gets its own layout, so filtering shows structure instead of holes */
+  const next = chain ? "chain " + chain.ids.join() : focus ? "focus " + focus.id + " " + focus.depth : [...hiddenKinds, problems, isolated, location_].join();
+  const moved = next !== shape && !(shape === "" && !scope && visible.size === data.nodes.length);
+  const shown = () => data.nodes.filter((n) => visible.has(n.id));
+  if (moved) {
+    place(chain ? F2Layout.hops(shown(), new Map(chain.ids.map((id, i) => [id, i])))
+      : focus ? (focus.depth === 1 ? F2Layout.focus(shown(), focus.id) : F2Layout.hops(shown(), new Map([...steps].map(([id, s]) => [id, s[0]]))))
+      : visible.size === data.nodes.length ? home : F2Layout.compute(shown(), nodes, links));
+  }
+  shape = next;
+
+  graph.updateEachNodeAttributes((id, a) => {
+    const kind = nodes.get(id).kind;
+    a.hidden = !visible.has(id);
+    a.dim = !!near && !near.has(id);
+    a.forceLabel = id === selected || (!!near && near.has(id) && near.size <= 40) || (visible.size <= 40 && visible.has(id)) || (!!scope && visible.size <= 60) || (kind === "town" && !near && !SMALL_SCREEN);
+    a.color = id === selected ? "#ffffff" : a.baseColor;
+    return a;
+  });
+  byId("reach").disabled = !byId("linked").checked;
+  drawLinks(visible, byId("linked").checked && near);
+  byId("linked-count").textContent = near && byId("linked").checked ? near.size.toLocaleString() + " connected" : "";
+  renderer.refresh();
+  if (moved) requestAnimationFrame(fit);
+}
+
+/* Neighbourhood view: only the selected node and what it connects to. */
+function setFocus(id, depth) {
+  chain = null;
+  focus = id ? { id, depth } : null;
+  if (!id) byId("trace").hidden = true;
+  byId("leave-focus").hidden = !focus;
+  apply();
+}
+
+/* ---------- connection between two nodes ---------- */
+
+function startPath(id) {
+  pathStart = id;
+  byId("trace").hidden = false;
+  byId("trace").textContent = "From " + nodes.get(id).label + ": now click or search the other end (Esc cancels)";
+  F2Ui.hideDetails();
+}
+
+function tracePath(end) {
+  const start = pathStart;
+  pathStart = null;
+  let found = walk(start, 12, end, STORY);
+  const viaPlaces = !found.has(end);
+  if (viaPlaces) found = walk(start, 12, end, PLACES);
+  if (!found.has(end) || start === end) {
+    byId("trace").textContent = "No connection from " + nodes.get(start).label + " to " + nodes.get(end).label + " (hubs and function calls are not followed)";
+    return;
+  }
+  const ids = [end], used = [];
+  for (let at = end; at !== start; ) {
+    const [, previous, link] = found.get(at);
+    used.unshift(link);
+    ids.unshift((at = previous));
+  }
+  chain = { ids, links: used, viaPlaces };
+  focus = selected = null;
+  byId("trace").hidden = false;
+  byId("trace").textContent = ids.length - 1 + " steps" + (viaPlaces ? ", only through a shared place" : " through quests and variables");
+  byId("leave-focus").hidden = false;
+  showDetails();
+  apply();
+}
+
+/* ---------- views and locations ---------- */
+
+function markView(name) {
+  for (const button of document.querySelectorAll(".views button")) button.classList.toggle("on", button.dataset.view === name);
+}
+
+function setView(name) {
+  if (!data) return;
+  const view = VIEWS[name];
+  hiddenKinds.clear();
+  hiddenRelations.clear();
+  ON_DEMAND.forEach((r) => hiddenRelations.add(r));
+  if (view.kinds) for (const node of data.nodes) if (!view.kinds.includes(node.kind)) hiddenKinds.add(node.kind);
+  view.relations.forEach((r) => hiddenRelations.add(r));
+  chain = focus = selected = null;
+  byId("trace").hidden = byId("leave-focus").hidden = true;
+  markView(name);
+  F2Ui.closeMenu();
+  buildFilters();
+  showDetails();
+  apply();
+}
+
+function buildLocations() {
+  const list = byId("location");
+  list.replaceChildren(new Option("All locations", ""));
+  for (const kind of ["town", "map"]) {
+    const group = make("optgroup");
+    group.label = kind + "s";
+    group.append(...data.nodes.filter((n) => n.kind === kind).sort((a, b) => a.label.localeCompare(b.label)).map((n) => new Option(n.label, n.id)));
+    if (group.children.length) list.append(group);
+  }
+}
+
+/* Group names, drawn over the graph. */
+function drawGroups() {
+  const box = byId("graph").getBoundingClientRect(), scale = devicePixelRatio || 1;
+  if (labels.width !== Math.round(box.width * scale) || labels.height !== Math.round(box.height * scale)) {
+    labels.width = Math.round(box.width * scale);
+    labels.height = Math.round(box.height * scale);
+  }
+  const pen = labels.getContext("2d");
+  pen.setTransform(scale, 0, 0, scale, 0, 0);
+  pen.clearRect(0, 0, box.width, box.height);
+  pen.textAlign = "center";
+  pen.lineJoin = "round";
+  for (const group of groups) {
+    let left = Infinity, right = -Infinity, top = Infinity;
+    for (const id of group.ids) {
+      const a = graph.getNodeAttributes(id);
+      if (a.hidden) continue;
+      const p = renderer.graphToViewport(a);
+      left = Math.min(left, p.x); right = Math.max(right, p.x); top = Math.min(top, p.y);
+    }
+    const width = right - left;
+    if (!(width > 34)) continue;
+    pen.font = "600 " + Math.min(18, Math.max(11, width / 12)) + "px Tahoma, sans-serif";
+    const text = group.name + " · " + group.ids.length;
+    pen.lineWidth = 4;
+    pen.strokeStyle = "#080808";
+    pen.strokeText(text, (left + right) / 2, top - 7);
+    pen.fillStyle = "#d9d3b4";
+    pen.fillText(text, (left + right) / 2, top - 7);
+  }
+}
+
+/* Fit the camera to what is visible. */
+function fit() {
+  if (!renderer) return;
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  graph.forEachNode((id, attributes) => {
+    if (attributes.hidden) return;
+    const p = renderer.graphToViewport(attributes);
+    left = Math.min(left, p.x); right = Math.max(right, p.x);
+    top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
+  });
+  if (left > right) return;
+  const { width, height } = byId("graph").getBoundingClientRect(), camera = renderer.getCamera();
+  const centre = renderer.viewportToFramedGraph({ x: (left + right) / 2, y: (top + bottom) / 2 });
+  const zoom = Math.max((right - left) / (width - 80), (bottom - top) / (height - 80));
+  camera.animate({ x: centre.x, y: centre.y, ratio: camera.ratio * Math.max(zoom, 0.05) }, { duration: 300 });
+}
+
+function select(id, remember = true) {
+  if (remember && selected && selected !== id) history.push(selected);
+  selected = id;
+  showDetails();
+  apply();
+}
+
+function reveal(id) {
+  const node = nodes.get(id);
+  hiddenKinds.delete(node.kind);
+  buildFilters();
+  if (focus) focus.id = id;
+  chain = null;
+  if (!focus) {
+    /* drop whichever filter would leave the wanted node invisible */
+    if (!statusColor(node)) byId("problems").checked = false;
+    if (links.get(id).length) byId("isolated").checked = false;
+    if (location_ && !around(location_).has(id)) location_ = byId("location").value = "";
+  }
+  select(id);
+  if (focus) return;
+  const shown = renderer.getNodeDisplayData(id);
+  if (shown) renderer.getCamera().animate({ x: shown.x, y: shown.y, ratio: Math.min(renderer.getCamera().ratio, 0.12) }, { duration: 350 });
+}
+
+/* ---------- panels ---------- */
+
+function toggleRow(container, name, count, color, hidden) {
+  const row = make("label", "row");
+  const box = make("input");
+  box.type = "checkbox";
+  box.checked = !hidden.has(name);
+  box.onchange = () => { box.checked ? hidden.delete(name) : hidden.add(name); apply(); };
+  const dot = make("i", "dot");
+  dot.style.background = color;
+  row.append(box, dot, make("span", "grow", name), make("span", "dim", count.toLocaleString()));
+  container.append(row);
+}
+
+function buildFilters() {
+  const notes = data.coverage.filter((c) => c.notice);
+  byId("notice").textContent = notes.map((c) => c.detail).join(" ");
+  byId("notice").hidden = !notes.length;
+  const tally = (list, key) => list.reduce((m, item) => m.set(item[key], (m.get(item[key]) || 0) + 1), new Map());
+  byId("kinds").replaceChildren();
+  for (const [kind, count] of tally(data.nodes, "kind")) toggleRow(byId("kinds"), kind, count, KINDS[kind], hiddenKinds);
+  byId("relations").replaceChildren();
+  for (const [relation, count] of tally(data.edges, "relation")) toggleRow(byId("relations"), relation, count, "#e3b61a", hiddenRelations);
+  byId("coverage").replaceChildren(...data.coverage.map((c) => {
+    const item = make("p", "dim");
+    item.append(make("b", "", c.domain + ": " + c.status), make("br"), c.detail);
+    return item;
+  }));
+}
+
+function nodeButton(id, extra) {
+  const node = nodes.get(id);
+  const button = make("button", "link");
+  const dot = make("i", "dot");
+  dot.style.background = STATUS_COLOR[node.status] || KINDS[node.kind];
+  button.append(dot, make("span", "grow", node.title ? node.label + " · " + node.title : node.label));
+  button.title = node.title || node.label;
+  if (extra) button.append(make("span", "dim", extra));
+  button.onclick = () => (pathStart ? tracePath(id) : reveal(id));
+  return button;
+}
+
+/* Long lists render in pages so a hub node with thousands of links stays fast. */
+function paged(container, items, render, size = 100) {
+  let shown = 0;
+  const more = make("button", "more");
+  const next = () => {
+    more.before(...items.slice(shown, shown + size).map(render));
+    shown += size;
+    more.textContent = "Show more (" + (items.length - shown).toLocaleString() + " left)";
+    if (shown >= items.length) more.remove();
+  };
+  container.append(more);
+  more.onclick = next;
+  next();
+}
+
+
+/* Counted per script, not per missing line, so one broken script is one entry. */
+function showFindings() {
+  const box = byId("findings");
+  const found = F2Export.issues(data, !byId("hide-unused").checked).length;
+  byId("issues").hidden = !found;
+  byId("issues-count").textContent = found.toLocaleString();
+  const scripts = data.nodes.filter((n) => n.kind === "script");
+  const byCheck = new Map();
+  for (const node of scripts) for (const finding of shelved(node) ? [] : node.findings) {
+    if (finding.severity === "not-checked") continue;
+    if (!byCheck.has(finding.check)) byCheck.set(finding.check, new Map());
+    byCheck.get(finding.check).set(node.id, (byCheck.get(finding.check).get(node.id) || 0) + 1);
+  }
+  const count = (status) => scripts.filter((n) => n.status === status && !shelved(n)).length;
+  const broken = count("error"), warned = count("warning"), hidden = scripts.filter((n) => shelved(n) && (n.status === "error" || n.status === "warning")).length;
+  const partial = scripts.filter((n) => n.findings.some((f) => f.severity === "not-checked"));
+  box.replaceChildren(make("p", "dim", broken + " scripts with errors, " + warned + " with warnings. Found by reading the files; whether the game ever reaches that code is not checked." + (hidden ? " " + hidden + " unused scripts with faults are hidden." : "")));
+  const unused = (id) => F2Export.isUnused(nodes.get(id));
+  for (const [check, found] of byCheck) {
+    /* scripts on a map first: those are the ones a player can meet */
+    const rows = [...found].sort((x, y) => unused(x[0]) - unused(y[0]) || y[1] - x[1]);
+    section(box, F2Export.CHECKS[check]?.[0] || check, rows, ([id, count]) => nodeButton(id, "×" + count + (unused(id) ? " · " + nodes.get(id).props.attachment : "")), false);
+  }
+  section(box, "Partly checked, not faults", partial, (n) => nodeButton(n.id), false);
+  const spare = data.unused_variables || [];
+  if (spare.length) {
+    section(box, "Variables nothing scanned uses", spare, (v) => make("p", "dim", v.name), false);
+    box.append(make("p", "dim", F2Export.variableCaveat(data)));
+  }
+}
+
+const where = (e) => [e.procedure, e.offset !== undefined ? "@0x" + e.offset.toString(16) : "", e.value !== undefined ? "= " + e.value : "", e.placed_as].filter(Boolean).join(" ");
+
+function textLine(id, text, note, query) {
+  const line = make("div", "line" + (text === undefined ? " missing" : ""));
+  line.append(make("span", "dim", id + (note ? " · " + note : "") + "  "));
+  const body = text === undefined ? "(no such line)" : text || "(empty)";
+  const at = query ? body.toLowerCase().indexOf(query) : -1;
+  if (at < 0) line.append(body);
+  else line.append(body.slice(0, at), make("mark", "", body.slice(at, at + query.length)), body.slice(at + query.length));
+  return line;
+}
+
+function section(box, title, items, render, open) {
+  if (!items.length) return;
+  const part = make("details");
+  part.open = open ?? items.length <= 40;
+  part.append(make("summary", "", title + " (" + items.length.toLocaleString() + ")"));
+  paged(part, items, render, 60);
+  box.append(part);
+}
+
+/* What the player reads: the lines this script asks for, then the rest of its message files. */
+function showDialog(box, node) {
+  const used = links.get(node.id).filter((l) => l.from === node.id && l.relation === "uses message file");
+  const spoken = used.flatMap((l) => l.evidence.map((e) => ({ e, file: nodes.get(l.to) }))).sort((a, b) => a.e.offset - b.e.offset);
+  section(box, "Text this script shows", spoken, ({ e, file }) => textLine(e.message_id, e.text, e.procedure + " · " + file.label.split("/").pop()), true);
+  for (const link of used) {
+    const file = nodes.get(link.to);
+    if (file.lines) section(box, "All of " + file.label.split("/").pop(), file.lines, ([id, text]) => textLine(id, text), false);
+  }
+}
+
+/* Who moves a variable, and who reacts to it. */
+function showVariableUse(box, variable) {
+  for (const [relation, title] of [["sets", "Changed by"], ["reads", "Checked by"]]) {
+    const list = links.get(variable.id).filter((l) => l.relation === relation);
+    section(box, title, list, (link) => {
+      const item = make("div");
+      item.append(nodeButton(link.from, nodes.get(link.from).town || ""));
+      item.append(make("div", "evidence dim", link.evidence.slice(0, 6).map(where).join(", ")));
+      return item;
+    }, true);
+  }
+}
+
+function showChain(box) {
+  box.append(make("h2", "", "Connection"), make("p", "dim", chain.viaPlaces ? "No story link found. This route only shares a place." : "Shortest route through quests and variables. Do-everything scripts are skipped."));
+  chain.ids.forEach((id, i) => {
+    box.append(nodeButton(id, nodes.get(id).kind));
+    const link = chain.links[i];
+    if (!link) return;
+    const forward = link.from === id;
+    box.append(make("div", "step", (forward ? "↓ " : "↑ ") + link.relation + (link.evidence[0] ? "  " + where(link.evidence[0]) : "")));
+  });
+}
+
+function showDetails(query) {
+  const box = byId("details");
+  box.replaceChildren();
+  document.querySelector('[data-export="tree.md"]').disabled = !selected;
+  F2Ui.details(Boolean(selected || chain));
+  if (chain && !selected) return showChain(box);
+  if (!selected) {
+    box.append(make("p", "dim", "Tap or click a node to inspect it. Double tap opens its neighbourhood. Drag to move."),
+      make("p", "dim", "Questlines: press Story, or search a quest. To see how two things connect, select one and press Connect to…"));
+    return;
+  }
+  const node = nodes.get(selected);
+  box.append(make("h2", "", node.label), make("p", "dim", node.kind + (node.town ? " · " + node.town : "") + " · " + node.status));
+  if (node.title) box.append(make("p", "", node.title));
+  const bar = make("div", "bar");
+  const action = (label, run) => { const b = make("button", "btn", label); b.onclick = run; bar.append(b); };
+  action("Neighbours", () => setFocus(node.id, 1));
+  if (byId("linked").checked) action("Isolate web", () => setFocus(node.id, 99));
+  action("Chain 3", () => setFocus(node.id, 3));
+  action("Connect to…", () => startPath(node.id));
+  if (history.length) action("Back", () => { const id = history.pop(); select(id, false); if (focus) setFocus(id, focus.depth); });
+  box.append(bar);
+  for (const [key, value] of Object.entries(node.props)) if (value !== undefined && value !== "") {
+    const p = make("p", "prop");
+    if (typeof value === "object") {
+      /* nested data, such as what each procedure does and when */
+      const details = make("details", "prop");
+      details.append(make("summary", "", key.replace(/_/g, " ")), make("pre", "", JSON.stringify(value, null, 1)));
+      box.append(details);
+      continue;
+    }
+    p.append(make("b", "", key.replace(/_/g, " ") + " "), String(value));
+    box.append(p);
+  }
+  if (node.findings.length) {
+    box.append(make("h3", "", "Findings (" + node.findings.length + ")"));
+    paged(box, node.findings, (f) => {
+      const card = make("div", "finding " + f.severity);
+      card.append(make("b", "", f.severity + " · " + f.check), make("div", "", f.message));
+      if (where(f)) card.append(make("div", "dim", where(f)));
+      return card;
+    }, 30);
+  }
+  if (node.kind === "script") showDialog(box, node);
+  if (node.kind === "variable") showVariableUse(box, node);
+  if (node.kind === "quest") for (const link of links.get(node.id)) if (link.relation === "tracked by") showVariableUse(box, nodes.get(link.to));
+  if (node.lines) section(box, "Lines", query ? [...node.lines].sort((a, b) => b[1].toLowerCase().includes(query) - a[1].toLowerCase().includes(query)) : node.lines, ([id, text]) => textLine(id, text, "", query), true);
+
+  const byRelation = new Map();
+  for (const link of links.get(node.id)) {
+    if (node.kind === "variable" && (link.relation === "sets" || link.relation === "reads")) continue;
+    const out = link.from === node.id;
+    const name = (out ? "→ " : "← ") + link.relation;
+    if (!byRelation.has(name)) byRelation.set(name, []);
+    byRelation.get(name).push({ link, other: out ? link.to : link.from });
+  }
+  for (const [name, list] of byRelation) {
+    list.sort((a, b) => nodes.get(a.other).label.localeCompare(nodes.get(b.other).label));
+    section(box, name, list, ({ link, other }) => {
+      const item = make("div");
+      item.append(nodeButton(other, link.count > 1 ? "×" + link.count : ""));
+      const places = link.evidence.map(where).filter(Boolean);
+      if (places.length) item.append(make("div", "evidence dim", places.slice(0, 4).join(", ") + (places.length > 4 ? " …" : "")));
+      return item;
+    }, list.length <= 25);
+  }
+}
+
+function search() {
+  const query = byId("search").value.trim().toLowerCase();
+  const box = byId("results");
+  box.replaceChildren();
+  box.hidden = !query || !data;
+  if (box.hidden) return;
+  const names = (n) => [n.label, n.title || ""].map((t) => t.toLowerCase());
+  const score = (n) => { const [label, title] = names(n); return label === query ? 0 : label.startsWith(query) ? 1 : label.includes(query) ? 2 : title.includes(query) ? 3 : 9; };
+  const hits = data.nodes.map((n) => [score(n), n]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0] || a[1].label.localeCompare(b[1].label));
+  const pick = (button, after) => { button.addEventListener("click", () => { box.hidden = true; after?.(); }); return button; };
+  box.append(...hits.slice(0, 25).map(([, n]) => pick(nodeButton(n.id, n.kind))));
+  if (hits.length > 25) box.append(make("p", "dim", hits.length - 25 + " more names match"));
+
+  const lines = [];
+  if (query.length >= 3) for (const node of data.nodes) if (node.lines) for (const [id, text] of node.lines) if (text.toLowerCase().includes(query)) lines.push({ node, id, text });
+  if (lines.length) box.append(make("h3", "", "In dialog text (" + lines.length + ")"));
+  box.append(...lines.slice(0, 30).map(({ node, id, text }) => {
+    const users = links.get(node.id).filter((l) => l.relation === "uses message file");
+    const button = make("button", "link");
+    const from = Math.max(0, text.toLowerCase().indexOf(query) - 25);
+    button.append(make("span", "grow", (from ? "…" : "") + text.slice(from)), make("span", "dim", node.label.split("/").pop() + " " + id));
+    button.title = text;
+    button.onclick = () => reveal(users.length === 1 ? users[0].from : node.id);
+    return pick(button, () => showDetails(query));
+  }));
+  if (!hits.length && !lines.length) box.append(make("p", "dim", "No match"));
+}
+
+/* ---------- project loading ---------- */
+
+function progress(text) {
+  byId("empty").hidden = false;
+  byId("progress").hidden = byId("bar").hidden = false;
+  byId("progress").classList.remove("stopped");
+  byId("card-close").hidden = true;
+  byId("status").textContent = text;
+  const bar = byId("bar").firstElementChild, count = /(\d+) \/ (\d+)/.exec(text);
+  bar.classList.toggle("measured", !!count);
+  bar.style.width = count ? (100 * count[1]) / count[2] + "%" : "";
+  /* let the browser paint before the next heavy step */
+  return new Promise((done) => setTimeout(done, 30));
+}
+
+function stopped(message) {
+  byId("progress").hidden = false;
+  byId("bar").hidden = true;
+  byId("progress").classList.add("stopped"); /* an error sits in the card, not over its buttons */
+  byId("status").textContent = message;
+  byId("card-close").hidden = !data;
+}
+
+async function scan() {
+  if (!files) return;
+  byId("bar").hidden = false;
+  try {
+    await progress("Found " + files.list.length.toLocaleString() + " game files in " + files.name);
+    const result = await F2Scan.scanProject(files.list, {
+      apiTsv: F2_API_TSV, project: files.name, engine: chosen("engine"), includeBase: byId("base").checked, progress,
+    });
+    if (!result.nodes.length) return stopped("No scripts (.int or .ssl) found in " + files.name + ". Pick the game or mod folder.");
+    await progress("Drawing " + result.nodes.length.toLocaleString() + " nodes");
+    load(result);
+    remember("graph", result);
+  } catch (error) {
+    stopped("Scan failed: " + error.message);
+    console.error(error);
+  }
+}
+
+const WANTED = /\.(int|ssl|h|msg|lst|dat|map|gam|pro)$|(mods_order|quests|maps|city|worldmap)\.txt$/i;
+const entry = (path, file) => ({ path, size: file.size, modified: file.lastModified, read: async (start, end) => new Uint8Array(await file.slice(start, end).arrayBuffer()) });
+
+/* Folder access API (Chrome, Edge): no "upload" prompt, and the folder can be reopened later. */
+async function readFolder(handle) {
+  const list = [];
+  let seen = 0;
+  const visit = async (folder, prefix) => {
+    for await (const [name, child] of folder.entries()) {
+      if (child.kind === "directory") { if (name !== ".git") await visit(child, prefix + name + "/"); continue; }
+      if (++seen % 500 === 0) await progress("Listing folder: " + seen.toLocaleString() + " files");
+      if (WANTED.test(prefix + name)) list.push(entry(prefix + name, await child.getFile()));
+    }
+  };
+  await visit(handle, "");
+  files = { name: handle.name, list };
+  byId("rescan").hidden = false;
+  await scan();
+}
+
+async function chooseFolder() {
+  if (!window.showDirectoryPicker) return byId("folder").click();
+  try {
+    const handle = await showDirectoryPicker({ id: "fallout2", mode: "read" });
+    remember("folder", handle);
+    await progress("Listing folder…");
+    await readFolder(handle);
+  } catch (error) {
+    if (error.name !== "AbortError") stopped("Could not open the folder: " + error.message);
+  }
+}
+
+async function rescan() {
+  const handle = await recall("folder");
+  if (!handle) return scan();
+  if ((await handle.requestPermission({ mode: "read" })) !== "granted") {
+    if (data) choose("engine", data.engine);
+    return;
+  }
+  await progress("Listing folder…");
+  await readFolder(handle);
+}
+
+/* Fallback for browsers without folder access. */
+byId("folder").onchange = (event) => {
+  const chosen = [...event.target.files];
+  event.target.value = "";
+  if (!chosen.length) return byId("folder").oncancel();
+  progress("Reading " + chosen.length.toLocaleString() + " files…");
+  const list = chosen.map((file) => entry(file.webkitRelativePath.split("/").slice(1).join("/") || file.name, file)).filter((file) => WANTED.test(file.path));
+  files = { name: chosen[0].webkitRelativePath.split("/")[0], list };
+  byId("rescan").hidden = true;
+  scan();
+};
+
+/* ---------- memory between visits (IndexedDB) ---------- */
+
+function store(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("fallout2-dependency-graph", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("last");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const transaction = open.result.transaction("last", mode);
+      const request = run(transaction.objectStore("last"));
+      transaction.oncomplete = () => { open.result.close(); resolve(request.result); };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  });
+}
+/* a failure here only costs the convenience, so it is logged and ignored */
+const remember = (key, value) => store("readwrite", (s) => s.put(value, key)).catch((error) => console.log("not remembered:", error.message));
+const recall = (key) => store("readonly", (s) => s.get(key)).catch(() => undefined);
+
+/* ?example=<id> in a shared link asks for that example, whatever was opened here before */
+const asked = () => F2_DEMO?.find((example) => example.id === new URLSearchParams(location.search).get("example"));
+
+async function restore() {
+  listExamples();
+  const last = await recall("graph");
+  if (asked() || !last) {
+    byId("own").hidden = !last;
+    if (F2_DEMO) byId("example").value = (asked() || F2_DEMO[0]).id;
+    return showExample();
+  }
+  byId("example").selectedIndex = -1; /* own folder shown: picking any example then counts as a change */
+  remembered = Boolean(await recall("folder"));
+  load(last);
+  byId("rescan").hidden = !remembered;
+}
+
+function listExamples() {
+  if (!F2_DEMO) return;
+  const list = byId("example");
+  for (const example of F2_DEMO) list.append(new Option(example.title, example.id));
+  list.onchange = () => (location.search = "?example=" + list.value);
+  byId("own").href = location.pathname;
+  byId("examples").hidden = false;
+}
+
+/* First visit: the card stays open over a finished example. A shared link goes straight to the graph. */
+async function showExample() {
+  if (!F2_DEMO) return void (byId("progress").hidden = true);
+  const chosenExample = asked() || F2_DEMO[0];
+  try {
+    await progress("Loading the " + chosenExample.title + " example… This can take a while on a phone.");
+    const response = await fetch("examples/" + chosenExample.id + ".json.gz");
+    if (!response.ok) throw new Error(response.status + " " + chosenExample.id);
+    const example = await gunzipJson(await response.arrayBuffer());
+    await progress("Drawing the example…");
+    if (!files) load(example, !asked(), true); /* not if a folder was picked meanwhile */
+  } catch (error) {
+    stopped("Could not load the example: " + error.message);
+  }
+}
+
+/* ---------- sharing ---------- */
+
+async function pack(value) {
+  const stream = new Blob([JSON.stringify(value)]).stream().pipeThrough(new CompressionStream("gzip"));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+async function gunzipJson(bytes) {
+  return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+}
+
+async function unpack(text) {
+  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  return gunzipJson(bytes);
+}
+
+/* The same page with the graph baked in. Without text: no dialog lines, quest wording or script descriptions. */
+async function standalone(withText) {
+  const packed = await pack(withText ? data : F2Export.withoutText(data));
+  return "<!doctype html>\n" + PAGE.replace(/const F2_SNAPSHOT = [^\n]*;\n/, () => 'const F2_SNAPSHOT = "' + packed + '";\n')
+    .replace(/const F2_DEMO = [^\n]*;\n/, () => "const F2_DEMO = null;\n");
+}
+
+function exported(kind) {
+  const source = byId("save-text").checked ? data : F2Export.withoutText(data);
+  const everything = !byId("hide-unused").checked;
+  if (kind === "issues.md") return F2Export.issuesMarkdown(source, everything);
+  if (kind === "issues.csv") return F2Export.issuesCsv(source, everything);
+  if (kind === "graph.json") return JSON.stringify(source);
+  const levels = Math.min(Number(chosen("reach")), 12);
+  return F2Export.tree(source, selected, levels);
+}
+
+function download(content, suffix, type) {
+  const blob = new Blob([content], { type });
+  const link = make("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = data.project.replace(/[^\w.-]+/g, "_") + "-" + suffix;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+const save = async () => download(await standalone(byId("save-text").checked), "graph.html", "text/html");
+
+const downloadExport = (kind) => download(exported(kind), kind, "text/plain;charset=utf-8");
+for (const button of document.querySelectorAll("[data-export]")) button.onclick = () => downloadExport(button.dataset.export);
+byId("issues").onclick = () => downloadExport("issues.md");
+
+byId("pick").onclick = () => {
+  F2Ui.closeMenu();
+  byId("empty").hidden = false;
+  byId("progress").hidden = true;
+  byId("card-close").hidden = !data;
+};
+byId("pick2").onclick = chooseFolder;
+byId("pick-files2").onclick = () => {
+  /* the browser lists the whole folder before the page hears of it, so say so beforehand */
+  progress("Waiting for the folder… the browser lists its files first, this can take a moment.");
+  byId("folder").click();
+};
+byId("folder").oncancel = () => {
+  byId("progress").hidden = true;
+  byId("card-close").hidden = !data;
+};
+byId("rescan").onclick = rescan;
+/* a reload is the first visit again: the example where the page is served, an empty board otherwise */
+byId("forget").onclick = async () => {
+  await store("readwrite", (s) => s.clear()).catch((error) => console.log("not cleared:", error.message));
+  location.reload();
+};
+byId("card-close").onclick = () => (byId("empty").hidden = true);
+/* click beside the card, or Escape, closes it whenever the close button is offered */
+const dismissCard = () => { if (!byId("card-close").hidden) byId("empty").hidden = true; };
+byId("empty").onclick = (event) => { if (event.target === byId("empty")) dismissCard(); };
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") dismissCard(); });
+byId("save").onclick = save;
+byId("engine").onchange = byId("base").onchange = () => (files ? scan() : rescan());
+/* searching reads every dialog line, so wait for a pause in typing */
+byId("search").oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { searchTimer = null; search(); }, 150);
+};
+byId("search").onkeydown = (event) => {
+  if (event.key === "Enter") {
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; search(); }
+    byId("results").querySelector("button")?.click();
+  }
+  if (event.key === "Escape") byId("results").hidden = true;
+};
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !pathStart) return;
+  pathStart = null;
+  byId("trace").hidden = true;
+});
+byId("problems").onchange = apply;
+byId("hide-unused").onchange = () => {
+  if (!data) return;
+  for (const node of data.nodes) {
+    if (!graph.hasNode(node.id)) continue;
+    const color = statusColor(node) || KINDS[node.kind];
+    graph.mergeNodeAttributes(node.id, { color, baseColor: color, size: nodeSize(node) });
+  }
+  showFindings();
+  apply();
+};
+byId("isolated").onchange = apply;
+byId("fit").onclick = fit;
+byId("linked").onchange = byId("reach").onchange = apply;
+byId("leave-focus").onclick = () => setFocus(null);
+byId("location").onchange = (event) => { location_ = event.target.value; chain = focus = selected = null; F2Ui.closeMenu(); showDetails(); apply(); };
+for (const button of document.querySelectorAll(".views [data-view]")) button.onclick = () => setView(button.dataset.view);
+/* back to the plain view: whatever was selected, focused or searched is dropped */
+byId("reset").onclick = () => {
+  if (!data) return;
+  pathStart = null;
+  location_ = byId("location").value = byId("search").value = "";
+  history = [];
+  byId("results").hidden = true;
+  setView(document.querySelector(".views .on")?.dataset.view || "all");
+  fit();
+};
+
+if (F2_SNAPSHOT) {
+  progress("Unpacking graph").then(() => unpack(F2_SNAPSHOT)).then(load).catch((error) => stopped("Could not unpack: " + error.message));
+} else restore();

@@ -1,0 +1,42 @@
+# Telemetry conventions
+
+What a run leaves behind, where, under which names. Read the digest, not the raw record.
+
+## Folders (inside the run folder, never in this repository)
+
+- `f2-sessions/<UTC timestamp>/` one folder per game session, name `2026-12-17T03-02-08-076Z`.
+  - `session.jsonl` raw record. One JSON object per line, `time` plus one of: `received` (game message), `sent` (command), `intent` (what the runner was about to do), `heartbeat` (screen changes and 5-second samples), `checkpoint`, `patched`, `warning`, `hang`, `unreadable`, `exit`. Large and noisy. Do not feed it to an AI.
+  - `digest.json` and `digest.txt` summary of the record, written when a spec run ends and when the game exits. `node tools/digest.ts [latest|FOLDER]` rebuilds it.
+  - On command or screen timeout, the runner requests `f2-timeouts/timeout-<time>.png` before terminating the CE process; the timeout record and digest link to it. If the agent cannot answer the screenshot request, that is recorded as unavailable.
+  - `<spec file name>.report.json` step results of a spec run.
+  - `fail-step-N.png` screenshot of a failed step.
+  - `setup-N.ssl/.int` generated setup scripts.
+- `f2-checkpoints/<name>/` slot copy, `<name>.json` manifest. Milestones are checkpoints with `"milestone": true`. Names: letters, digits, dot, dash. Milestones: `<town>-<what-is-done>`, for example `elko-after-corben`. Automatic per-step checkpoints: `<spec file name>-step-<N>`.
+- `FINDINGS.md` (this repository for the mod under work, or the run folder for another) lasting list of distinct flaws, `F001...`, with status. Written automatically from errors seen.
+
+## Script-error call sites
+
+The CE test agent emits `event` records named `script_error` at occurrence 1, 2, 4, 8, and so on. Each carries `script`, `proc`, absolute `offset`, `procOffset`, `opcode`, optional `parent`, `message`, cumulative `count`, and engine-relative `first`/`last` milliseconds. On exit it emits `script_error_summary` for repeated errors with the final count. These are sparse updates, not one record per occurrence.
+
+The driver adds one `FINDINGS.md` entry per distinct script, offset, and message, including the procedure and bytecode location in the title. The live panel updates one row per call site and the final summary replaces its sampled count. Its status line shows the current screen, heartbeat age and progress age; `errors only` and `engine log` filters keep the event list focused. `node tools/f2.ts status` reads a point-in-time status; `node tools/f2.ts monitor --seconds N` reports screen, action, meaningful engine events, and heartbeat health as they change. `digest.json` keeps the structured call-site fields and final count under `flags`; `digest.txt` includes the location, finding ID, and recorded heartbeat count. The raw record remains available for a specific trace question.
+
+## Severity of a red flag
+
+Set by `classify` in `tools/digest.ts`, first matching rule wins.
+
+- `crash`: the game exited with a code, a crash event, or no heartbeat for 60 s.
+- `error`: engine or script error: `Error during execution`, `Undefined opcode`, `attempt to`, `Error:`, fatal, exception, assert.
+- `warn`: `can't find`, `cannot`, `could not`, `unable`, `invalid`, `missing`, `not found`, and runner warnings (stale milestone, no manifest).
+
+Same text with the numbers removed counts as one flag with a count. Each flag carries what the runner was doing just before (`during`).
+
+## What an AI reads
+
+1. `digest.txt` (about 15 lines): verdict, failure and its screenshot, red flags with counts, script-error call sites, maps, dialogs, engine events, milestones.
+2. `digest.json` for all flags.
+3. The report for one failed step.
+4. The raw record only to answer one specific question, with a search, never whole.
+
+## Adding a source of flags
+
+Add a rule to `rules` in `tools/digest.ts`, or record a new key in `session.jsonl` and handle it in `digest()`. Keep keys lowercase, one per line.

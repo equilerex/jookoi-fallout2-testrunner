@@ -1,0 +1,1272 @@
+number	name	kind	description	maps	area	text_file	in_use	local_vars	origin
+1	obj_dude	unknown	Player script.			OBJ_DUDE.msg	no	14	base-game name, mod ships its own .int
+21	ZClManti	unknown	Generic lesser mantis				no	5	base-game name, mod ships its own .int
+70	ziBlkJck	critter	Generic black jack table	VEGcasin,VEGstrip	Las Vegas		yes	3	base-game name, mod ships its own .int
+120	KTGoo	spatial	Toxic Goo in the rat caves (Klamath)	SPECpit,V22surfa	Special Monster Pit|Vault 22	KTGOO.msg	yes	0	base-game name, mod ships its own .int
+292	Vault15	unknown	Map Script for Vault 15			VAULT15.msg	no	0	base-game name, mod ships its own .int
+313	RndDsrt	map	Random Encounter Desert Map Script	ENCcty01,ENCcty02,ENCcty03,ENCcty04,ENCcty05,ENCcty06,ENCcty07,ENCcty08,ENCdes01,ENCdes02,ENCdes03,ENCdes04,ENCdes05,ENCdes06,ENCdes07,ENCdes08,ENCdes09,ENCdes10,ENCdes11,ENCdes12,GSTCAV2	Random|Shadow Worlds	rnddsrt.msg	yes	0	base-game name, mod ships its own .int
+315	RndMnt	map	Random Encounter Mountain Map Script	BaxtrEnc,ENCcav01,ENCmtn02,ENCmtn03,ENCmtn04,ENCmtn05,ENCmtn06	Random|Shadow Worlds		yes	0	base-game name, mod ships its own .int
+410	ziDceGrl	critter	Generic Casino Girl with Dice Game	VEGcasin,VEGstrip	Las Vegas	ZIDCEGRL.msg	yes	10	base-game name, mod ships its own .int
+496	ECTrvlr	unknown	Random Encounter Traveler			ECTRVLR.msg	no	8	base-game name, mod ships its own .int
+551	vault15	unknown	Vault 15 map			VAULT15.msg	no	0	base-game name, mod ships its own .int
+592	hcenchb	unknown	Henchman B in Broken Hills				no	10	base-game name, mod ships its own .int
+637	BSPower	unknown	Power Generator in Vault 15				no	3	base-game name, mod ships its own .int
+734	ECYakuza	unknown	Random Encounter Yakuza				no	8	base-game name, mod ships its own .int
+986	ZSWsign	item	Generic Wanted Sign	CEDbase,CEDentra,DAYtown,GROeast,KHAarmor,KHAbaker,NCRbattl,NCRdownt	Cedar City|Dayglow|Groom Lake|Armor Caravan|Outpost|NCR 15		yes	0	base-game name, mod ships its own .int
+1188	Gammovie	unknown	Map Script				no	0	base-game name, mod ships its own .int
+1304	ELKOC1	critter	Cassidy script	ELKmain	Elko	ELKOC1.msg	yes	21	mod
+1305	ELKOM1	map	Elko Central map script	ELKmain	Elko	ELKOM1.msg	yes	1	mod
+1306	ELKOC2	critter	Baxter in Elko	ELKmain	Elko	ELKOC2.msg	yes	9	mod
+1307	ELKOC3	critter	Steve Corben	ELKmain	Elko	ELKOC3.msg	yes	18	mod
+1308	ELKOC4	critter	Councilor Jordan	ELKmain,ELKplate	Elko	ELKOC4.msg	yes	16	mod
+1309	ELKOC5	critter	Old Morlis	ELKmain	Elko	ELKOC5.msg	yes	14	mod
+1310	ELKOC6	critter	Daniel Feng	ELKmain	Elko	ELKOC6.msg	yes	18	mod
+1311	ELKOC7	critter	Matatu	ELKarroy,ELKplate	Elko	ELKOC7.msg	yes	9	mod
+1312	ELKOC8	critter	Vrax	ELKarroy,ELKplate	Elko	ELKOC8.msg	yes	14	mod
+1313	ELKOC9	critter	Mike	ELKmike	Elko	ELKOC9.msg	yes	13	mod
+1314	ELKOC10	critter	Janey	ELKmain	Elko	ELKOC10.msg	yes	15	mod
+1315	ELKOC11	critter	Left-Eye Lynch	ELKmain	Elko	ELKOC11.msg	yes	13	mod
+1316	ELKOC12	critter	Moby	ELKmike	Elko	ELKOC12.msg	yes	14	mod
+1317	ELKOC13	critter	Kyle Trench	ELKmain	Elko	ELKOC13.msg	yes	14	mod
+1318	ELKOC14	critter	Kaija Trench	ELKmain	Elko	ELKOC14.msg	yes	14	mod
+1319	ELKOC15	critter	Russel	ELKmain	Elko	ELKOC15.msg	yes	12	mod
+1320	ELKOC16	critter	Kirki	ELKarroy	Elko	ELKOC16.msg	yes	12	mod
+1321	ELKOC17	critter	Tom Corben	ELKmain	Elko	ELKOC17.msg	yes	8	mod
+1322	ELKOC18	critter	Lucy	ELKmain	Elko	ELKOC18.msg	yes	8	mod
+1323	ELKOC19	unknown	Percy Kerrington			ELKOC19.msg	no	9	mod
+1324	ELKOI1	item	Sick Jonas	ELKmain	Elko	ELKOI1.msg	yes	2	mod
+1325	ELKOI2	item	Autodoc	ELKdestr,ELKmain	Elko	ELKOI2.msg	yes	2	mod
+1326	ELKOI3	item	Jake's grave	ELKarroy	Elko	elkoi3.msg	yes	6	mod
+1327	ELKOI4	item	Diner counter	ELKmain	Elko	ELKOI4.msg	yes	2	mod
+1328	ELKOC20	critter	Morena	ELKarroy	Elko	ELKOC20.msg	yes	8	mod
+1329	ELKOC21	critter	Pregnant woman	ELKarroy	Elko	ELKOC21.msg	yes	8	mod
+1330	ELKOI5	item	Jordan's desk	ELKmain	Elko	ELKOI5.msg	yes	4	mod
+1331	ELKOC22	critter	Jasper O'Hara	ELKmain	Elko	ELKOC22.msg	yes	13	mod
+1332	ELKOC23	critter	Generic Elkan	ELKmain,ELKmike	Elko	ELKOC23.msg	yes	16	mod
+1333	ELKOC24	critter	Generic Arroyan	ELKarroy	Elko	ELKOC24.msg	yes	12	mod
+1334	ELKOC25	critter	Temoak the dog	ELKarroy	Elko	ELKOC25.msg	yes	7	mod
+1335	ELKOI7	item	Weak wall in the Crypt	ELKarroy	Elko	ELKOI7.msg	yes	1	mod
+1336	ELKOC26	critter	Creeps in the crypt	ELKarroy	Elko	ELKOC26.msg	yes	9	mod
+1337	ELKOI6	item	Steve Croben's stock box	ELKdestr,ELKmain	Elko	ELKOI6.msg	yes	3	mod
+1338	ELKOC27	critter	Thanus' geckos	ELKplate		ELKOC27.msg	yes	9	mod
+1339	ELKOC28	critter	Mongrels at Mike's	ELKmike	Elko	ELKOC28.msg	yes	9	mod
+1340	ELKOC29	critter	Sick Arroyan	ELKarroy	Elko	ELKOC29.msg	yes	8	mod
+1341	ELKOC30	critter	Dix, the gambling Arroyan	ELKarroy	Elko	ELKOC30.msg	yes	14	mod
+1342	VLTM1	map	map script for elko vault	ELKvault	Shelter	vltm1.msg	yes	1	mod
+1343	VLTC1	critter	Dying Cassidy	ELKvault	Shelter	VLTC1.msg	yes	8	mod
+1344	SHFC3	critter	Ben the rat	ELKshuff	Shufflestop	SHFC3.msg	yes	7	mod
+1345	PELKM1	map	Dead Elko map script	ELKdestr	Elko	PELKM1.msg	yes	1	mod
+1346	ELKOM2	map	map script	ELKmike	Elko	ELKOM2.msg	yes	1	mod
+1347	SHFC4	critter	Generic rats	ELKshuff	Shufflestop		yes	9	mod
+1348	VLTC2	critter	Doc Feng in the Shelter	ELKvault	Shelter	VLTC2.msg	yes	17	mod
+1349	VLTC3	critter	Janey in the Shelter	ELKvault	Shelter	VLTC3.msg	yes	12	mod
+1350	ELKOI8	item	Mushroom troughs	ELKarroy	Elko	ELKOI8.msg	yes	1	mod
+1351	SHFC5	critter	Patrolling pig rats	ELKshuff	Shufflestop		yes	10	mod
+1352	SHFC6	critter	Generic pig rats	ELKshuff	Shufflestop		yes	9	mod
+1353	ELKOI9	item	Main gate and crypt door	ELKarroy,ELKdestr,ELKmain	Elko	elkoi9.msg	yes	5	mod
+1354	SHFI1	item	Bullhorn	ELKshuff	Shufflestop	SHFI1.msg	yes	4	mod
+1355	SHFI2	item	Ishmael's ham radio	ELKshuff	Shufflestop	SHFI2.msg	yes	4	mod
+1356	PELKC1	critter	post elko baxter	BaxtrEnc		pelkc1.msg	yes	32	mod
+1357	SHFI3	item	Shufflestop's power generator	ELKshuff	Shufflestop	SHFI3.msg	yes	5	mod
+1358	PELKC2	critter	Mike in dead Elko	ELKdestr	Elko	PELKC2.msg	yes	17	mod
+1359	PELKI1	critter	Dead bodies on Dead Elko map	ELKdestr	Elko		yes	3	mod
+1360	ELKOI10	item	Jordan's office door	ELKmain	Elko	ELKOI10.msg	yes	3	mod
+1361	VLTC4	critter	Elkan kids in the Shelter	ELKvault	Shelter	VLTC4.msg	yes	12	mod
+1362	PELKI2	item	Elkan graves	ELKdestr	Elko	pelki2.msg	yes	6	mod
+1363	VLTC5	unknown	FSE-registered script				no	7	mod
+1364	VLTI1	item	An elevator that needs a rope!	ELKvault	Shelter	VLTI1.msg	yes	4	mod
+1365	VLTI2	item	Locker with tag skill equipment	ELKvault	Shelter		yes	6	mod
+1366	SHFI4	item	Santiago family safe	ELKshuff	Shufflestop	SHFI4.msg	yes	7	mod
+1367	DGC1	critter	Anton Lesk in Dayglow	DAYtown	Dayglow	DGC1.msg	yes	22	mod
+1368	SHFI5	item	Various doors in Shufflestop	ELKshuff	Shufflestop	shfi5.msg	yes	7	mod
+1369	SHFM1	map	map for shufflestop	ELKshuff	Shufflestop	SHFM1.msg	yes	1	mod
+1370	SHFC1	critter	Luigi Santiago	ELKshuff	Shufflestop	SHFC1.msg	yes	21	mod
+1371	SHFC2	critter	Ishmael	ELKshuff	Shufflestop	SHFC2.msg	yes	13	mod
+1372	DGM1	map	dayglow map script	DAYtown	Dayglow	DGM1.msg	yes	1	mod
+1373	ELKOI11	item	Ladders in the crypt	ELKarroy	Elko	ELKOI11.msg	yes	1	mod
+1374	SHFI6	critter+item	Street lights in Shufflestop	ELKshuff	Shufflestop		yes	4	mod
+1375	SHFI7	item	Weak wall in the sewers	ELKshuff	Shufflestop	SHFI7.msg	yes	7	mod
+1376	DGC2	critter	Woodie in Dayglow.	DAYtown	Dayglow	DGC2.msg	yes	10	mod
+1377	DGC3	critter	Clovis in the dentist chair	DAYtown	Dayglow	DGC3.msg	yes	10	mod
+1378	DGC4	critter	One of the dayglow farmers	DAYtown	Dayglow	DGC4.msg	yes	11	mod
+1379	NCRM1	map	FSE-registered script	NCRbattl	NCR 15	NCRM1.msg	yes	1	mod
+1380	DGC6	critter	Wendy in Dayglow	DAYtown	Dayglow	DGC6.msg	yes	9	mod
+1381	DGC7	critter	Sarah in Dayglow	DAYtown	Dayglow	DGC7.msg	yes	9	mod
+1382	DGI1	item	a box, Lesk's door, hall door, Bobby's door	DAYtown	Dayglow		yes	4	mod
+1383	DGC5	critter	The Dotsons	DAYdotso	Dayglow	DGC5.msg	yes	27	mod
+1384	DGC8	critter	David, a kid in the dayglow field	DAYtown	Dayglow	DGC8.msg	yes	9	mod
+1385	DGC9	critter	The drunk ghoul in the hotspot.	DAYtown	Dayglow	DGC9.msg	yes	9	mod
+1386	DGC10	critter	Sarah's mum in her house.	DAYtown	Dayglow	DGC10.msg	yes	8	mod
+1387	DGC11	critter	Walter.	DAYtown	Dayglow	DGC11.msg	yes	8	mod
+1388	ELKOI12	item	Dude's personal locker	ELKmain	Elko	ELKOI12.msg	yes	4	mod
+1389	DGC12	critter	Buck	DAYtown	Dayglow	DGC12.msg	yes	14	mod
+1390	DGC13	critter	Rick	DAYtown	Dayglow	DGC13.msg	yes	12	mod
+1391	DGC14	critter	Jeb	DAYtown	Dayglow	DGC14.msg	yes	13	mod
+1392	DGM2	map	Ranch map	DAYranch	Ackerman Ranch	DGM2.msg	yes	1	mod
+1393	DGC15	critter	Mrs Ackerman	DAYtown	Dayglow	DGC15.msg	yes	10	mod
+1394	DGC16	critter	Scorpion's at Ackerman's	DAYranch	Ackerman Ranch	DGC16.msg	yes	1	mod
+1395	DGC17	critter	Smith derby	DAYdotso	Dayglow	DGC17.msg	yes	7	mod
+1396	DGI2	item	Computer at ackerman's ranch	DAYranch	Ackerman Ranch	DGI2.msg	yes	8	mod
+1397	DGM3	map	farm map	DAYdotso	Dayglow	DGM3.msg	yes	1	mod
+1398	VLTI3	item	Animated scenery in Elko Vault	ELKvault	Shelter	vlti3.msg	yes	1	mod
+1399	NCRC1	critter	Caleb Walker			NCRC1.msg	yes	7	mod
+1400	NCRC2	critter	Hector Diaz	NCRdiaz	NCR 15	NCRC2.msg	yes	20	mod
+1401	DGC18	critter	DG Pete	DAYtown	Dayglow	DGC18.msg	yes	13	mod
+1402	DGI3	item	DG Pete box	DAYtown	Dayglow		yes	1	mod
+1403	DGC19	unknown	Mrs Ackerman back in her house.			DGC19.msg	no	7	mod
+1404	DGC20	critter	Dog in Dayglow	DAYtown	Dayglow	DGC20.msg	yes	18	mod
+1405	DGI4	item	A pole that the dog is tied to.	DAYtown	Dayglow	DGI4.msg	yes	7	mod
+1406	WENDM1	map	Wendover Slaver Camp map script	WENslave	Wendover	WENDM1.msg	yes	1	mod
+1407	DGC21	critter	Bobby in Dayglow	DAYtown	Dayglow	DGC21.msg	yes	15	mod
+1408	DGI5	item	Bobby box in Dayglow/Rental Room door	DAYtown	Dayglow		yes	5	mod
+1409	DGI6	unknown	Mailbox in dayglow			DGI6.msg	no	1	mod
+1410	CEDC1	critter	Paladin Weathers	CEDbase,CEDentra	Cedar City	CEDC1.msg	yes	9	mod
+1411	WENDC1	critter	Gary the Stinger	WENairfi	Wendover	WENDC1.msg	yes	14	mod
+1412	X	unknown	Scott the Stinger				no	12	mod
+1413	WENDI1	item	Gary's box	WENairfi	Wendover		yes	4	mod
+1414	DJ	unknown	DJ TEST				no	1	mod
+1415	CEDC2	critter	Senior Paladin Anderson	CEDbase	Cedar City	CEDC2.msg	yes	13	mod
+1416	CEDC3	unknown	Junior Paladin Danielsson				no	1	mod
+1417	CEDC4	critter	Junior Paladin Zetterstrom	CEDbase	Cedar City	CEDC4.msg	yes	9	mod
+1418	CEDC5	critter	Senior Paladin Joseph	CEDbase	Cedar City	CEDC5.msg	yes	11	mod
+1419	CEDC6	critter	High Elder Chambers	CEDbase	Cedar City	CEDC6.msg	yes	11	mod
+1420	CEDC7	critter	Paladin Edwards	CEDcaves	Cedar City	CEDC7.msg	yes	12	mod
+1421	CEDC8	unknown	!Unused			CEDC8.msg	no	1	mod
+1422	CEDC9	critter	Head Scribe Lorwan	CEDbase	Cedar City	CEDC9.msg	yes	9	mod
+1423	CEDC10	critter	Scribe Journeyman Jett	CEDbase	Cedar City	CEDC10.msg	yes	6	mod
+1424	CEDC11	critter	Doctor Kendrick	CEDbase	Cedar City	CEDC11.msg	yes	11	mod
+1425	CEDC12	critter	Internal Quartermaster	CEDbase	Cedar City	CEDC12.msg	yes	9	mod
+1426	CEDC13	critter	Head Knight Garth	CEDbase	Cedar City	CEDC13.msg	yes	15	mod
+1427	CEDC14	critter	Senior Knight Woods				yes	7	mod
+1428	CEDC15	unknown	!Unused				no	7	mod
+1429	CEDC16	critter	Bored Sewer Guard	CEDbase	Cedar City	CEDC16.msg	yes	6	mod
+1430	CEDC16B	critter	Nervous Sewer Guard	CEDbase	Cedar City	CEDC16B.msg	yes	6	mod
+1431	CEDC16C	critter	Sub-Sergeant Landon	CEDbase	Cedar City	CEDC16C.msg	yes	12	mod
+1432	CEDC17	critter	Paladin Santangelo	CEDentra	Cedar City	CEDC17.msg	yes	8	mod
+1433	CEDC18	unknown	Father Malkin				no	7	mod
+1434	CEDC19	critter	Junior Paladin Darcy	CEDslums	Cedar City	CEDC19.MSG	yes	9	mod
+1435	CEDC20	critter	Junior Paladin Oaken	CEDbase	Cedar City	CEDC20.msg	yes	10	mod
+1436	CEDC21	critter	!Unused				yes	1	mod
+1437	CEDC22	critter	Rook	CEDbase,CEDslums	Cedar City	CEDC22.msg	yes	10	mod
+1438	CEDC23	critter	Scribe Rutherford	CEDbase	Cedar City	CEDC23.msg	yes	14	mod
+1439	CEDC24	critter	Iguana Bob	CEDentra	Cedar City	CEDC24.msg	yes	4	mod
+1440	CEDC25	critter	Crooked Water Merchant	CEDbase,CEDentra	Cedar City	CEDC25.msg	yes	12	mod
+1441	CEDC26	critter	Disgruntled Merchant				yes	7	mod
+1442	CEDC27	critter	Leroy Barkley	CEDslums	Cedar City	CEDC27.msg	yes	7	mod
+1443	CEDC28	critter	Rodney Hersch				yes	7	mod
+1444	CEDC29	critter	Ardeen Shanks	CEDslums	Cedar City	CEDC29.msg	yes	11	mod
+1445	CEDC29B	unknown	Lois Shanks				no	7	mod
+1446	CEDC30	critter	Dennis Cooper				yes	1	mod
+1447	CEDC31	unknown	Catherine Cooper				no	7	mod
+1448	CEDC32	unknown	Burt Kinsley				no	8	mod
+1449	CEDC33	critter	Aaron Holmes	CEDslums	Cedar City	CEDC33.msg	yes	9	mod
+1450	CEDC34	unknown	!Unused				no	13	mod
+1451	CEDC35	critter	Zubron	CEDslums	Cedar City	CEDC35.msg	yes	8	mod
+1452	CEDC36	critter	Mutant Scout	CEDbase	Cedar City	CEDC36.msg	yes	7	mod
+1453	CEDC37	critter	Captain				yes	7	mod
+1454	CEDC38	critter	BOS Regular Guard	CEDbase	Cedar City	CEDC38.msg	yes	7	mod
+1455	CEDC39	critter	BOS Red Clearance Guard	CEDbase	Cedar City	CEDC39.msg	yes	7	mod
+1456	CEDC40	critter	BOS Black Clearance Guard	CEDbase	Cedar City	CEDC40.msg	yes	7	mod
+1457	CEDC41	critter	BOS Power Armor Guard	CEDbase,CEDentra	Cedar City	CEDC41.msg	yes	7	mod
+1458	WENDC4	critter	Dutch	WENdownt	Wendover	WENDC4.msg	yes	12	mod
+1459	WENDC5	critter	Turske	WENdownt	Wendover	WENDC5.msg	yes	14	mod
+1460	WENDC6	critter	Val	WENairfi	Wendover	WENDC6.msg	yes	16	mod
+1461	WENDI2	item	Val box	WENdownt	Wendover		yes	1	mod
+1462	WENDC8	critter	Zachariah Mullen	WENdownt	Wendover	WENDC8.msg	yes	13	mod
+1463	WENDC7	critter	Matt Gates	WENdownt	Wendover	WENDC7.msg	yes	40	mod
+1464	WENDC10	critter	Owen in Wendover	WENdownt	Wendover	WENDC10.msg	yes	20	mod
+1465	CEDC42	critter	BARracks Patron	CEDbase	Cedar City	CEDC42.msg	yes	1	mod
+1466	CEDC43	critter	BOS Gate Guard	CEDentra	Cedar City	CEDC43.msg	yes	6	mod
+1467	CEDC44	critter	Caravan Guard	CEDentra	Cedar City	CEDC44.msg	yes	7	mod
+1468	CEDC45	critter	Caravaner	CEDentra	Cedar City	CEDC45.msg	yes	6	mod
+1469	WENDC11	critter	Candice, one of the brothel women.	WENdownt	Wendover	WENDC11.msg	yes	22	mod
+1470	DGC22	critter	Luke Tyler, Dayglow Dentist and Mayor.	DAYtown	Dayglow	DGC22.msg	yes	40	mod
+1471	WENDC9	critter	Justine, owen's Girl	WENdownt	Wendover	WENDC9.msg	yes	23	mod
+1472	WENDC12	critter	Betty Lusty	WENdownt	Wendover	WENDC12.msg	yes	20	mod
+1473	WENDC13	critter	Slavers in Wendover.	WENslave	Wendover	WENDC13.msg	yes	12	mod
+1474	WENDC14	critter	Maxxie	WENdownt	Wendover	WENDC14.msg	yes	13	mod
+1475	WENDC15	critter	Natasha	WENdownt	Wendover	WENDC15.msg	yes	11	mod
+1476	WENDC16	critter	Barry, patron in the bar.	WENdownt	Wendover	WENDC16.msg	yes	9	mod
+1477	WENDC17	critter	Wendover townsfolk	WENdownt,WENslave	Wendover	WENDC17.msg	yes	8	mod
+1478	WENDC18	critter	Howard Cabot of the roadhouse grill.	WENdownt	Wendover	WENDC18.msg	yes	24	mod
+1479	WENDC19	critter	Jason, one of the Normans.	WENdownt	Wendover	WENDC19.msg	yes	20	mod
+1480	WENDC20	critter	One of Matt's thugs.	WENdownt,WENslave	Wendover	WENDC20.msg	yes	10	mod
+1481	WENDC21	critter	Saya, one of the prostitutes	WENdownt	Wendover	WENDC21.msg	yes	15	mod
+1482	WENDC22	critter	Brother Aznik	WENdownt	Wendover	WENDC22.msg	yes	23	mod
+1483	WENDC23	critter	Brother Cal	WENairfi	Wendover	WENDC23.msg	yes	29	mod
+1484	WENDC24	critter	Norman Believer	WENairfi,WENdownt,WENslave	Wendover	WENDC24.msg	yes	10	mod
+1485	WENDC25	critter	Norman Acolyte	WENairfi,WENdownt,WENslave	Wendover	WENDC25.msg	yes	12	mod
+1486	WENDC26	critter	Norman Scout	WENairfi	Wendover	WENDC26.msg	yes	22	mod
+1487	WENDI3	item	Cabot box	WENdownt	Wendover		yes	4	mod
+1488	WENDI4	item	Tusk box	WENdownt	Wendover		yes	2	mod
+1489	WENDM2	map	Wendover Downtown map script	WENdownt	Wendover	WENDM2.msg	yes	1	mod
+1490	WENDC3	critter	Chacik, the slaver	WENslave	Wendover	WENDC3.msg	yes	18	mod
+1491	DGI7	item	Sign	DAYtown	Dayglow	DGI7.msg	yes	1	mod
+1492	WENDC27	critter	Turret	WENairfi	Wendover	WENDC27.msg	yes	7	mod
+1493	WENDC28	critter	Casey Cabot	WENdownt	Wendover	WENDC28.msg	yes	24	mod
+1494	WENDI5	item	Homoth box	WENslave	Wendover	WENDI5.msg	yes	4	mod
+1495	WENDC30	critter	Doc Camden	WENdownt	Wendover	WENDC30.msg	yes	31	mod
+1496	WENDC29	critter	One of the norman wives	WENairfi,WENdownt	Wendover	WENDC29.msg	yes	8	mod
+1497	DGC24	critter	Wife of murdered sherrif.	DAYtown	Dayglow	DGC24.msg	yes	18	mod
+1498	DGC25	critter	Murph, dentists son.	DAYtown	Dayglow	DGC25.msg	yes	21	mod
+1499	DGS1	critter+spatial	spatial	DAYtown	Dayglow	DGS1.msg	yes	3	mod
+1500	DGI8	item	Body Bag	DAYtown	Dayglow	DGI8.msg	yes	5	mod
+1501	DGC23	critter	Terrance the ghoul	DAYtown	Dayglow	DGC23.msg	yes	26	mod
+1502	DGC26	critter	Rus in Dayglow.	DAYtown	Dayglow	DGC26.msg	yes	14	mod
+1503	DGI9	item	Hardin's Personal Firearm	DAYtown	Dayglow	DGI9.msg	yes	1	mod
+1504	DGS2	spatial	Spatial	DAYtown	Dayglow	DGS2.msg	yes	4	mod
+1505	DGI10	item	Door to sheriff station.	DAYtown	Dayglow	DGI10.msg	yes	2	mod
+1506	DGC27	critter	Becky	DAYtown	Dayglow	DGC27.msg	yes	20	mod
+1507	ELKOC39	unknown	Bartender for Matatu's temple.				no	7	mod
+1508	sandsm1	map	map script for red sands	SANlv0_2	Red Sands	sandsm1.msg	yes	1	mod
+1509	sandsc1	critter	Red Sands Supermutants	SANlv0_2	Red Sands	sandsc1.msg	yes	5	mod
+1510	Khansc1	critter+item	Farmer	KHAarmor	Armor Caravan	Khansc1.msg	yes	10	mod
+1511	Khansc3	critter	NCR outpost guard	KHAbaker	Outpost	Khansc3.msg	yes	13	mod
+1512	sandsi1	critter	Red Sands Turrent	SANlv0_2	Red Sands	sandsi1.msg	yes	2	mod
+1513	sandsc4	critter	Red Sands Security Bots	SANlv0_2	Red Sands	sandsc4.msg	yes	16	mod
+1514	sandsc2	unknown	supermutant that doesn't stalk you				no	7	mod
+1515	sandsi3	item	Fan	SANlvl3	Red Sands	sandsi3.msg	yes	1	mod
+1516	sandsi5	item	Generator Pc.	SANlvl3	Red Sands	sandsi5.msg	yes	2	mod
+1517	sandsi6	item	Generator.	SANlvl3	Red Sands	sandsi6.msg	yes	1	mod
+1518	sandsc3	item	Gax., the pc.	SANlvl3	Red Sands	sandsc3.msg	yes	11	mod
+1519	sandsi4	unknown	Elevator Script.			sandsi4.msg	no	1	mod
+1520	sandsm2	map	map script	SANlvl3	Red Sands		yes	1	mod
+1521	sandsi2	item	elevator door	SANlv0_2	Red Sands	sandsi2.msg	yes	1	mod
+1522	sandsi7	item	Computer	SANlv0_2	Red Sands	sandsi7.msg	yes	1	mod
+1523	sandsi8	item	Security Wall	SANlv0_2	Red Sands	sandsi8.msg	yes	1	mod
+1524	sandsi9	item	Locked door	SANlvl3	Red Sands	sandsi9.msg	yes	3	mod
+1525	sandsi10	unknown	Computer			sandsi10.msg	no	1	mod
+1526	sandsi11	unknown	Elevator script				no	1	mod
+1527	sandsi12	item	Vermillion door	SANlv0_2	Red Sands	sandsi12.msg	yes	4	mod
+1528	sandsi13	unknown	computer			sandsi13.msg	no	1	mod
+1529	sandsi14	unknown	forcefield			sandsi14.msg	no	1	mod
+1530	sandsi15	unknown	Forcefield Emitter			sandsi15.msg	no	4	mod
+1531	sandsi16	unknown	Land Mine			sandsi16.msg	no	6	mod
+1532	sandsi17	unknown	Land Mine				no	6	mod
+1533	sandsi18	unknown	Land Mine				no	6	mod
+1534	sandsi19	unknown	Land Mine				no	6	mod
+1535	sandsi20	unknown	Land Mine				no	6	mod
+1536	ELKOM3	map	map	ELKarroy	Elko	ELKOM3.msg	yes	1	mod
+1537	NCRM2	map	NCR15 downtown map	NCRdownt	NCR 15	NCRM2.msg	yes	1	mod
+1538	NCRM3	map	NCR15 vault entrance map	NCRold	NCR 15	NCRM3.msg	yes	1	mod
+1539	NCRM4	map	NCR15 Diaz Ranch map	NCRdiaz	NCR 15	NCRM4.msg	yes	1	mod
+1540	ELKOI13	item	Armory locks	ELKdestr,ELKmain	Elko	elkoi13.msg	yes	6	mod
+1541	NCRC3	critter	Gina Hanson	NCRdownt	NCR 15	NCRC3.msg	yes	25	mod
+1542	ELKOC40	item	Child				yes	10	mod
+1543	ELKOI14	item	Cassidy's locker	ELKdestr,ELKmain,ELKplate	Elko	elkoi14.msg	yes	8	mod
+1544	ELKOI15	item	Tree on which you can use the rope	ELKplate		ELKOI15.msg	yes	4	mod
+1545	sandsc5	critter	Steve Corben	SANlv0_2	Red Sands	sandsc5.msg	yes	9	mod
+1546	Khansm1	map	map script	KHAentra	Khans	Khansm1.msg	yes	1	mod
+1547	Khansm2	map	map script	KHAbase	Khans	Khansm2.msg	yes	1	mod
+1548	NCRC6	critter	Sergeant Jackson	NCRdownt	NCR 15	NCRC6.msg	yes	18	mod
+1549	NCRC7	critter	Tony Cravitz.	NCRbattl	NCR 15	NCRC7.msg	yes	10	mod
+1550	NCRM5	map	Vault 15 map script	NCRvault,VAULT15	NCR 15	NCRM5.msg	yes	1	mod
+1551	NCRC8	critter	NCR Mutant	NCRroper	NCR Farm	NCRC8.msg	yes	10	mod
+1552	NCRC5	critter	Jessica	NCRdownt,NCRroper	NCR 15|NCR Farm	NCRC5.msg	yes	24	mod
+1553	UNUSED0	unknown	!Unused				no	7	mod
+1554	WENDC32	critter	Greg Fortuna	WENslave	Wendover	WENDC32.msg	yes	12	mod
+1555	WENDC34	critter	Toro the slaver	WENslave	Wendover	WENDC34.msg	yes	13	mod
+1556	V22m1	map	map script	V22surfa	Vault 22	V22m1.msg	yes	1	mod
+1557	V22m2	map	map script	V22lv1_3	Vault 22	V22m2.msg	yes	1	mod
+1558	V22s1	spatial	spatial script	V22lv1_3	Vault 22	V22s1.msg	yes	1	mod
+1559	V22s2	item	spatial script	KHAexcav	Khans	V22s2.msg	yes	1	mod
+1560	Khansm3	map	FSE-registered script	KHAexcav	Khans		yes	1	mod
+1561	khansc2	critter	The Kahgan	KHAarena,KHAbase	Khans	khansc2.msg	yes	18	mod
+1562	Khansm4	map	map script	KHAarena	Khans	Khansm4.msg	yes	1	mod
+1563	khansc17	unknown	Arena Fighter			khansc17.msg	no	7	mod
+1564	khansi1	item	Door to the arena pit.	KHAarena	Khans	khansi1.msg	yes	1	mod
+1565	khanss1	spatial	FSE-registered script	KHAbaker,KHAfake	Outpost|Fake Khans		yes	1	mod
+1566	khansi2	item	Box	KHAarena	Khans		yes	1	mod
+1567	khansm5	map	map script for caravan encounter	KHAambus	Ambush Site	khansm5.msg	yes	5	mod
+1568	Khansc4	critter	Carl in the encounter	KHAambus	Ambush Site	Khansc4.msg	yes	13	mod
+1569	Khansc18	critter	Magnus at the ambush site	KHAambus,KHAbase	Ambush Site|Khans	Khansc18.msg	yes	13	mod
+1570	Khansc19	critter	Generic Khans at the ambush site	KHAambus	Ambush Site	Khansc19.msg	yes	13	mod
+1571	khanss2	unknown	FSE-registered script				no	1	mod
+1572	khanss3	unknown	FSE-registered script				no	1	mod
+1573	Khansc5	critter	Fake Khan	KHAfake	Fake Khans	Khansc5.msg	yes	15	mod
+1574	khansm6	map	Map Script.	KHAfake	Fake Khans	khansm6.msg	yes	1	mod
+1575	Khansc20	critter	Khan Raider	KHAfake	Fake Khans	Khansc20.msg	yes	15	mod
+1576	Khansc21	critter	Fake Khans Leader	KHAfake	Fake Khans	Khansc21.msg	yes	15	mod
+1577	khansm7	map	Map Script	KHAbaker	Outpost	khansm7.msg	yes	3	mod
+1578	Khansc22	critter	NCR Guard	KHAarmor	Armor Caravan	Khansc22.msg	yes	13	mod
+1579	Khansi3	item	Rocks	KHAbaker,KHAexcav	Outpost|Khans		yes	1	mod
+1580	Khansi4	item	Rocks	KHAexcav	Khans	khansi4.msg	yes	3	mod
+1581	v22c14	critter	Bailey	V22lv1_3	Vault 22	v22c14.msg	yes	16	mod
+1582	Khansc6	critter	Kahgan's door guard	KHAbase	Khans	khansc6.msg	yes	12	mod
+1583	v22i17	item	Vault air computer	V22lv1_3	Vault 22	v22i17.msg	yes	12	mod
+1584	Khansc7	critter	Aeneas	KHAexcav	Khans	Khansc7.msg	yes	12	mod
+1585	v22c13	critter	Dr Greenwood	V22lv1_3	Vault 22	v22c13.msg	yes	17	mod
+1586	V22c1	critter	Trog	V22lv1_3	Vault 22	V22c1.msg	yes	10	mod
+1587	Khansc12	critter	Elias at the Khans base	KHAarena	Khans	Khansc12.msg	yes	14	mod
+1588	khansi5	item	Troy's box	KHAbase	Khans		yes	4	mod
+1589	khansc23	critter	troy	KHAbase	Khans	khansc23.msg	yes	11	mod
+1590	Khansc24	critter	Warren	KHAbase	Khans	Khansc24.msg	yes	12	mod
+1591	Khansi6	item	Warren box	KHAbase	Khans		yes	4	mod
+1592	Khansc25	critter	Athelstone	KHAarena	Khans	Khansc25.msg	yes	13	mod
+1593	Khansi7	item	Athelstone stock	KHAarena	Khans		yes	1	mod
+1594	Khansc15	critter	The Pit Master	KHAarena	Khans	Khansc15.msg	yes	11	mod
+1595	khansc27	critter	Generic Khan guards	KHAbase,V22lv1_3	Khans|Vault 22	khansc27.msg	yes	10	mod
+1596	khansc28	critter	Generic Khan guards	KHAexcav	Khans	khansc28.msg	yes	7	mod
+1597	LVM1	map	Las Vegas entrance	VEGsign	Las Vegas	LVM1.msg	yes	1	mod
+1598	khansc29	critter	Khans entry guard	KHAentra	Khans	khansc29.msg	yes	11	mod
+1599	khansc30	critter	Kahgan test	KHAbase	Khans	khansc30.msg	yes	12	mod
+1600	WENDC35	critter	Mouk the slaver	WENslave	Wendover	WENDC35.msg	yes	15	mod
+1601	WENDI6	unknown	Secret door				no	5	mod
+1602	WENDS2	spatial	spatial	WENdownt	Wendover	WENDS2.msg	yes	1	mod
+1603	CAFEC1	critter	Jinx in cafe	SPECcafe	Special Cafe	CAFEC1.msg	yes	7	mod
+1604	CAFEC2	critter	Skye_sken in the random encounter	SPECcafe	Special Cafe	CAFEC2.msg	yes	7	mod
+1605	CAFEC3	unknown	Continuum			CAFEC3.msg	no	7	mod
+1606	CAFEC4	critter	You know who. :-)			CAFEC4.msg	yes	7	mod
+1607	CAFEC5	critter	FSE-registered script			CAFEC5.msg	yes	7	mod
+1608	CAFEC6	critter	SNorth			CAFEC6.msg	yes	7	mod
+1609	FOOLC1	unknown	Noob			FOOLC1.msg	no	8	mod
+1610	FOOLC3	critter	Rat				yes	1	mod
+1611	FOOLC2	unknown	Bar Keep			FOOLC2.msg	no	8	mod
+1612	FOOLC4	critter	Generic Noob			FOOLC4.msg	yes	7	mod
+1613	NCRC4	critter	Consuela in Snake's	NCRdownt	NCR 15	NCRC4.msg	yes	23	mod
+1614	LVS1	spatial	Suarez's office spatial	VEGsign	Las Vegas		yes	1	mod
+1615	LVM2	map	Strip 1 map script	VEGstrip	Las Vegas		yes	1	mod
+1616	LVS2	spatial	Spatial for removing Tandi and Ursus	VEGcasin	Las Vegas		yes	1	mod
+1617	LVS3	spatial	Las Estrellas backstage entrance spatial	VEGcasin	Las Vegas		yes	1	mod
+1618	LVS4	spatial	Rankin Clinic entrance spatial	VEGsign	Las Vegas		yes	1	mod
+1619	LVM3	map	Strip 2 map script	VEGcasin	Las Vegas	LVM3.msg	yes	1	mod
+1620	LVM4	map	Las Vegas Industrial map script	VEGindus	Las Vegas	LVM4.msg	yes	1	mod
+1621	LVS5	spatial	Spatial for the train station in industrial	VEGindus	Las Vegas		yes	1	mod
+1622	LVS6	critter	Spatial Script				yes	1	mod
+1623	LVC5	critter	Loaf	VEGstrip	Las Vegas	LVC5.msg	yes	8	mod
+1624	LVC15	critter	Town Greeter	VEGsign	Las Vegas	LVC15.msg	yes	8	mod
+1625	LVC16	critter	Vicky in the star bar	VEGstrip	Las Vegas	LVC16.msg	yes	10	mod
+1626	LVI1	item	Titus Brown Stock Box	VEGsign	Las Vegas		yes	5	mod
+1627	LVC13	critter	Reynald	VEGstrip	Las Vegas	LVC13.msg	yes	8	mod
+1628	LVC11	critter	Cinthia, Dirk's second in command	VEGcasin	Las Vegas	LVC11.msg	yes	23	mod
+1629	LVC14	critter	Titus Brown	CEDbase,VEGsign	Cedar City|Las Vegas	LVC14.msg	yes	12	mod
+1630	LVI2	critter	Titus Box				yes	1	mod
+1631	LVC9	unknown	Helene in LV			LVC9.msg	no	8	mod
+1632	LVC6	critter	Eirene, Parlor of Sin hostess	VEGcasin	Las Vegas	LVC6.msg	yes	14	mod
+1633	LVI3	item	Dirks office door	VEGcasin	Las Vegas		yes	4	mod
+1634	LVS7	unknown	Spatial Script				no	1	mod
+1635	LVM5	map	Las Vegas Sewers map script	VEGruins	Special Vegas Battleground|Las Vegas	LVM5.msg	yes	1	mod
+1636	LVS8	spatial	Drew basement spatial	VEGstrip	Las Vegas	LVS8.msg	yes	5	mod
+1637	LVS9	critter	`Spatial			LVS9.msg	yes	1	mod
+1638	LVC2	critter	Keith, Duke's door guard	VEGindus	Las Vegas	LVC2.msg	yes	12	mod
+1639	LVC1	critter	Duke, one of the Vegas dons	VEGindus	Las Vegas	LVC1.msg	yes	20	mod
+1640	LVC3	critter	Lorraine, leader of the Servitors in Vegas	VEGsign	Las Vegas	LVC3.msg	yes	20	mod
+1641	LVC17	unknown	RObot			LVC17.msg	no	7	mod
+1642	LVI4	item	Ladder	VEGcasin	Las Vegas	LVI4.msg	yes	1	mod
+1643	LVI5	item	Victor's briefcase item script	VEGcasin	Las Vegas	LVI5.msg	yes	2	mod
+1644	LVM6	map	Las Vegas Exploded	VEGexpl	Las Vegas Ruins	LVM6.msg	yes	1	mod
+1645	LVI6	item	Alexis Walkers footlocker	VEGstrip	Las Vegas	LVI6.msg	yes	7	mod
+1646	LVI7	item	Organ legger equipment box	VEGcasin	Las Vegas		yes	1	mod
+1647	LVC10	critter	Smith	VEGruins	Special Vegas Battleground|Las Vegas	LVC10.msg	yes	15	mod
+1648	LVC38	critter	Ginny Dotson aka Dolly Star	VEGcasin	Las Vegas	LVC38.msg	yes	12	mod
+1649	LVS10	unknown	spatial script				no	1	mod
+1650	LVS11	critter	spatial script				yes	1	mod
+1651	LVC18	critter	Velvis	VEGcasin	Las Vegas	LVC18.msg	yes	12	mod
+1652	LVI8	critter	Casino backstage door			LVI8.msg	yes	5	mod
+1653	LVC20	critter	Buddy	VEGcasin	Las Vegas	LVC20.msg	yes	12	mod
+1654	LVI9	item	Zinger stock box	VEGstrip	Las Vegas	LVI9.msg	yes	4	mod
+1655	LVC19	critter	The Cool Guy aka Depressed Bartender	VEGcasin	Las Vegas	LVC19.msg	yes	14	mod
+1656	LVC21	critter	hill Giant			LVC21.msg	yes	8	mod
+1657	LVC22	critter	Rankin	ELKvault,VEGsign	Shelter|Las Vegas	LVC22.msg	yes	20	mod
+1658	LVI10	item	Rankin box	VEGsign	Las Vegas		yes	1	mod
+1659	LVC7	critter	Dirty Dirk	VEGcasin	Las Vegas	LVC7.msg	yes	15	mod
+1660	NCRC9	critter	Snake	NCRdownt,NCRroper	NCR 15|NCR Farm	NCRC9.msg	yes	24	mod
+1661	NCRI1	critter	Rickards body	NCRdownt	NCR 15	NCRI1.msg	yes	1	mod
+1662	NCRC10	critter	Alonso	NCRdiaz,NCRold	NCR 15	NCRC10.msg	yes	9	mod
+1663	NCRC11	unknown	Spy			NCRC11.msg	no	7	mod
+1664	NCRI2	item	Rickards desk	NCRdownt	NCR 15	NCRI2.msg	yes	4	mod
+1665	GLM1	unknown	Map script 1				no	1	mod
+1666	GLM2	unknown	Map script 2				no	1	mod
+1667	GLS1	unknown	Spatial Scritp				no	1	mod
+1668	GLS2	unknown	Spatial Scritp				no	1	mod
+1669	GLS3	unknown	Spatial script				no	1	mod
+1670	GLM3	unknown	Map script				no	1	mod
+1671	GLS4	unknown	Spatial Script				no	1	mod
+1672	MI1	unknown	FSE-registered script			MI1.msg	no	1	mod
+1673	PLANTM1	critter	Map for encounter with plant			PLANTM1.msg	yes	1	mod
+1674	PLANTC1	unknown	Sebastian the Spore Plant			PLANTC1.msg	no	7	mod
+1675	DGC28	critter	Sanders	DAYtown	Dayglow	DGC28.msg	yes	15	mod
+1676	DGC29	critter	Kit Love	DAYdotso	Dayglow	DGC29.msg	yes	18	mod
+1677	DGC30	critter	Booster	DAYtown	Dayglow	dgc30.msg	yes	11	mod
+1678	DGC31	critter	Peasant	DAYdotso,DAYtown	Dayglow	DGC31.msg	yes	8	mod
+1679	DGI11	item	Booster's Stock	DAYtown	Dayglow		yes	3	mod
+1680	LVC23	critter	Anton	VEGsign	Las Vegas	LVC23.msg	yes	12	mod
+1681	LVC24	critter	Daddy May	VEGcasin	Las Vegas	LVC24.msg	yes	8	mod
+1682	LVC25	critter	Elvin	VEGcasin	Las Vegas	LVC25.msg	yes	20	mod
+1683	LVC26	critter	Luis Mendez	VEGsign	Las Vegas	LVC26.msg	yes	18	mod
+1684	LVC27	critter	Rad bath attendant	VEGsign	Las Vegas	LVC27.msg	yes	10	mod
+1685	LVC28	critter	Jimmy the Flea	VEGindus	Las Vegas	LVC28.msg	yes	12	mod
+1686	LVC29	critter	Suarez	VEGsign	Las Vegas	LVC29.msg	yes	16	mod
+1687	XXXX	unknown	Unused (broken)				no	4	mod
+1688	DGI12	item	Terrance's Door	DAYtown	Dayglow		yes	4	mod
+1689	DGI13	unknown	Quest letters			dgi13.msg	no	4	mod
+1690	SANDSS2	unknown	Red Sands spatial				no	4	mod
+1691	ZSMRELEV	spatial	MR elevators	VAULT15			yes	3	mod
+1692	SANDSC6	critter	Lt. Orrell	SANlv0_2	Red Sands	sandsc6.msg	yes	10	mod
+1693	SANDSC7	critter	Red Sands soldiers	SANlv0_2	Red Sands	sandsc7.msg	yes	8	mod
+1694	SANDSC8	critter	Red Sands Lvl1 mutants	SANlv0_2	Red Sands	SANDSC8.msg	yes	3	mod
+1695	SANDSS1	spatial	Landmines	SANlv0_2	Red Sands	sandss1.msg	yes	8	mod
+1696	KHANSM8	map	Armor Caravan Map	KHAarmor	Armor Caravan	khansm8.msg	yes	1	mod
+1697	Khansi20	item	Watchtower elements	KHAbaker,NCRbattl	Outpost|NCR 15	khansi20.msg	yes	9	mod
+1698	Khansc40	critter	Nina, the barmaid at Bakersfield	KHAbaker	Outpost	khansc40.msg	yes	10	mod
+1699	Khansc42	critter	Ninas Bar patron	KHAbaker	Outpost		yes	9	mod
+1700	Khansc26	unknown	Khans wearing black armor			khansc26.msg	no	10	mod
+1701	ELKOS1	spatial	Bar enter spatial	ELKmain	Elko		yes	4	mod
+1702	ELKOS2	spatial	Jordan's office spatial	ELKmain	Elko		yes	4	mod
+1703	ELKOS3	spatial	Cemetery perimeter spatial	ELKarroy	Elko		yes	4	mod
+1704	ELKOS4	spatial	Bloodshed spatial	ELKarroy	Elko	elkos4.msg	yes	3	mod
+1705	DGI14	item	Animated scenery	DAYranch	Ackerman Ranch		yes	8	mod
+1706	DGI15	item	Murph Steal Box	DAYtown	Dayglow		yes	1	mod
+1707	SHFI8	item	Luigi's box in the sewers	ELKshuff	Shufflestop	shfi8.msg	yes	4	mod
+1708	V22C9	critter	Roaches in V22	KHAexcav	Khans	v22c9.msg	yes	9	mod
+1709	V22C10	critter	Mr Handy in V22	V22lv1_3	Vault 22	v22c10.msg	yes	10	mod
+1710	V22i11	item	Elevator door in V22	KHAexcav,V22lv1_3	Khans|Vault 22	v22i11.msg	yes	10	mod
+1711	V22i12	item	Lucid Stillness Chamber machinery	V22lv1_3	Vault 22		yes	8	mod
+1712	V22i13	item	Staircase door on Lvl2	V22lv1_3	Vault 22	v22i13.msg	yes	5	mod
+1713	DGC32	critter	Loretta	DAYtown	Dayglow	DGC32.msg	yes	19	mod
+1714	DGI16	critter+item+spatial	Kit Love Room	DAYtown	Dayglow	dgi16.msg	yes	6	mod
+1715	DGC33	critter	Rufus	DAYtown	Dayglow	DGC33.msg	yes	14	mod
+1716	DGC34	critter	Sean	DAYtown	Dayglow	DGC34.msg	yes	10	mod
+1717	DGC35	critter	Johnny Preston	DAYtown	Dayglow	DGC35.msg	yes	14	mod
+1718	DGI17	item	Rufus' maize	DAYdotso	Dayglow	DGI17.msg	yes	8	mod
+1719	DGI18	item	Becky's door & desk	DAYtown	Dayglow	dgi18.msg	yes	6	mod
+1720	DGC36	critter	Shep	DAYdotso	Dayglow	DGC36.msg	yes	15	mod
+1721	DGS4	spatial	Becky's shop spatial	DAYtown	Dayglow		yes	1	mod
+1722	DGI19	unknown	Dayglow gallows				no	6	mod
+1723	CAFEC7	unknown	Gritter aka Twinkie			CAFEC7.msg	no	8	mod
+1724	NCRM7	map	Darwin Ranch	NCRdarwi	Darwin Ranch	ncrm7.msg	yes	1	mod
+1725	SHFS1	spatial	Explosive traps	ELKshuff	Shufflestop	shfs1.msg	yes	1	mod
+1726	SHFS2	spatial	Exit Grid sensor	ELKshuff	Shufflestop		yes	1	mod
+1727	SHFI9	item	Ishamels containers	ELKshuff	Shufflestop		yes	8	mod
+1728	zimrholo	item	Integrated script for MR holodisks	ELKvault,GROarea,V22lv1_3,WENvault	Shelter|Area 51|Vault 22|Norman Vault	zimrholo.msg	yes	8	mod
+1729	DGI20	item	Dayglow grave markers	DAYtown	Dayglow	dgi20.msg	yes	1	mod
+1730	DGC37	critter	Hangshow spectators	DAYtown	Dayglow	dgc37.msg	yes	10	mod
+1731	v22c12	critter	Whitmore	V22lv1_3	Vault 22	v22c12.msg	yes	12	mod
+1732	Khanss6	spatial	Spatial for Kahgan's room	KHAbase	Khans		yes	1	mod
+1733	khansi21	item	Organ caravan elements	KHAambus	Ambush Site	khansi21.msg	yes	6	mod
+1734	zzzzz	unknown	Debugging script				no	10	mod
+1735	ELKOM4	map	Elko plateau map	ELKplate		elkom4.msg	yes	1	mod
+1736	ELKO5	unknown	map				no	1	mod
+1737	ELKOI16	item	Liquor storage door	ELKmain,ELKmike	Elko	ELKOI16.msg	yes	5	mod
+1738	ELKOI17	item	Pillar	ELKarroy	Elko	ELKOI17.msg	yes	10	mod
+1739	MORM1	map	Radiocity City Map	RADcity	Radio Station	MORM1.msg	yes	1	mod
+1740	MORM2	map	Radiocity Train Station	RADtrain	Radio Station	MORM2.msg	yes	1	mod
+1741	MORM3	map	Radiocity Basement and Roof	RADbase	Radio Station	MORM3.msg	yes	1	mod
+1742	khanss4	spatial	Mine Script for Khans Fake Base	KHAfake	Fake Khans	khanss4.msg	yes	5	mod
+1743	Khansc31	critter	Spectators for arena fight	KHAarena	Khans	khansc31.msg	yes	10	mod
+1744	Khansi8	item	Back door to fake khans base	KHAarena,KHAfake	Khans|Fake Khans	khansi8.msg	yes	3	mod
+1745	Khansc8	critter	Carl back at the base	KHAbase	Khans	Khansc8.msg	yes	15	mod
+1746	Khansc32	unknown	Three challenges in the arena			khansc32.msg	no	7	mod
+1747	Khansc33	critter	Gibson the trader at backersfield point	KHAbaker	Outpost	khansc33.msg	yes	12	mod
+1748	Khansi9	item	Gibson's box	KHAbaker	Outpost		yes	1	mod
+1749	khansi10	item	Gibson's stock box	KHAbaker	Outpost		yes	4	mod
+1750	khanss5	spatial	Secret chamber detection spatial	KHAbase,KHAfake	Khans|Fake Khans		yes	1	mod
+1751	Khansc34	critter	Backersfield Pass Gate Commander	KHAbaker	Outpost	khansc34.msg	yes	16	mod
+1752	khansi11	item	Backersfield Pass Gate	KHAbaker	Outpost	khansi11.msg	yes	1	mod
+1753	Khansc35	critter	Bakersfield Point Commander	KHAbaker	Outpost	khansc35.msg	yes	13	mod
+1754	khansc36	critter	Generic Peasant at Bakersfield Point	KHAbaker	Outpost	khansc36.msg	yes	7	mod
+1755	khansc37	critter	Loader at Bakersfield Point	KHAbaker	Outpost	khansc37.msg	yes	10	mod
+1756	khansi15	item	Lockers in commander's office	KHAbaker	Outpost		yes	1	mod
+1757	khansi16	item	Food Supplies	KHAbaker	Outpost	khansi16.msg	yes	4	mod
+1758	khansi12	item	Broken Forklift	KHAbaker	Outpost	khansi12.msg	yes	3	mod
+1759	khansi13	item	Door script	KHAbaker	Outpost	khansi13.msg	yes	3	mod
+1760	khansi14	item	Radio unit	KHAbaker	Outpost	khansi14.msg	yes	4	mod
+1761	khansc38	critter	Caravaner in BF	KHAbaker	Outpost	khansc38.msg	yes	9	mod
+1762	khansi17	item	Food caravan wagon	KHAbaker	Outpost	khansi17.msg	yes	4	mod
+1763	v22c16	critter	Anna the admin	V22lv1_3	Vault 22	v22c16.msg	yes	14	mod
+1764	khansc13	critter	The crazy whore	KHAbase	Khans	Khansc13.msg	yes	21	mod
+1765	v22c18	critter	Generic admin in V22	V22lv1_3	Vault 22	v22c18.msg	yes	10	mod
+1766	v22c15	critter	Dan Michaels, Head of Level 2	V22lv1_3	Vault 22	v22c15.msg	yes	17	mod
+1767	Khansc10	critter	Cron, khans bartenderr	KHAbase	Khans	Khansc10.msg	yes	13	mod
+1768	khansi18	item	Clipboard with caravan info at BF	KHAbaker	Outpost	khansi18.msg	yes	4	mod
+1769	khansc14	critter	Shania the slave girl at khans base	KHAbase	Khans	khansc14.msg	yes	20	mod
+1770	ziradio	item	Generic radio item script	GROarea	Area 51	ziradio.msg	yes	10	mod
+1771	NCRS1	spatial	Snake's spatial script	NCRdownt	NCR 15		yes	4	mod
+1772	NCRI3	unknown	Rickards papers			NCRI3.msg	no	4	mod
+1773	MORI1	unknown	Computer at Morrows			MORI1.msg	no	9	mod
+1774	MORC6	critter	Mutant	RADbase,RADcity,RADgraf	Radio Station	MORC6.msg	yes	1	mod
+1775	MORC3	critter	Dr. Morrow	RADbase	Radio Station	MORC3.msg	yes	9	mod
+1776	MORC1	critter	Brute the mutant	RADgraf	Radio Station	MORC1.msg	yes	11	mod
+1777	MORC2	critter	Davin Grask	RADbase	Radio Station	MORC2.msg	yes	4	mod
+1778	MORI2	unknown	Computer terminal			MORI2.msg	no	1	mod
+1779	MORI3	unknown	Door to Brute's room			MORI3.msg	no	1	mod
+1780	MORC5	item	Subject A	RADbase	Radio Station	MORC5.msg	yes	8	mod
+1781	CEDC46	critter	Squatter	CEDentra	Cedar City	CEDC46.msg	yes	8	mod
+1782	CEDC47	critter	Mutated Miner / Raddie	CEDmines,CEDslums	Cedar City	CEDC47.msg	yes	6	mod
+1783	CEDC48	critter	BOS Medic	CEDbase	Cedar City	CEDC48.msg	yes	7	mod
+1784	CEDC49	unknown	BOS Scholar				no	10	mod
+1785	CEDC50	critter	BOS Scribe	CEDbase	Cedar City	CEDC50.msg	yes	5	mod
+1786	CEDC51	unknown	BOS Elder				no	1	mod
+1787	CEDC52	critter	Weathers' Crony	CEDentra	Cedar City	CEDC52.msg	yes	8	mod
+1788	CEDC53	critter	BOS Vertibird Technician	CEDbase	Cedar City	CEDC53.msg	yes	8	mod
+1789	CEDC53B	critter	BOS Vertibird Mechanic	CEDbase	Cedar City		yes	8	mod
+1790	CEDC54	unknown	!Unused				no	7	mod
+1791	CEDC55	unknown	Barkley's Salvager				no	7	mod
+1792	NCRVI1	unknown	Computer			NCRVI1.msg	no	3	mod
+1793	CEDC56	item	Hersch's Thug				yes	7	mod
+1794	NCRI4	unknown	Loot Bag			NCRI4.msg	no	3	mod
+1795	NCRI5	item	Locked door at Roper Creek Farm	NCRroper	NCR Farm	NCRI5.msg	yes	4	mod
+1796	NCRC12	critter	Ranch Guard	NCRdiaz	NCR 15	NCRC12.msg	yes	10	mod
+1797	NCRVI2	unknown	A chain link door in NCR15			NCRVI2.msg	no	9	mod
+1798	NCRM6	map	Roper Creek Farm script	NCRroper	NCR Farm	NCRM6.msg	yes	1	mod
+1799	NCRC13	critter	NCR guard at Darwin Ranch	NCRdarwi	Darwin Ranch	NCRC13.msg	yes	9	mod
+1800	NCRC14	unknown	NCR guard at Darwin's			NCRC14.msg	no	9	mod
+1801	NCRC15	critter	Darwin	NCRdarwi	Darwin Ranch	NCRC15.msg	yes	9	mod
+1802	NCRC16	critter	Diaz's men	NCRdarwi	Darwin Ranch	NCRC16.msg	yes	9	mod
+1803	NCRC17	critter	Thornton	NCRbattl,NCRdarwi	NCR 15|Darwin Ranch	NCRC17.msg	yes	9	mod
+1804	NCRC18	critter	Hadding City Relief Officers	NCRbattl	NCR 15	NCRC18.msg	yes	12	mod
+1805	V22c2	critter	Vault 22 kids	V22lv1_3	Vault 22	v22c2.msg	yes	10	mod
+1806	V22c3	critter	Turret	V22lv1_3	Vault 22	v22c3.msg	yes	10	mod
+1807	V22c4	critter	Mad Dog	KHAbase,V22lv1_3	Khans|Vault 22	v22c4.msg	yes	15	mod
+1808	V22c5	critter	Mad Dog Guard	V22lv1_3	Vault 22	v22c5.msg	yes	10	mod
+1809	V22c7	unknown	Admin				no	12	mod
+1810	V22i1	item	Force Field Emitter	KHAexcav,V22lv1_3	Khans|Vault 22	v22i1.msg	yes	1	mod
+1811	V22i2	item	Force Field	KHAexcav,V22lv1_3	Khans|Vault 22		yes	1	mod
+1812	V22i3	item	Door	V22lv1_3	Vault 22	v22i3.msg	yes	1	mod
+1813	V22i4	item	Locker	V22lv1_3	Vault 22		yes	3	mod
+1814	V22i5	item	Suspension Tank	V22lv1_3	Vault 22	v22i5.msg	yes	4	mod
+1815	V22s3	spatial	Spatial Script	KHAexcav	Khans		yes	1	mod
+1816	CEDC57	critter	Cedar City Floaters	CEDmines	Cedar City	CEDC57.msg	yes	1	mod
+1817	CEDC58	unknown	Anderson's Reinforcements				no	7	mod
+1818	CEDC59	critter	Cedar City Town Greeter	CEDentra	Cedar City	CEDC59.msg	yes	7	mod
+1819	NCRS2	spatial	Spatial Script for vault	NCRvault,VAULT15	NCR 15	NCRS2.msg	yes	7	mod
+1820	NCRC19	critter	Looter in NCR	NCRdownt	NCR 15	NCRC19.msg	yes	12	mod
+1821	NCRVI3	unknown	Monument			NCRVI3.msg	no	1	mod
+1822	NCRC20	critter	Doc Boswell	NCRdownt	NCR 15	NCRC20.msg	yes	25	mod
+1823	NCRC21	critter	Danvers	NCRdownt,NCRold	NCR 15	NCRC21.msg	yes	20	mod
+1824	NCRI6	item	Door with alarm at Roper Creek Farm	NCRroper	NCR Farm	NCRI6.msg	yes	6	mod
+1825	khansi19	item	Vent	KHAentra	Khans	khansi19.msg	yes	4	mod
+1826	V22c6	critter	Subjects	V22lv1_3	Vault 22	v22c6.msg	yes	13	mod
+1827	V22c8	critter	Breeder	V22lv1_3	Vault 22	v22c8.msg	yes	11	mod
+1828	V22i6	item	Lucid Stillness Chamber computer	V22lv1_3	Vault 22	v22i6.msg	yes	5	mod
+1829	V22i7	item	Door	KHAexcav,V22lv1_3	Khans|Vault 22	v22i7.msg	yes	6	mod
+1830	V22i8	item	Mutation Tank	V22lv1_3	Vault 22	v22i8.msg	yes	4	mod
+1831	V22i9	item	Mutation Tank PC	V22lv1_3	Vault 22	v22i9.msg	yes	4	mod
+1832	V22i10	item	Pacification gas system element	KHAexcav	Khans	v22i10.msg	yes	5	mod
+1833	v22s4	spatial	Special spatial used to deal gas dmg	V22lv1_3	Vault 22		yes	4	mod
+1834	wendi13	item	Slave pens doors in Wendover	WENslave	Wendover	WENDI13.msg	yes	7	mod
+1835	dgs3	spatial	Watering Trough Spatial	DAYtown	Dayglow		yes	3	mod
+1836	CEDI1	item	BOS Mainframe Terminal	CEDbase	Cedar City	CEDI1.msg	yes	1	mod
+1837	CEDI1B	item	BOS Council Hall Terminal	CEDbase	Cedar City		yes	2	mod
+1838	CEDI1C	item	BOS Medical Bay Terminal	CEDbase	Cedar City		yes	9	mod
+1839	CEDI1D	item	BOS Classroom Terminal	CEDbase	Cedar City		yes	1	mod
+1840	CEDI1E	item	BOS Anderson's Personal Terminal	CEDbase	Cedar City		yes	1	mod
+1841	CEDM1	map	Cedar City Entrance Script	CEDentra	Cedar City		yes	0	mod
+1842	CEDM2	map	Cedar City Base Script	CEDbase	Cedar City		yes	0	mod
+1843	CEDM3	map	Cedar City Slums Script	CEDslums	Cedar City		yes	1	mod
+1844	CEDI2	item	Cedar City Sewer Pipe	CEDslums	Cedar City	CEDI2.msg	yes	8	mod
+1845	CEDS1	spatial	Cedar City Sewer Pipe Spatial	CEDslums	Cedar City		yes	11	mod
+1846	CEDI3	item	Cedar City Force Field	CEDbase	Cedar City	CEDI3.msg	yes	1	mod
+1847	CEDI3a	item	Cedar City Force Field	CEDbase	Cedar City	CEDI3a.msg	yes	1	mod
+1848	CEDI3b	item	Cedar City Force Field	CEDbase	Cedar City	CEDI3b.msg	yes	1	mod
+1849	CEDI3c	item	Cedar City Force Field	CEDbase	Cedar City	CEDI3c.msg	yes	1	mod
+1850	CEDI3d	unknown	Cedar City Force Field				no	9	mod
+1851	CEDI3e	unknown	Cedar City Force Field				no	8	mod
+1852	CEDI3f	unknown	Cedar City Force Field				no	8	mod
+1853	CEDM5	map	Cedar City Caves Script	CEDcaves	Cedar City		yes	8	mod
+1854	CEDS2	spatial	Cedar City Edwards Spatials	CEDbase,CEDentra	Cedar City		yes	4	mod
+1855	CEDI4	item	Cedar City Edwards Pipe	CEDcaves	Cedar City	CEDI4.msg	yes	4	mod
+1856	zcfairy	unknown	Debugging script				no	6	mod
+1857	ziclosdr	unknown	Generic closing door/container script				no	1	mod
+1858	wendm3	map	Wendover Airfield map script	WENairfi	Wendover	wendm3.msg	yes	1	mod
+1859	dgc38	critter	Robotic Guards at Becky's	DAYtown	Dayglow	dgc38.msg	yes	9	mod
+1860	mrndc1	unknown	Rangers hunting Kahgans Hand in Random Encs			mrndc1.msg	no	9	mod
+1861	pelki3	item	Elko's cash pool in Dead Elko	ELKdestr	Elko		yes	3	mod
+1862	YYYY	unknown	Stinger Guard broken script				no	10	mod
+1863	wendc33	critter	Venec the slaver	WENslave	Wendover	WENDC33.msg	yes	13	mod
+1864	wendc36	critter	Karjun the cannibalistic slaver	WENslave	Wendover	WENDC36.msg	yes	9	mod
+1865	wendc37	unknown	Winnes the slaver tracker			WENDC37.msg	no	16	mod
+1866	wendc38	critter	Homoth, the HtH weapons merchant	WENslave	Wendover	WENDC38.msg	yes	13	mod
+1867	wendc39	critter	Venec's thugs	WENslave	Wendover	WENDC39.msg	yes	9	mod
+1868	wendc40	critter	Slavers guarding the slave pens	WENslave	Wendover	WENDC40.msg	yes	10	mod
+1869	wendc42	critter	Norman cactus trippers	WENairfi	Wendover	WENDC42.msg	yes	8	mod
+1870	wendc41	critter	Horny Norman Wife	WENdownt	Wendover	WENDC41.msg	yes	10	mod
+1871	wendi7	item	Stone face that triggers horny wife	WENdownt	Wendover		yes	3	mod
+1872	wendc43	critter	Norman slaves	WENslave	Wendover	WENDC43.msg	yes	9	mod
+1873	wendc44	critter	Matt's chief thug for Candice mission	WENdownt	Wendover	WENDC44.msg	yes	11	mod
+1874	wendc45	unknown	Matt's Sniper on the slaver fight			WENDC45.msg	no	8	mod
+1875	wendc46	critter	Murdoch, the tech guy at Stingers	WENairfi	Wendover	WENDC46.msg	yes	13	mod
+1876	wendc47	critter	Giant ants in the control tower	WENairfi	Wendover	WENDC47.msg	yes	10	mod
+1877	wendc48	critter	Supermutants in Wendover	WENairfi,WENdownt,WENslave	Wendover	WENDC48.msg	yes	10	mod
+1878	wendc49	critter	Turske's guards	WENdownt	Wendover	WENDC49.msg	yes	8	mod
+1879	wendc50	critter	Old junkyard geezer	WENairfi	Wendover	WENDC50.msg	yes	13	mod
+1880	wendi15	item	Stinger main entrance door	WENairfi	Wendover	wendi15.msg	yes	4	mod
+1881	wendc31	critter	Generic Stingers	WENairfi	Wendover	WENDC31.msg	yes	12	mod
+1882	wends1	spatial	Checks for Dudes presence on the stinger turf	WENairfi	Wendover		yes	2	mod
+1883	wendc2	critter	Scott the Stinger	WENairfi	Wendover	WENDC2.msg	yes	17	mod
+1884	wends4	spatial	Spatial for placing sonic devices	WENairfi	Wendover	wends4.msg	yes	1	mod
+1885	shfs3	item+spatial	Spatial for the car trunk and entering trade post	ELKshuff	Shufflestop		yes	1	mod
+1886	shfc7	critter	Pig rats in the trading post (behave differently)	ELKshuff	Shufflestop		yes	9	mod
+1887	wendi14	unknown	Script for the decryption module in Wendover			wendi14.msg	no	5	mod
+1888	wendc51	critter	Norman schmuck who tries to hump a female dude	WENairfi	Wendover	WENDC51.msg	yes	13	mod
+1889	zmfirang	unknown	Special map script for testing weapons			zmfirang.msg	no	1	mod
+1890	zctarget	unknown	Firing Range Target Critter script			zctarget.msg	no	9	mod
+1891	zitarget	unknown	Firing range target management computer			zitarget.msg	no	4	mod
+1892	ziwepcmp	unknown	Firing Range Gear Computer			ziwepcmp.msg	no	5	mod
+1893	groomc7	critter	Murray the trader in Groom Lake	GROeast	Groom Lake	GROOMC7.msg	yes	20	mod
+1894	khansc9	critter	Dan, the idiot of Bakersfield Point	KHAbaker	Outpost	khansc9.msg	yes	9	mod
+1895	khansc16	critter	Khans guarding Kahgan's throneroom	KHAbase	Khans		yes	12	mod
+1896	khansc11	critter	Donald, the conman at Bakersfield Point	KHAbaker	Outpost	khansc11.msg	yes	13	mod
+1897	wendc52	critter	Invisible critter handling peyote maluses	WENairfi	Wendover		yes	8	mod
+1898	wendi18	item	Bench press in Wendover	WENslave	Wendover	wendi18.msg	yes	3	mod
+1899	wendi19	item	Gizmo locker	WENairfi	Wendover		yes	1	mod
+1900	wends5	spatial	Norman control spatial	WENairfi	Wendover		yes	1	mod
+1901	wends3	spatial	Norman turf spatial	WENairfi	Wendover		yes	1	mod
+1902	wendi20	item	Norman warehouse elevator door	WENairfi	Wendover		yes	1	mod
+1903	wendi21	item	Norman warehouse yard door	WENairfi	Wendover	wendi21.msg	yes	1	mod
+1904	wends6	spatial	Squeeze thru spatial	WENairfi	Wendover	wends6.msg	yes	1	mod
+1905	wendi22	item	Doors to the junkyard shacks	WENairfi	Wendover	wendi22.msg	yes	4	mod
+1906	wendi16	item	Stinger turf door west	WENairfi	Wendover	wendi16.msg	yes	4	mod
+1907	wendi17	item	Control Tower Door script	WENairfi	Wendover	wendi17.msg	yes	4	mod
+1908	wendi23	item	The chair dude is strapped to	WENdownt	Wendover	wendi23.msg	yes	6	mod
+1909	wendi24	item	Mullens personal containers (booze)	WENdownt	Wendover	wendi24.msg	yes	1	mod
+1910	wends7	spatial	Spatial checking if youre in the Grill or not	WENdownt	Wendover		yes	1	mod
+1911	apesc1	critter	Critters for the planet of the apes encounter	SPECapes	Special Whale	apesc1.msg	yes	8	mod
+1912	apesm1	map	Map script for the PotA special enc	SPECapes	Special Whale	apesm1.msg	yes	1	mod
+1913	wendi11	item	Jukebox script	WENdownt	Wendover	wendi11.msg	yes	5	mod
+1914	wends8	spatial	Spatial preventing from leaving Wendover with Candice	WENdownt	Wendover	wends8.msg	yes	1	mod
+1915	wends9	spatial	Spatial for starting Candice encounter	WENdownt	Wendover		yes	1	mod
+1916	wends10	spatial	Spatial to see if youre in the brothel	WENdownt	Wendover		yes	1	mod
+1917	wends11	spatial	Spatial for Candice on stinger turf	WENairfi	Wendover		yes	1	mod
+1918	wendi27	item	Wendover dwntn south gate	WENdownt	Wendover		yes	3	mod
+1919	wendi28	item	Hideway Brothel door in Wendover	WENdownt	Wendover		yes	2	mod
+1920	wendc53	critter	Matt's thug outside brothel	WENdownt	Wendover		yes	10	mod
+1921	farmc1	critter	Joan and Macy in Homebase Farm	HOMEfarm	Special Home Farmstead	FARMC1.msg	yes	15	mod
+1922	farmm1	map	Farmstead that dude can use as home	HOMEfarm	Special Home Farmstead	farmm1.msg	yes	1	mod
+1923	wendc54	unknown	Special critter for Zach exile cutscene				no	9	mod
+1924	wends12	spatial	Spatial script for seeing the Norman massacre	WENvault	Norman Vault	WENDS12.msg	yes	2	mod
+1925	wendm4	map	Norman Vault map script	WENvault	Norman Vault	WENDM4.msg	yes	1	mod
+1926	wendi29	item	Norman robes laundry	WENdownt	Wendover	WENDI29.msg	yes	4	mod
+1927	zitrapbk	item	Traps skill book script	RADcity	Radio Station	ZITRAPBK.msg	yes	1	mod
+1928	wendi30	item	Pot where Dude collects rewards from Chacik	WENslave	Wendover		yes	1	mod
+1929	wendi12	item	Chacik personal containers	WENslave	Wendover		yes	1	mod
+1930	wendc55	critter	Slavers watching lapdance	WENslave	Wendover		yes	9	mod
+1931	wendi31	item	Greg stock box	WENslave	Wendover		yes	3	mod
+1932	wendi9	item	Staircase in church	WENdownt	Wendover		yes	3	mod
+1933	wends13	spatial	Spatial script for Fortunas bar	WENslave	Wendover		yes	2	mod
+1934	dgc39	critter	Terrance thugs after takeover	DAYdotso,DAYtown	Dayglow	DGC39.msg	yes	10	mod
+1935	dgc40	critter	Slavers after takeover	DAYdotso,DAYtown	Dayglow		yes	10	mod
+1936	dgi21	item	Trapped lootbox at Beckys	DAYtown	Dayglow	DGI21.msg	yes	6	mod
+1937	elkoi18	item	Safe in Corben office	ELKdestr,ELKmain	Elko	ELKOI18.msg	yes	6	mod
+1938	NCRS3	spatial	Spatial for Rickards shop	NCRdownt	NCR 15	NCRS3.msg	yes	4	mod
+1939	NCRS4	spatial	Spatial for Looters	NCRdownt	NCR 15		yes	4	mod
+1940	wendi32	unknown	Table at Fortunas				no	1	mod
+1941	mrndc39	unknown	Wild dogs mutilating Elkans			MRNDC39.MSG	no	8	mod
+1942	mrndc3	unknown	Ghoul scavengers			MRNDC3.msg	no	9	mod
+1943	mrndc27	unknown	Traveler random encounter			MRNDC27.msg	no	12	mod
+1944	mrndc4	unknown	Ghoul robbers			MRNDC4.msg	no	8	mod
+1945	mrndc2	unknown	Shufflestop victims			MRNDC2.msg	no	9	mod
+1946	wends14	spatial	Explosives in slave pens	WENslave	Wendover	WENDS14.msg	yes	4	mod
+1947	WENDI25	item	Jane Doe Grave	WENdownt	Wendover	WENDI25.msg	yes	4	mod
+1948	NCRC28	critter	Town official	NCRbattl,NCRdownt	NCR 15	NCRC28.msg	yes	9	mod
+1949	NCRC29	critter	Pissed townies	NCRbattl	NCR 15	NCRC29.msg	yes	9	mod
+1950	MRNDC21	item	Norman Pilgrims (random enc)			MRNDC21.msg	yes	9	mod
+1951	DGI22	unknown	Rufus maize script			DGI22.msg	no	2	mod
+1952	WENDI10	item	Hanged Girl in slave pen	WENslave	Wendover	WENDI10.msg	yes	2	mod
+1953	NCRS5	spatial	Spatial script for General Store	NCRdownt	NCR 15		yes	2	mod
+1954	MRNDC22	unknown	Chacik slavers in random encounters			MRNDC22.msg	no	9	mod
+1955	NCRI12	unknown	Vault 15 RobCo Terminal			NCRI12.msg	no	4	mod
+1956	NCRI13	item	Explodable rocks in V15	NCRvault,VAULT15	NCR 15		yes	3	mod
+1957	NCRI14	item	Medbay door in V15	NCRvault,VAULT15	NCR 15	NCRI14.msg	yes	4	mod
+1958	NCRS6	spatial	Spatial for the V15 medbay	NCRvault,VAULT15	NCR 15		yes	1	mod
+1959	NCRI15	item	Broken elevator shaft (V15)	NCRvault,VAULT15	NCR 15		yes	2	mod
+1960	NCRI16	item	Vent computer in V15	NCRvault,VAULT15	NCR 15	NCRI16.msg	yes	4	mod
+1961	NCRI17	item	Library computer in V15	NCRvault,VAULT15	NCR 15	NCRI17.msg	yes	4	mod
+1962	NCRI18	item	Planks	NCRvault,VAULT15	NCR 15	NCRI18.msg	yes	1	mod
+1963	NCRI19	item	V15L2 Generator	NCRvault,VAULT15	NCR 15	NCRI19.msg	yes	4	mod
+1964	NCRS7	spatial	Spatial for L2 chasm	NCRvault,VAULT15	NCR 15	NCRS7.msg	yes	2	mod
+1965	NCRI20	item	V15 L2 elevator door	NCRvault,VAULT15	NCR 15	NCRI20.msg	yes	4	mod
+1966	WENDI33	item	Camdens clinic door	WENdownt	Wendover	WENDI33.msg	yes	5	mod
+1967	NCRS8	spatial	Spatial to remove temp party at RCF	NCRroper	NCR Farm	NCRS8.msg	yes	1	mod
+1968	NCRI21	item	Vault 15 entrance elevator door	NCRold	NCR 15	NCRI21.msg	yes	4	mod
+1969	NCRI22	item	Vault 15 entrance generator	NCRold	NCR 15		yes	4	mod
+1970	NCRI23	item	Panic Room door	NCRdownt	NCR 15		yes	4	mod
+1971	NCRI24	item	Jackson's cell door	NCRdownt	NCR 15	NCRI24.msg	yes	4	mod
+1972	NCRI25	item	Trapped door at the police station, NCR15	NCRdownt	NCR 15	NCRI25.msg	yes	4	mod
+1973	NCRS9	unknown	Explosive trap at the police station, NCR15				no	4	mod
+1974	ZIMRDOOR	unknown	Generic locked doors for MR			zimrdoor.msg	no	4	mod
+1975	NCRC23	critter	NCR15 Scavenger	NCRbattl	NCR 15	NCRC23.msg	yes	14	mod
+1976	NCRC24	critter	NCR 15 Field Medic	NCRbattl	NCR 15	NCRC24.msg	yes	12	mod
+1977	YYYYYY	unknown	NCR 15 Field Medic				no	12	mod
+1978	NCRC25	critter	NCR 15 policemen (hiding)	NCRdownt	NCR 15	NCRC25.msg	yes	12	mod
+1979	NCRS10	spatial	Spatial for policemen conversation	NCRdownt	NCR 15		yes	1	mod
+1980	NCRS11	item+spatial	Spatial at the entrance to city hall	NCRdownt,NCRroper	NCR 15|NCR Farm		yes	1	mod
+1981	NCRI7	unknown	Mutant headset			NCRI7.msg	no	4	mod
+1982	NCRI8	item	City Hall computer	NCRdownt	NCR 15	NCRI8.msg	yes	4	mod
+1983	NCRI9	unknown	Gina Hanson password paper				no	4	mod
+1984	KHANSC39	critter	Nugget (Bakersfield Point)	KHAbaker	Outpost	khansc39.msg	yes	14	mod
+1985	KHANSC41	critter	Little Nina	KHAbaker	Outpost	khansc41.msg	yes	10	mod
+1986	NCRC30	critter	Protectron in V15	NCRvault,VAULT15	NCR 15	NCRC30.msg	yes	10	mod
+1987	NCRC31	critter	Ants in V15	NCRvault,VAULT15	NCR 15		yes	9	mod
+1988	NCRC32	critter	Manti in V15	NCRvault,VAULT15	NCR 15		yes	9	mod
+1989	LVC120	critter	Lola, Rankin's assistant	ELKvault,VEGsign	Shelter|Las Vegas	LVC120.msg	yes	14	mod
+1990	LVC12	critter	Wurlitzer, head of the Organ Leggers	VEGcasin	Las Vegas	LVC12.msg	yes	12	mod
+1991	LVC49	critter	Booker, Chosen Ones courier	VEGindus	Las Vegas	LVC49.msg	yes	15	mod
+1992	VLTI4	item	Video games computer in Elko Vault	ELKvault	Shelter	VLTI4.msg	yes	6	mod
+1993	LVC57	unknown	Ursus, 'Tandi's' bodyguard			LVC57.msg	no	12	mod
+1994	LVC58	critter	Victor, 'Tandi's' number one fan	VEGcasin	Las Vegas	LVC58.msg	yes	12	mod
+1995	LVC56	unknown	Jenny Masters, aka Tandi			LVC56.msg	no	12	mod
+1996	LVC59	unknown	Alexis Walker, NCR spy in Vegas			LVC59.msg	no	20	mod
+1997	LVC123	critter	Sly-Fingered Chen	VEGcasin	Las Vegas	LVC123.msg	yes	16	mod
+1998	LVC75	critter	Generic casino goer	VEGcasin	Las Vegas	LVC75.msg	yes	8	mod
+1999	LVC113	unknown	Henry, the vengeful widower in Vegas			LVC113.msg	no	10	mod
+2000	LVC51	critter	Zinger, the junk peddler	VEGstrip	Las Vegas	LVC51.msg	yes	14	mod
+2001	LVC86	critter	Generic street urchins	VEGsign	Las Vegas	LVC86.msg	yes	8	mod
+2002	LVI11	item	Cool guy stock box	VEGcasin	Las Vegas		yes	3	mod
+2003	LVI12	item	Vegas casino doors	VEGcasin	Las Vegas	LVI12.msg	yes	3	mod
+2004	LVC122	critter	Las Estrellas janitor	VEGcasin	Las Vegas	LVC122.msg	yes	9	mod
+2005	LVC82	critter	Titus Mechanic	VEGsign	Las Vegas	LVC82.msg	yes	9	mod
+2006	LVI13	item	Titus shop elevator door	VEGsign	Las Vegas		yes	1	mod
+2007	LVC99	critter	Generic Skrapper ganger in Vegas	VEGindus	Las Vegas	LVC99.msg	yes	8	mod
+2008	DOPPC1	unknown	Doppelganger			DOPPC1.msg	no	7	mod
+2009	LVC52	critter	Boss Winchester	VEGjunkj	Vegas Junkjacker Den	LVC52.msg	yes	12	mod
+2010	LVM7	map	Junkjacker Den map script	VEGjunkj	Vegas Junkjacker Den		yes	1	mod
+2011	LVI14	item	BOS box in Junkjacker Den	VEGjunkj	Vegas Junkjacker Den		yes	1	mod
+2012	LVC53	critter	Generic Junkjacker, incl. bots	VEGjunkj	Vegas Junkjacker Den	LVC53.msg	yes	10	mod
+2013	LVC48	critter	Connector	VEGcasin	Las Vegas	LVC48.msg	yes	20	mod
+2014	LVC121	critter	Pam Flores	VEGcasin	Las Vegas	LVC121.msg	yes	25	mod
+2015	LVC81	critter	Freakky Lobster Ghoul Hookers	VEGcasin	Las Vegas	LVC81.msg	yes	10	mod
+2016	LVC89	critter	Freakky Lobster Female Hookers	VEGcasin	Las Vegas	LVC89.msg	yes	10	mod
+2017	LVC90	critter	Freakky Lobster Gimps	VEGcasin	Las Vegas	LVC90.msg	yes	10	mod
+2018	LVC80	critter	Freakky Lobster patrons	VEGcasin	Las Vegas	LVC80.msg	yes	10	mod
+2019	LVI16	item	Vicky's stock box	VEGstrip	Las Vegas		yes	4	mod
+2020	LVI17	unknown	Sly-Fingered Chen's stock box				no	4	mod
+2021	LVC64	critter	Ranzo, the shopkeeper	VEGstrip	Las Vegas	LVC64.msg	yes	8	mod
+2022	LVI18	item	Ranzo's stock box	VEGstrip	Las Vegas		yes	4	mod
+2023	V22C17	unknown	Flickmaster			V22c17.msg	no	24	mod
+2024	LVI19	item	Door to Buddy's cell in casino	VEGcasin	Las Vegas		yes	5	mod
+2025	LVC93	unknown	Feral ghoul			LVC93.msg	no	8	mod
+2026	LVC94	unknown	Gaunt Gary			LVC94.msg	no	12	mod
+2027	LVC46	critter	Drew the rapist midget	VEGstrip	Las Vegas	LVC46.msg	yes	18	mod
+2028	LVC45	critter	Abel Kilpatrick	VEGstrip	Las Vegas	LVC45.msg	yes	12	mod
+2029	LVC47	critter	Drew's victim	VEGstrip	Las Vegas		yes	8	mod
+2030	LVS12	unknown	TBD spatial				no	2	mod
+2031	LVI20	item	Drew basement door	VEGstrip	Las Vegas		yes	4	mod
+2032	LVC77	critter	Star Bar patron	VEGstrip	Las Vegas	LVC77.msg	yes	9	mod
+2033	LVC131	critter	Decoy girl	VEGstrip	Las Vegas	LVC131.msg	yes	9	mod
+2034	LVC132	unknown	Vegas mugger			LVC132.msg	no	9	mod
+2035	LVC66	critter	Generic Organ Leggers (room1)	VEGcasin	Las Vegas	LVC66.msg	yes	9	mod
+2036	LVC133	critter	Las Estrellas Vault Dweller actor	VEGcasin	Las Vegas	LVC133.msg	yes	9	mod
+2037	LVC79	critter	Parlor of Sin patrons	VEGcasin	Las Vegas	LVC79.msg	yes	10	mod
+2038	V22C11	unknown	Medibot in V22			v22c11.msg	no	14	mod
+2039	LVI22	item	Pam Flores' safe in her house	VEGcasin	Las Vegas	LVI22.msg	yes	4	mod
+2040	GROOMM1	map	Groom Lake East map script	GROeast	Groom Lake	GROOMM1.msg	yes	1	mod
+2041	GROOMI1	item	Door to Guard Office in A51	GROarea	Area 51	GROOMI1.msg	yes	4	mod
+2042	GROOMI2	item	Blocked door in A51	GROarea	Area 51	GROOMI2.msg	yes	4	mod
+2043	GROOMM2	map	Groom Lake West map script	GROwest	Groom Lake	GROOMM2.msg	yes	1	mod
+2044	GROOMM3	map	Groom Lake Kristinos Mansion map script	GROkrist	Groom Lake	GROOMM3.msg	yes	1	mod
+2045	GROOMM4	map	Groom Lake Salt Flats map script	GROflats	Groom Lake	GROOMM4.msg	yes	1	mod
+2046	GROOMM5	map	Groom Lake Trapper Town map script	GROtrapp	Trapper Town	GROOMM5.msg	yes	1	mod
+2047	GROOMM6	map	Groom Lake Area 51 map script	GROarea	Area 51	GROOMM6.msg	yes	1	mod
+2048	GROOMI3	item	Elevator shaft in A51	GROarea	Area 51	GROOMI3.msg	yes	3	mod
+2049	GROOMI4	item	UFO manipulator in A51	GROarea	Area 51	GROOMI4.msg	yes	4	mod
+2050	GROOMC8	critter	Billie Forks	GROeast	Groom Lake	GROOMC8.msg	yes	24	mod
+2051	GROOMI5	item	Murray's stock box	GROeast	Groom Lake		yes	4	mod
+2052	GROOMC2	critter	Damien Pickett	GROflats,GROkrist,GROtrapp,GROwest	Groom Lake|Trapper Town	GROOMC2.msg	yes	20	mod
+2053	GROOMI6	item	Locked door in Trapper Town	GROtrapp	Trapper Town		yes	4	mod
+2054	GROOMC55	unknown	Xenos at the trading post			GROOMC55.msg	no	22	mod
+2055	GROOMC20	critter	Deputy Carl Hastings	GROwest	Groom Lake	GROOMC20.msg	yes	16	mod
+2056	GROOMC18	critter	Captain Nolan Bask	GROarea,GROkrist,GROtrapp,GROwest	Area 51|Groom Lake|Trapper Town	GROOMC18.msg	yes	30	mod
+2057	GROOMC10	critter	Joel Harvin	GROwest	Groom Lake	GROOMC10.msg	yes	12	mod
+2058	GROOMC11	critter	Anna-Maria Torreado	GROeast	Groom Lake	GROOMC11.msg	yes	12	mod
+2059	GROOMI7	item	Richter's stock box	GROeast	Groom Lake		yes	4	mod
+2060	GROOMC12	critter	Lumpkins	GROeast	Groom Lake	GROOMC12.msg	yes	10	mod
+2061	GROOMC58	critter	Rab Whyte	GROwest	Groom Lake	GROOMC58.msg	yes	12	mod
+2062	V22I18	item	Vault 22 malfunctioning doors	V22lv1_3	Vault 22	V22I18.msg	yes	9	mod
+2063	GROOMC37	critter	Jen Calhoun	GROeast,GROkrist,GROtrapp,GROwest	Groom Lake|Trapper Town	GROOMC37.msg	yes	14	mod
+2064	NCRI26	item	Diaz Ranch force field and console	NCRdiaz	NCR 15	NCRI26.msg	yes	4	mod
+2065	GROOMC6	critter	Albert Horatio	GROkrist,GROtrapp,GROwest	Groom Lake|Trapper Town	GROOMC6.msg	yes	14	mod
+2066	GROOMC59	critter	Barracuda Bar Patrons	GROwest	Groom Lake		yes	10	mod
+2067	GROOMC45	critter	Groom Lake Workers	GROeast,GROflats,GROwest	Groom Lake	GROOMC45.msg	yes	10	mod
+2068	GROOMI10	item	Force field console at police station	GROwest	Groom Lake	GROOMI10.msg	yes	4	mod
+2069	GROOMI11	item	Force field at police station	GROwest	Groom Lake		yes	4	mod
+2070	GROOMI8	item	Doors to Bask's office	GROwest	Groom Lake		yes	4	mod
+2071	GROOMC3	critter	Lucy Pickett	GROflats,GROkrist,GROwest	Groom Lake	GROOMC3.msg	yes	15	mod
+2072	GROOMI12	item	Lucy and Damien dresser	GROkrist	Groom Lake	GROOMI12.msg	yes	4	mod
+2073	GROOMC9	critter	Frenzy McCenzie	GROwest	Groom Lake	GROOMC9.msg	yes	30	mod
+2074	MRNDC52	unknown	Xenos in random encounters			MRNDC52.msg	no	8	mod
+2075	GROOMI13	item	Xeno meat at Damien Picketts workshop	GROkrist	Groom Lake		yes	3	mod
+2076	GROOMC31	critter	James Kristinos	GROkrist,GROwest	Groom Lake	GROOMC31.msg	yes	22	mod
+2077	GROOMC32	critter	Mar	GROflats,GROkrist,GROtrapp,GROwest	Groom Lake|Trapper Town	GROOMC32.msg	yes	12	mod
+2078	GROOMC33	critter	Michelle	GROwest	Groom Lake	GROOMC33.msg	yes	12	mod
+2079	GROOMC34	critter	Slugger	GROwest	Groom Lake	GROOMC34.msg	yes	12	mod
+2080	GROOMI14	item	Doors to the Caravan Compound barracks	GROwest	Groom Lake		yes	4	mod
+2081	GROOMC4	critter	Dr Milo Richter	GROeast,GROkrist	Groom Lake	GROOMC4.msg	yes	22	mod
+2082	GROOMC5	critter	Stephan Caravelli	GROeast,GROwest	Groom Lake	GROOMC5.msg	yes	20	mod
+2083	ZIMRVEND	item	Various vending machines in Mutants Rising	CEDbase,CEDentra,CEDslums,DAYdotso,DAYtown,ELKmain,ELKmike,GROeast,GROwest,NCRold,RADtrain,VEGcasin,VEGindus,VEGjunkj,VEGruins,VEGsign,VEGstrip,WENslave,WENvault	Cedar City|Dayglow|Elko|Groom Lake|NCR 15|Radio Station|Las Vegas|Vegas Junkjacker Den|Special Vegas Battleground|Wendover|Norman Vault	ZIMRVEND.msg	yes	6	mod
+2084	GROOMI15	item	Lucy's grave in salt flats	GROflats	Groom Lake		yes	8	mod
+2085	GROOMS1	spatial	Spatial that goes with Lucy's grave	GROflats	Groom Lake		yes	4	mod
+2086	GROOMC51	critter	Groom Lake town militia	GROeast,GROwest	Groom Lake	GROOMC51.msg	yes	10	mod
+2087	GROOMC60	critter	JC, James' guard in the barracks	GROwest	Groom Lake	GROOMC60.msg	yes	10	mod
+2088	GROOMC61	critter	Fifi, James' guard in the barracks	GROwest	Groom Lake		yes	10	mod
+2089	GROOMC1	critter	Jason Kristinos	GROkrist	Groom Lake	GROOMC1.msg	yes	20	mod
+2090	GROOMS2	spatial	Spatial to detect Area 51 Level 3 access	GROarea	Area 51		yes	0	mod
+2091	CEDI5	item	Cedar City Slums crate	CEDslums	Cedar City		yes	4	mod
+2092	CEDI6	item	Cedar City Slums Mine Door	CEDslums	Cedar City	CEDI6.msg	yes	5	mod
+2093	CEDI7	item	Cedar City Slums Mines Terminal	CEDslums	Cedar City	CEDI7.msg	yes	4	mod
+2094	CEDM4	map	Cedar City Mines Map Script	CEDmines	Cedar City	CEDM4.msg	yes	4	mod
+2095	CEDI8	item	Cedar City Mines Generator	CEDmines	Cedar City	CEDI8.msg	yes	4	mod
+2096	CEDI9	item	Cedar City Mines Card Scanner	CEDmines	Cedar City	CEDI9.msg	yes	0	mod
+2097	CEDI10	item	Cedar City Mines Control Room Door	CEDmines	Cedar City	CEDI10.msg	yes	1	mod
+2098	CEDI10a	item	Cedar City Mines Control Room Door 2	CEDmines	Cedar City		yes	1	mod
+2099	CEDI10b	item	Cedar City Mines Control Room Door 3	CEDmines	Cedar City		yes	1	mod
+2100	CEDI11	item	Cedar City Mines Generator Door	CEDmines	Cedar City	CEDI11.msg	yes	1	mod
+2101	CEDI12	item	Cedar City Mines Control Room Computer	CEDmines	Cedar City	CEDI12.msg	yes	5	mod
+2102	CEDS3	spatial	Cedar City Mines Cart Spatial	CEDmines	Cedar City	CEDS3.msg	yes	5	mod
+2103	CEDI13	item	Cedar City Mines Cart	CEDmines	Cedar City	CEDI13.msg	yes	5	mod
+2104	CEDI13b1	item	Cedar City Mines Cart B1	CEDmines	Cedar City		yes	5	mod
+2105	CEDI13b2	item	Cedar City Mines Cart B2	CEDmines	Cedar City		yes	5	mod
+2106	CEDI13b3	item	Cedar City Mines Cart B3	CEDmines	Cedar City		yes	5	mod
+2107	CEDI13a2	item	Cedar City Mines Cart A2	CEDmines	Cedar City		yes	5	mod
+2108	CEDI13a3	item	Cedar City Mines Cart A3	CEDmines	Cedar City		yes	5	mod
+2109	CEDI13c1	item	Cedar City Mines Cart C1	CEDmines	Cedar City		yes	5	mod
+2110	CEDI13c2	item	Cedar City Mines Cart C2	CEDmines	Cedar City		yes	5	mod
+2111	CEDI13c3	item	Cedar City Mines Cart C3	CEDmines	Cedar City		yes	5	mod
+2112	CEDS4	spatial	Cedar City Mines Elevator Spatial	CEDmines,CEDslums	Cedar City	CEDS4.msg	yes	5	mod
+2113	CEDI14	item	Cedar City Mines Elevator Computer	CEDmines	Cedar City	CEDI14.msg	yes	4	mod
+2114	CEDI15	item	Cedar City Mines Medical Door	CEDmines	Cedar City	CEDI15.msg	yes	1	mod
+2115	CEDC47b	critter	Mutated Miner / Raddie	CEDmines	Cedar City		yes	5	mod
+2116	CEDI16	item	Cedar City Joseph Locker	CEDbase	Cedar City		yes	1	mod
+2117	GROOMI16	item	Jason Kristinos' safe	GROkrist	Groom Lake	GROOMI16.msg	yes	5	mod
+2118	GROOMI17	item	Crosses for Miranda and Vincent	GROkrist	Groom Lake	GROOMI17.msg	yes	1	mod
+2119	CEDC52b	critter	Paladin Weathers's Guard	CEDbase	Cedar City	CEDC52b.msg	yes	6	mod
+2120	NCRC33	critter	Generic looters in NCR15	NCRdownt,NCRold	NCR 15	NCRC33.msg	yes	10	mod
+2121	CEDC52c	critter	Paladin Weathers's Guard	CEDbase	Cedar City		yes	6	mod
+2122	CEDI17	item	Edwards' briefcase	CEDcaves	Cedar City	CEDI17.msg	yes	3	mod
+2123	NCRI27	item	Well in NCR15 Old Town	CEDentra,NCRold	Cedar City|NCR 15		yes	3	mod
+2124	NCRI28	critter+item	Ropes attached to well in NCR15 Old Town	CEDentra,NCRold,NCRvault	Cedar City|NCR 15		yes	3	mod
+2125	CEDI18	unknown	Water Merchant's Cart				no	0	mod
+2126	CEDI19	unknown	Water Merchant's Brahmin				no	0	mod
+2127	NCRS12	spatial	Spatial for Alonso's stash in V15	NCRvault	NCR 15		yes	0	mod
+2128	NCRS13	spatial	Spatial for V15 entry	NCRvault	NCR 15		yes	0	mod
+2129	NCRI29	item	Unexplodable rocks in V15	NCRvault	NCR 15	NCRI29.msg	yes	2	mod
+2130	CEDC60	critter	Cedar City Base Dead Raddie	CEDbase	Cedar City	CEDC60.msg	yes	0	mod
+2131	CEDC61	critter	Cedar City Raddie Target Practice	CEDbase	Cedar City	CEDC61.msg	yes	0	mod
+2132	CEDI20	item	Cedar City Locked Side Door	CEDentra	Cedar City		yes	2	mod
+2133	CEDC43B	critter	Cedar City Gate Guard	CEDentra	Cedar City		yes	5	mod
+2134	CEDI21	item	Cedar City Entrance Gate	CEDentra	Cedar City		yes	2	mod
+2135	NCRI30	item	NCR15 statue	NCRdownt	NCR 15	NCRI30.msg	yes	3	mod
+2136	GROOMC15	critter	Far Fetch Fred Monzol	GROwest	Groom Lake	GROOMC15.msg	yes	15	mod
+2137	CEDI22	item	Cedar City Hidden Gate West	CEDbase	Cedar City		yes	2	mod
+2138	CEDC40B	critter	BOS Black Clearance Guard	CEDbase	Cedar City		yes	6	mod
+2139	CEDI22B	item	Cedar City Hidden Gate East	CEDbase	Cedar City		yes	2	mod
+2140	CEDI23	item	Cedar City Base Sewers Door	CEDbase	Cedar City		yes	2	mod
+2141	CEDI24	item	Cedar City Base Garage Door	CEDbase	Cedar City		yes	2	mod
+2142	CEDC38a	critter	Cedar City Regular Guard Patrolling	CEDentra	Cedar City		yes	5	mod
+2143	CEDI3t	item	Cedar City Force Field Terminal	CEDbase	Cedar City	CEDI3t.msg	yes	1	mod
+2144	CEDI3ta	item	Cedar City Force Field Terminal	CEDbase	Cedar City	CEDI3ta.msg	yes	1	mod
+2145	CEDI3tb	item	Cedar City Force Field Terminal	CEDbase	Cedar City	CEDI3tb.msg	yes	1	mod
+2146	CEDI3tc	item	Cedar City Force Field Terminal	CEDbase	Cedar City	CEDI3tc.msg	yes	1	mod
+2147	CEDC52a	critter	Weathers' Crony	CEDentra	Cedar City		yes	7	mod
+2148	CEDC62	critter	Cedar City Carston	CEDslums	Cedar City	CEDC62.msg	yes	6	mod
+2149	CEDI22t	item	Cedar City Hidden Door West Terminal	CEDbase	Cedar City	CEDI22t.msg	yes	0	mod
+2150	CEDI22tB	item	Cedar City Hidden Door East Terminal	CEDbase	Cedar City		yes	0	mod
+2151	CEDC63	critter	Cedar City Caves Creatures	CEDcaves	Cedar City		yes	0	mod
+2152	CEDC38b	critter	Cedar City Anderson Guard	CEDbase	Cedar City	CEDC38b.msg	yes	7	mod
+2153	CEDI25	item	Cedar City Caves Planks	CEDcaves	Cedar City	CEDI25.msg	yes	0	mod
+2154	CEDI26	item	Cedar City Slums Rocks	CEDslums	Cedar City	CEDI26.msg	yes	0	mod
+2155	CEDI27	unknown	Cedar City Entrance Sewers Door Trapped				no	7	mod
+2156	CEDI28	unknown	Cedar City Entrance Sewers Door Locked				no	4	mod
+2157	CEDI29	item	Cedar City Caves Chest	CEDcaves	Cedar City		yes	0	mod
+2158	CEDI30	item	Cedar City Merchant Box	CEDentra	Cedar City		yes	1	mod
+2159	CEDI31	item	Cedar City Bar Box	CEDentra	Cedar City		yes	1	mod
+2160	CEDC64	critter	Cedar City Merchant	CEDentra	Cedar City	CEDC64.msg	yes	6	mod
+2161	CEDC65	critter	Cedar City Bartender	CEDentra	Cedar City	CEDC65.msg	yes	6	mod
+2162	CEDC66	critter	Cedar City BARracks Cook	CEDbase	Cedar City	CEDC66.msg	yes	5	mod
+2163	CEDC67	critter	Cedar City BARracks Waitress	CEDbase	Cedar City	CEDC67.msg	yes	5	mod
+2164	CEDI34	item	Cedar City Jail Terminal	CEDbase	Cedar City	CEDI34.msg	yes	0	mod
+2165	CEDI32	item	Cedar City Jail Forcefield 1	CEDbase	Cedar City		yes	0	mod
+2166	CEDI32a	item	Cedar City Jail Forcefield 2	CEDbase	Cedar City		yes	0	mod
+2167	CEDI32b	item	Cedar City Jail Forcefield 3	CEDbase	Cedar City		yes	0	mod
+2168	CEDI32c	item	Cedar City Jail Forcefield 4	CEDbase	Cedar City		yes	0	mod
+2169	CEDC68	critter	Cedar City Jailed Weathers Crony	CEDbase	Cedar City	CEDC68.msg	yes	7	mod
+2170	CEDC68a	critter	Cedar City Jailed Weathers Crony 2	CEDbase	Cedar City		yes	6	mod
+2171	CEDI35	item	Cedar City Jail Forcefield Emitter 1	CEDbase	Cedar City	CEDI35.msg	yes	0	mod
+2172	CEDI35a	item	Cedar City Jail Forcefield Emitter 2	CEDbase	Cedar City		yes	0	mod
+2173	CEDI35b	item	Cedar City Jail Forcefield Emitter 3	CEDbase	Cedar City		yes	0	mod
+2174	CEDI35c	item	Cedar City Jail Forcefield Emitter 4	CEDbase	Cedar City		yes	0	mod
+2175	CEDI33	item	Cedar City Jail Power Computer	CEDbase	Cedar City	CEDI33.msg	yes	6	mod
+2176	CEDI36	item	Cedar City Jail Front Door	CEDbase	Cedar City		yes	6	mod
+2177	CEDI37	item	Cedar City Jail Power Generator	CEDbase	Cedar City	CEDI37.msg	yes	7	mod
+2178	CEDC69	critter	Cedar City Anderson Reserve Forces	CEDbase	Cedar City	CEDC69.msg	yes	8	mod
+2179	CEDC70	unknown	Cedar City Andersons' Guard			CEDC70.msg	no	6	mod
+2180	CEDI20b	item	Cedar City Locked Side Door	CEDentra	Cedar City		yes	2	mod
+2181	CEDC70b	unknown	Cedar City Andersons' Guard			CEDC70b.msg	no	6	mod
+2182	CEDC71	unknown	Cedar City Weathers' Escaped Prisoner			CEDC71.msg	no	6	mod
+2183	CEDC71a	unknown	Cedar City Weathers' Escaped Prisoner				no	6	mod
+2184	CEDC72	unknown	Cedar City Anderson's Reserve Guard			CEDC72.msg	no	6	mod
+2185	CEDI38	item	Cedar City Mines Elevator Sign	CEDslums	Cedar City	CEDI38.msg	yes	6	mod
+2186	CEDI39	item	Cedar City Mysterious Merchant Box	CEDentra	Cedar City		yes	1	mod
+2187	CEDC73	critter	Cedar City Brotherhood Outfitter	CEDentra	Cedar City	CEDC73.msg	yes	6	mod
+2188	CEDC74	critter	Cedar City Mysterious Merchant	CEDentra	Cedar City	CEDC74.msg	yes	6	mod
+2189	CEDC75	critter	Cedar City Merchant Guard	CEDentra	Cedar City	CEDC75.msg	yes	5	mod
+2190	CEDI40	item	Cedar City Mysterious Merchant Items	CEDentra	Cedar City		yes	0	mod
+2191	CEDI41	item	Cedar City Base Storage Door	CEDbase	Cedar City	CEDI41.msg	yes	4	mod
+2192	CEDI42	item	Cedar City Outfitter Storage Box	CEDentra	Cedar City		yes	1	mod
+2193	CEDI27a	item	Cedar City Sewers Door Placeholder	CEDentra	Cedar City		yes	0	mod
+2194	CEDI28a	item	Cedar City Sewers Door Placeholder	CEDentra	Cedar City		yes	0	mod
+2195	CEDS5	spatial	Cedar City Caves Goo	CEDcaves	Cedar City	CEDS5.msg	yes	0	mod
+2196	CEDI43	item	Cedar City Quartermaster Locker	CEDbase	Cedar City		yes	1	mod
+2197	ELKOI19	item	Elko Jukebox music playing script	ELKmain	Elko	ELKOI19.msg	yes	0	mod
+2198	mrndc43	critter	RE Archeologist	SPECarch	Alleged archaeological site	mrndc43.msg	yes	8	mod
+2199	mrndm43	map	RE Archeologist map script	SPECarch	Alleged archaeological site	mrndm43.msg	yes	0	mod
+2200	sandss3	spatial	Red Sands Elevator Levels 0-2 Spatial	SANlv0_2	Red Sands		yes	0	mod
+2201	sandss4	spatial	Red Sands Elevator Levels 2-3 Spatial	SANlv0_2,SANlvl3	Red Sands		yes	0	mod
+2202	rsfeld1a	item+spatial	Red Sands Forcefield Level 3A	SANlvl3	Red Sands		yes	1	mod
+2203	rsemit1a	item	Red Sands Emitter Level 3A	SANlvl3	Red Sands	rsemit1a.msg	yes	3	mod
+2204	rsfeld1b	item+spatial	Red Sands Forcefield Level 3B	SANlvl3	Red Sands		yes	1	mod
+2205	rsemit1b	item	Red Sands Emitter Level 3B	SANlvl3	Red Sands		yes	3	mod
+2206	rsfeld1c	item+spatial	Red Sands Forcefield Level 2C	SANlv0_2	Red Sands		yes	1	mod
+2207	rsfeld1d	item+spatial	Red Sands Forcefield Level 2D	SANlv0_2	Red Sands		yes	1	mod
+2208	rsfeld1e	item+spatial	Red Sands Forcefield Level 2E	SANlv0_2	Red Sands		yes	1	mod
+2209	rsemit1c	item	Red Sands Emitter Level 2C	SANlv0_2	Red Sands		yes	3	mod
+2210	rsemit1d	item	Red Sands Emitter Level 2D	SANlv0_2	Red Sands		yes	3	mod
+2211	rsemit1e	item	Red Sands Emitter Level 2E	SANlv0_2	Red Sands		yes	3	mod
+2212	LVC60	critter	Las Vegas SotN Cultists	VEGsign	Las Vegas	LVC60.msg	yes	9	mod
+2213	sandsc9	critter	Red Sands Taylor Supermutant	SANlv0_2	Red Sands		yes	3	mod
+2214	sandsc10	critter	Red Sands Zac Supermutant	SANlv0_2	Red Sands		yes	3	mod
+2215	LVC130	critter	Doc Rankin's Securitron	VEGsign	Las Vegas	LVC130.msg	yes	7	mod
+2216	LVC83	critter	Arban	VEGsign	Las Vegas	LVC83.msg	yes	7	mod
+2217	LVI23	item	Arban's weapons	VEGsign	Las Vegas		yes	0	mod
+2218	sandsc7a	critter	Red Sands Vermillion League Dead Soldier	SANlv0_2	Red Sands	sandsc7a.msg	yes	0	mod
+2219	sandsc2a	critter	Red Sands Patrolling Supermutant	SANlv0_2	Red Sands		yes	3	mod
+2220	sandsc2b	critter	Red Sands Patrolling Supermutant	SANlv0_2	Red Sands		yes	3	mod
+2221	DGJaspM	map	Jasper's forced encounter from Dayglow	ENCmtn01	Random		yes	0	mod
+2222	LVI24	item	Titus fence door	VEGsign	Las Vegas	LVI24.msg	yes	3	mod
+2223	LVI25	item	Titus rear shop door	VEGsign	Las Vegas	LVI25.msg	yes	3	mod
+2224	LVC61	critter	Preacherman	VEGstrip	Las Vegas	LVC61.msg	yes	10	mod
+2225	sandsc2c	critter	Red Sands Supermutant Working	SANlv0_2	Red Sands		yes	3	mod
+2226	sandsc2d	critter	Red Sands Supermutant Working	SANlv0_2	Red Sands		yes	3	mod
+2227	LVC63	critter	Preacher's minister	VEGstrip	Las Vegas	LVC63.msg	yes	7	mod
+2228	LVC62	critter	Preacherman's attendee	VEGstrip	Las Vegas	LVC62.msg	yes	7	mod
+2229	MORM4	map	Radiocity outside and level 1-2	RADgraf	Radio Station	MORM4.msg	yes	1	mod
+2230	MORS1	spatial	Radiocity Elevator 1	RADbase,RADgraf	Radio Station		yes	0	mod
+2231	MORS2	spatial	Radiocity Elevator 2	RADbase,RADgraf	Radio Station		yes	0	mod
+2232	MORS3	spatial	Radiocity Elevator 3	RADgraf,RADtrain	Radio Station		yes	0	mod
+2233	MORC11	critter	Lilly Penrose	RADbase,RADgraf	Radio Station	MORC11.msg	yes	3	mod
+2234	MORC8	critter	Deacon	RADgraf	Radio Station	MORC8.msg	yes	6	mod
+2235	MORC7	critter	Blaine	RADbase	Radio Station	MORC7.msg	yes	3	mod
+2236	sandsc11	critter	Gabrielle	SANlv0_2	Red Sands	sandsc11.msg	yes	0	mod
+2237	MORI4	item	Complex entrance door	RADgraf	Radio Station	MORI4.msg	yes	2	mod
+2238	MORC6a	critter	Supermutant who throws dude floor down	RADgraf	Radio Station	MORC6a.msg	yes	2	mod
+2239	MORI5	item	Terminal controlling the trains	RADtrain	Radio Station	MORI5.msg	yes	0	mod
+2240	MORI6	item	Terminal controlling Subject A	RADbase	Radio Station	MORI6.msg	yes	0	mod
+2241	MORC15	critter	Train station rats	RADtrain	Radio Station	MORC15.MSG	yes	0	mod
+2242	MORC16	critter	Train station creatures	RADtrain	Radio Station		yes	0	mod
+2243	MORS4	spatial	Spatial warning dude not to proceed	RADtrain	Radio Station	MORS4.msg	yes	0	mod
+2244	MORI7	item	Out of order elevator	RADgraf,RADtrain	Radio Station	MORI7.msg	yes	1	mod
+2245	MORI8	item	Locked maintenance door	RADtrain	Radio Station	MORI8.msg	yes	1	mod
+2246	MORI9	critter	Roof turret	RADbase	Radio Station	MORI9.msg	yes	2	mod
+2247	MORI10	item	Davon locker	RADbase	Radio Station	MORI10.msg	yes	1	mod
+2248	MORC13	critter	Mutant Quartermaster	RADgraf	Radio Station	MORC13.MSG	yes	3	mod
+2249	MORC9	critter	Mush supermutant cook	RADgraf	Radio Station	MORC9.MSG	yes	2	mod
+2250	MORC9b	critter	Mutant sous chef	RADgraf	Radio Station		yes	1	mod
+2251	MORC5a	critter	Subject A freed	RADgraf	Radio Station	MORC5a.msg	yes	4	mod
+2252	LVC4	critter	Paco	VEGcasin	Las Vegas	LVC4.msg	yes	16	mod
+2253	MORC14	critter	BOS Paladins	RADcity	Radio Station	MORC14.msg	yes	6	mod
+2254	LVC66b	critter	Organ Leggers Warden (special)	VEGcasin	Las Vegas	LVC66b.msg	yes	10	mod
+2255	LVI26	item	Organ Leggers Cell door	VEGcasin	Las Vegas	LVI26.msg	yes	3	mod
+2256	PITchase	critter	Special Encounter (SPECpit.map) lizards	SPECpit	Special Monster Pit	PITchase.msg	yes	4	mod
+2257	PITdoor1	item	SPECpit door (unlocked and opened)	SPECpit	Special Monster Pit		yes	6	mod
+2258	SPECpit	map	SPECpit map script	SPECpit	Special Monster Pit		yes	2	mod
+2259	MORC17	critter	Nightkin slaver	RADcity	Radio Station	MORC17.MSG	yes	2	mod
+2260	MORC20	critter+item	Brahmin and other slave convoy objects	RADcity	Radio Station		yes	0	mod
+2261	MORC18	critter	Supermutant slaver	RADcity	Radio Station		yes	1	mod
+2262	MORC19	critter	Radiocity slave	RADcity	Radio Station	MORC19.msg	yes	1	mod
+2263	WENDI34	item	Wendover grave	WENdownt	Wendover	WENDI34.msg	yes	5	mod
+2264	PITBoss1	unknown	Level 1 Boss in SPECpit.map			PITBoss1.msg	no	3	mod
+2265	MORC21	critter	Mr Handy at train station	RADtrain	Radio Station	MORC21.msg	yes	3	mod
+2266	MORI11	item	Elevator door from train station	RADtrain	Radio Station	MORI11.msg	yes	1	mod
+2267	LVC66c	critter	Generic Organ Leggers (room2)	VEGcasin	Las Vegas	LVC66c.msg	yes	9	mod
+2268	MORI12	item	Elevator door to train station	RADgraf	Radio Station	MORI12.msg	yes	1	mod
+2269	MORC6b	critter	Supermutant guard outside radiocity tower	RADgraf	Radio Station	MORC6b.msg	yes	1	mod
+2270	LVC67	critter	Muerte Legionnaires	VEGsign	Las Vegas	LVC67.msg	yes	9	mod
+2271	LVC67b	critter	Muerte Legionnaires (guard)	VEGsign	Las Vegas	LVC67b.msg	yes	10	mod
+2272	MORI13	item	Locked and trapped door	RADcity	Radio Station		yes	7	mod
+2273	MORC22	critter	Slave hiding in the city	RADcity	Radio Station	MORC22.msg	yes	3	mod
+2274	MORC23	critter	Dead kid in city	RADcity	Radio Station	MORC23.msg	yes	0	mod
+2275	MORC24	item	Bones in city	RADcity	Radio Station	MORC24.msg	yes	0	mod
+2276	MORI14	item	Nuka Cola Machine	RADcity	Radio Station	MORI14.msg	yes	1	mod
+2277	MORC6c	critter	Patrolling supermutant	RADcity	Radio Station		yes	2	mod
+2278	MORI15	spatial	Explosive trap in apartment	RADcity	Radio Station	MORI15.msg	yes	6	mod
+2279	MORI16	item	Trapped safe	RADcity	Radio Station	MORI16.msg	yes	4	mod
+2280	MORC6d	critter	Supermutant near safe	RADcity	Radio Station		yes	1	mod
+2281	LVI27	item	Muerte Legion rear door	VEGsign	Las Vegas	LVI27.msg	yes	3	mod
+2282	LVC97	critter	Cosma	VEGcasin	Las Vegas	LVC97.msg	yes	8	mod
+2283	MORI17	item	Bench press	RADcity	Radio Station	MORI17.msg	yes	1	mod
+2284	MORI18	item	Medical locker	RADcity	Radio Station		yes	1	mod
+2285	MORI19	item	Train maintenance metal gate	RADtrain	Radio Station		yes	7	mod
+2286	MORI20	critter	Broken Mr Handy	RADtrain	Radio Station	MORI20.msg	yes	1	mod
+2287	LVC68	critter	Dawn's Haulers Squatters	VEGindus	Las Vegas	LVC68.msg	yes	14	mod
+2288	LVC17b	unknown	Inspector Ramses			LVC17b.msg	no	25	mod
+2289	MORC6e	critter	Super mutant jail guard	RADbase	Radio Station		yes	2	mod
+2290	MORI21	item	Locker for dude's stash	RADbase	Radio Station		yes	0	mod
+2291	MORI24	item	Metal pipe	RADbase	Radio Station	MORI24.msg	yes	1	mod
+2292	MORemit1	item	Forcefield emitter	RADbase	Radio Station	MORemit1.msg	yes	3	mod
+2293	MORemit2	item	Forcefield emitter	RADbase	Radio Station		yes	3	mod
+2294	MORemit3	item	Forcefield emitter	RADbase	Radio Station		yes	3	mod
+2295	MORfld1	item	Forcefield prison	RADbase	Radio Station		yes	1	mod
+2296	MORfld2	item	Forcefield prison	RADbase	Radio Station		yes	1	mod
+2297	MORfld3	item	Forcefield prison	RADbase	Radio Station		yes	1	mod
+2298	MORC25	critter	Devin's robots	RADbase	Radio Station	MORC25.msg	yes	1	mod
+2299	MORI23	item	Train station info screen	RADtrain	Radio Station	MORI23.msg	yes	0	mod
+2300	MORI22	item	Base security terminal	RADgraf	Radio Station	MORI22.msg	yes	2	mod
+2301	MORfld4	item+spatial	Forcefield outer access	RADgraf	Radio Station		yes	1	mod
+2302	LVI28	item	Mattress	VEGindus	Las Vegas		yes	3	mod
+2303	LVI29	item	Mattress	VEGindus	Las Vegas		yes	3	mod
+2304	LVI30	item	Mattress	VEGindus	Las Vegas		yes	3	mod
+2305	LVI31	unknown	Door			LVI31.msg	no	3	mod
+2306	LVI32	unknown	Door			LVI32.msg	no	3	mod
+2307	LVI33	unknown	Door			LVI33.msg	no	3	mod
+2308	LVI34	unknown	Door			LVI34.msg	no	3	mod
+2309	MORC10	critter	Mulholland atomic scientist	RADbase	Radio Station	MORC10.MSG	yes	4	mod
+2310	MORI25	item	Keycard terminal force inner access	RADbase,RADgraf	Radio Station	MORI25.msg	yes	1	mod
+2311	MORfld5	item+spatial	Forcefield to inner access	RADgraf	Radio Station		yes	2	mod
+2312	MORI26	item	Keycard terminal bomb	RADbase	Radio Station		yes	1	mod
+2313	MORfld6	item	Forcefield to bomb	RADbase	Radio Station		yes	0	mod
+2314	MORI27	item	Demon core	RADbase	Radio Station	MORI27.msg	yes	0	mod
+2315	MORC27	critter	Devin's robot	RADbase	Radio Station	MORC27.msg	yes	16	mod
+2316	MORC26	critter	Slave leader	RADgraf	Radio Station	MORC26.MSG	yes	3	mod
+2317	MORfld7	item	Forcefield to bomb	RADbase	Radio Station		yes	1	mod
+2318	MORI28	item	Terminal field 7	RADbase	Radio Station	MORI28.MSG	yes	1	mod
+2319	MORI29	item	Terminal inside field 5	RADbase,RADgraf	Radio Station	MORI29.msg	yes	0	mod
+2320	MORI30	item	Locked door to bomb	RADbase	Radio Station		yes	9	mod
+2321	MORC6f	critter	Mutant guard 1	RADbase	Radio Station		yes	1	mod
+2322	MORC6g	critter	Mutant guard 2	RADbase	Radio Station		yes	1	mod
+2323	MORC6h	critter	Mutant guard 3	RADbase	Radio Station		yes	1	mod
+2324	MORC10h	critter	Mulholland's Mr Handy	RADbase	Radio Station		yes	1	mod
+2325	MORC4	critter	Skipper Mr Handy	RADgraf	Radio Station	MORC4.msg	yes	3	mod
+2326	MORI31	item	Heavy metal door	RADbase,RADgraf	Radio Station	MORI31.msg	yes	1	mod
+2327	MORC6i	critter	Level 2 slave guard	RADgraf	Radio Station		yes	1	mod
+2328	MORfld8	item	Slave prison forcefield	RADgraf	Radio Station		yes	0	mod
+2329	MORemit4	item	Slave prison emitters	RADgraf	Radio Station	MORemit4.msg	yes	0	mod
+2330	MORI33	item	Slave prison computer	RADgraf	Radio Station	MORI33.msg	yes	0	mod
+2331	MORfld8c	item	Slave prison forcefield	RADgraf	Radio Station		yes	0	mod
+2332	MORfld8b	item	Slave prison forcefield	RADgraf	Radio Station		yes	0	mod
+2333	MORfld8a	item	Slave prison forcefield	RADgraf	Radio Station		yes	0	mod
+2334	MORC26a	critter	Slave level 2	RADgraf	Radio Station		yes	2	mod
+2335	MORC1a	critter	Brute lvl2 when not spoken to	RADgraf	Radio Station		yes	1	mod
+2336	MORfld9	item	Generic fields basement	RADbase	Radio Station		yes	0	mod
+2337	MORfld3s	spatial	Forcefield 3 spatial	RADbase	Radio Station		yes	0	mod
+2338	MORfld1s	spatial	Forcefield 1 spatial	RADbase	Radio Station		yes	0	mod
+2339	MORfld2s	spatial	Forcefield 2 spatial	RADbase	Radio Station		yes	0	mod
+2340	PITelev	spatial	Pit Special Encounter Elevator	SPECpit	Special Monster Pit		yes	0	mod
+2341	LVC68b	critter	Tough Dawn's Haulers Squatters	VEGindus	Las Vegas	LVC68b.msg	yes	14	mod
+2342	LVC68c	unknown	Dawn's Haulers Thugs			LVC68c.msg	no	8	mod
+2343	LVC68d	unknown	Dawn's Haulers Thugs Leader			LVC68d.msg	no	8	mod
+2344	MORfld10	item	Basement entry forcefield	RADbase	Radio Station		yes	0	mod
+2345	MORI32	item	Outer control panel to fld10	RADbase	Radio Station	MORI32.msg	yes	1	mod
+2346	MORI34	item	Outer control panel to fld9	RADbase	Radio Station	MORI34.msg	yes	1	mod
+2347	MORI35	item	Inner control panel to fld10	RADbase	Radio Station		yes	0	mod
+2348	MORI36	item	Control panel to atomic scientist	RADbase	Radio Station	MORI36.msg	yes	1	mod
+2349	MORI37	item	Disabled service elevator	RADbase,RADgraf	Radio Station	MORI37.msg	yes	1	mod
+2350	LVC134	unknown	Muerte Legion Merc1			LVC134.msg	no	10	mod
+2351	LVC134b	unknown	Muerte Legion Merc2			LVC134b.msg	no	10	mod
+2352	LVC129	critter	Finn	VEGstrip	Las Vegas	LVC129.msg	yes	9	mod
+2353	WENDC25b	critter	Patrolling Norman	WENairfi	Wendover		yes	1	mod
+2354	LVC78	critter	El Hombre Gordo Patrons	VEGstrip	Las Vegas	LVC78.msg	yes	8	mod
+2355	NCRC26	critter	Diaz Ranch Guard	NCRdiaz	NCR 15	NCRC26.msg	yes	3	mod
+2356	NCRC27	critter	Darwin Family	NCRdarwi	Darwin Ranch	NCRC27.msg	yes	3	mod
+2357	NCRC22	critter	Roman	NCRdiaz	NCR 15	NCRC22.msg	yes	4	mod
+2358	GROOMC56	critter	Area 51 Xenos	GROarea	Area 51	GROOMC56.msg	yes	2	mod
+2359	GROOMI19	item	Area 51 poisonous gas	GROarea	Area 51		yes	2	mod
+2360	GROOMI20	item	Area 51 Security computer	GROarea	Area 51	GROOMI20.msg	yes	3	mod
+2361	GROOMI21	critter	Area 51 Turret	GROarea	Area 51		yes	1	mod
+2362	GROOMI22	item	Area 51 Security Door	GROarea	Area 51	GROOMI22.msg	yes	1	mod
+2363	GROOMC30	critter	Area 51 Garrison Tool	GROarea	Area 51	GROOMC30.msg	yes	5	mod
+2364	GROOMI23	item	Area 51 Door to Tool	GROarea	Area 51	GROOMI23.msg	yes	2	mod
+2365	PITLoot	item	Loot script for SPECpit.map	SPECpit	Special Monster Pit		yes	0	mod
+2366	GROOMI24	item	Groom Lake Water Tower	GROeast	Groom Lake		yes	1	mod
+2367	GROOMI25	item	Area 51 Bio-Engineering Bay door	GROarea	Area 51	GROOMI25.msg	yes	4	mod
+2368	GROOMI27	item	Area 51 Entrance Terminal	GROarea	Area 51	GROOMI27.msg	yes	3	mod
+2369	GROOMS3	spatial	Area 51 Elevator	GROarea	Area 51		yes	0	mod
+2370	GROOMI26	item	Area 51 Entrance Door	GROarea	Area 51	GROOMI26.msg	yes	2	mod
+2371	GROOMC54	critter	Area 51 Garrison Militia	GROarea	Area 51	GROOMC54.msg	yes	5	mod
+2372	GROOMC24	critter	Sgt Roberto Esteban	GROarea	Area 51	GROOMC24.msg	yes	8	mod
+2373	GROOMI28	item	Garrison Door	GROarea	Area 51		yes	8	mod
+2374	GROOMI29	item	Office Door	GROarea	Area 51		yes	7	mod
+2375	GROOMC28	critter	Cpl Ron Morino	GROarea	Area 51	GROOMC28.msg	yes	6	mod
+2376	GROOMC63	critter	Garrison Militia Dog	GROarea,GROtrapp	Area 51|Trapper Town		yes	1	mod
+2377	GROOMI30	item	A51 Generator	GROarea	Area 51	GROOMI30.msg	yes	1	mod
+2378	GROOMC64	critter	Xenos Egg	GROarea	Area 51	GROOMC64.msg	yes	1	mod
+2379	GROOMC36	critter	Mason	GROarea,GROeast,GROflats,GROkrist,GROtrapp,GROwest	Area 51|Groom Lake|Trapper Town	GROOMC36.MSG	yes	10	mod
+2380	LVC95	critter	Beggars	VEGcasin,VEGindus,VEGjunkj,VEGruins,VEGsign,VEGstrip	Las Vegas|Vegas Junkjacker Den|Special Vegas Battleground	LVC95.msg	yes	10	mod
+2381	LVC119	critter	Big Winner	VEGstrip	Las Vegas	LVC119.msg	yes	10	mod
+2382	GROOMC25	critter	Sgt Tony Caravelli	GROeast,GROkrist	Groom Lake	GROOMC25.msg	yes	10	mod
+2383	GROOMC21	critter	Officer Jerry Burken	GROeast	Groom Lake	GROOMC21.msg	yes	10	mod
+2384	GROOMC22	critter	Officer Ray DeVali	GROeast	Groom Lake	GROOMC22.msg	yes	10	mod
+2385	GROOMC38	critter	Lester Dermott	GROeast,GROtrapp,GROwest	Groom Lake|Trapper Town	GROOMC38.msg	yes	5	mod
+2386	GROOMC39	critter	Seamus Hodgkin	GROeast,GROtrapp,GROwest	Groom Lake|Trapper Town	GROOMC39.msg	yes	5	mod
+2387	GROOMC40	critter	Tray Romero	GROarea,GROeast,GROkrist,GROtrapp	Area 51|Groom Lake|Trapper Town	GROOMC40.msg	yes	5	mod
+2388	GROOMC41	critter	Kate Figgerty	GROarea,GROeast,GROkrist,GROtrapp	Area 51|Groom Lake|Trapper Town	GROOMC41.msg	yes	7	mod
+2389	GROOMI31	item	Mason Door	GROeast	Groom Lake		yes	7	mod
+2390	GROOMC26	critter	Corporal Johan Castio	GROeast	Groom Lake	GROOMC26.msg	yes	8	mod
+2391	GROOMC27	critter	Corporal Mortimer Taper	GROeast	Groom Lake	GROOMC27.msg	yes	8	mod
+2392	GROOMC23	critter	Officer Jocelyn Vivaldi	GROeast,GROwest	Groom Lake	GROOMC23.msg	yes	5	mod
+2393	GROOMC13	critter	Gemma	GROwest	Groom Lake	GROOMC13.msg	yes	8	mod
+2394	GROOMI32	item	Motel room doors	GROwest	Groom Lake		yes	10	mod
+2395	GROOMS4	spatial	Area 51 entry detection spatial	GROarea	Area 51		yes	0	mod
+2396	GROOMC19	critter	Lieutenant Chavez	GROarea,GROeast,GROflats,GROkrist,GROtrapp,GROwest	Area 51|Groom Lake|Trapper Town	GROOMC19.msg	yes	15	mod
+2397	GROOMC43	critter	Cyrus	GROkrist	Groom Lake	GROOMC43.msg	yes	5	mod
+2398	GROOMC44	critter	Lena	GROkrist	Groom Lake	GROOMC44.msg	yes	4	mod
+2399	GROOMI33	item	Kristinos Mansion Back Door	GROkrist	Groom Lake		yes	10	mod
+2400	GROOMI34	item	Kristinos Mansion Front Door	GROkrist	Groom Lake		yes	10	mod
+2401	GROOMI35	item	Kristinos Mansion Inner Door	GROkrist	Groom Lake		yes	10	mod
+2402	GROOMC65	critter	Kristinos Guard Dog	GROkrist	Groom Lake		yes	3	mod
+2403	GROOMC66	critter	Groom Lake Militia	GROkrist	Groom Lake	GROOMC66.msg	yes	8	mod
+2404	GROOMC52	critter	Rebel Soldiers	GROarea,GROkrist,GROtrapp,GROwest	Area 51|Groom Lake|Trapper Town	GROOMC52.msg	yes	5	mod
+2405	GROOMC16	critter	Casey the bouncer	GROwest	Groom Lake	GROOMC16.msg	yes	10	mod
+2406	GROOMIBa	item	Barracuda door	GROwest	Groom Lake		yes	10	mod
+2407	GROOMIBb	item	Barracuda door	GROwest	Groom Lake		yes	10	mod
+2408	GROOMIBc	item	Barracuda door	GROwest	Groom Lake		yes	10	mod
+2409	GROOMIBd	item	Barracuda door	GROwest	Groom Lake		yes	10	mod
+2410	GROOMI36	item	James Kristinos Locker	GROwest	Groom Lake	GROOMI36.msg	yes	3	mod
+2411	GROOMC50	critter	Groom Lake Police	GROtrapp	Trapper Town	GROOMC50.msg	yes	10	mod
+2412	GROOMC67	critter	Groom Lake Ambush Police	GROflats	Groom Lake		yes	3	mod
+2413	GROOMC68	critter	Mar's enforcers	GROarea,GROtrapp	Area 51|Trapper Town	GROOMC68.msg	yes	5	mod
+2414	GROOMC35	critter	Paco Gallardo	GROarea	Area 51	GROOMC35.msg	yes	10	mod
+2415	GROOMC49	critter	Kristinos Thug	GROarea,GROtrapp	Area 51|Trapper Town	GROOMC49.msg	yes	5	mod
+2416	GROOMI37	item	Bodies in A51	GROarea	Area 51	GROOMI37.msg	yes	2	mod
+2417	GROOMC29	critter	Stumpy	GROwest	Groom Lake	GROOMC29.msg	yes	2	mod
+2418	GROOMC46	critter	Groom Lake Merchant	GROkrist,GROwest	Groom Lake	GROOMC46.msg	yes	5	mod
+2419	elkocdum	critter	Elko Debug Dummy	ELKmain	Elko	elkocdum.msg	yes	10	mod
+2420	GROOMI38	item	Groom Lake Merchant Doors	GROwest	Groom Lake		yes	10	mod
+2421	GROOMC14	critter	Gopher	GROeast,GROkrist,GROwest	Groom Lake	GROOMC14.msg	yes	5	mod
+2422	GROOMC69	critter	Salt Lung Patient	GROeast	Groom Lake	GROOMC69.msg	yes	5	mod
+2423	LVC8	critter	Gabriel the Rad Angel	VEGruins	Special Vegas Battleground|Las Vegas	LVC8.msg	yes	10	mod
+2424	LVC34	critter	Awkward Customer	VEGstrip	Las Vegas	LVC34.msg	yes	5	mod
+2425	sandsc12	critter	Dead Janitor	SANlv0_2	Red Sands	sandsc12.msg	yes	2	mod
+2426	sandsi21	item	Computer Terminal	SANlv0_2	Red Sands	sandsi21.MSG	yes	3	mod
+2427	sandsi2b	item	Red Sands Elevator Door	SANlvl3	Red Sands		yes	0	mod
+2428	LVI35	item	Duke's Warehouse Door	VEGindus	Las Vegas		yes	10	mod
+2429	LVI36	item	Duke's Warehouse Door	VEGindus	Las Vegas		yes	10	mod
+2430	LVC69	critter	Duke's Guard	VEGindus	Las Vegas	LVC69.msg	yes	5	mod
+2431	LVI37	item	Duke's Warehouse Door	VEGindus	Las Vegas		yes	10	mod
+2432	LVI38	item	Duke's Forcefield	VEGindus	Las Vegas	LVI38.msg	yes	5	mod
+2433	LVI39	item	Duke's Forcefield generator	VEGindus	Las Vegas	LVI39.msg	yes	5	mod
+2434	LVI40	item	Duke's Forcefield retina scanner	VEGindus	Las Vegas	LVI40.msg	yes	5	mod
+2435	LVC135	critter	Mirelurk in sewers maze	VEGruins	Special Vegas Battleground|Las Vegas	LVC135.msg	yes	5	mod
+2436	LVI41	item	Maze door	VEGruins	Special Vegas Battleground|Las Vegas	LVI41.msg	yes	8	mod
+2437	LVC55	critter	Haveck	VEGruins,VEGsign,VEGstrip	Special Vegas Battleground|Las Vegas	LVC55.MSG	yes	5	mod
+2438	LVC128	critter	Deuter	VEGruins	Special Vegas Battleground|Las Vegas	LVC128.msg	yes	5	mod
+2439	LVI42	item	Dude's weapons	VEGruins	Special Vegas Battleground|Las Vegas	LVI42.msg	yes	5	mod
+2440	LVI43	item	Deuter treasure door	VEGruins	Special Vegas Battleground|Las Vegas		yes	8	mod
+2441	LVC92	critter	Sewer ghoul	VEGruins	Special Vegas Battleground|Las Vegas	LVC92.MSG	yes	5	mod
+2442	LVC54	critter	Conner	VEGsign	Las Vegas	LVC54.MSG	yes	5	mod
+2443	LVI44	item	Titus's computer	VEGsign	Las Vegas	LVI44.msg	yes	1	mod
+2444	LVI45	item	Train to Vegas	VEGindus	Las Vegas		yes	0	mod
+2445	LVC124	critter	Vegas Super Mutant	VEGcasin,VEGindus,VEGruins,VEGsign,VEGstrip	Las Vegas|Special Vegas Battleground	LVC124.msg	yes	5	mod
+2446	LVC136	critter	El Hombre Gordo guard	VEGstrip	Las Vegas	LVC136.msg	yes	5	mod
+2447	LVI46	item	El Hombre Gordo staff door	VEGstrip	Las Vegas		yes	10	mod
+2448	LVI47	item	Star Bar Dor	VEGstrip	Las Vegas		yes	10	mod
+2449	LVI48	item	Reynald Locker	VEGstrip	Las Vegas		yes	3	mod
+2450	LVI49	item	Duke's Warehouse Rear Door	VEGindus	Las Vegas		yes	10	mod
+2451	LVC69a	critter	Duke Guards	VEGindus	Las Vegas		yes	5	mod
+2452	LVI50	critter	LV Battle Turret	VEGruins	Special Vegas Battleground|Las Vegas		yes	2	mod
+2453	LVC137	critter	Vegas Battle Participant	VEGruins	Special Vegas Battleground|Las Vegas	LVC137.msg	yes	5	mod
+2454	VLTI5	item	Cassidy's Medical Table	ELKvault	Shelter		yes	0	mod
+2455	LVC7a	unknown	Dead Dirk				no	1	mod
+2456	LVC88	critter	Las Vegas Pimp	VEGcasin,VEGindus,VEGsign,VEGstrip	Las Vegas	LVC88.msg	yes	5	mod
+2457	LVC87	critter	Las Vegas Dealer	VEGcasin,VEGindus,VEGsign,VEGstrip	Las Vegas	LVC87.msg	yes	5	mod
+2458	LVC96	critter	Las Vegas Prostitute	VEGcasin,VEGindus,VEGsign,VEGstrip	Las Vegas	LVC96.msg	yes	5	mod
+2459	LVI51	item	Muerte Legion back door	VEGsign	Las Vegas		yes	10	mod
+2460	LVC117	critter	Stevie Bolter	VEGindus	Las Vegas	LVC117.msg	yes	10	mod
+2461	LVC138	critter	Stevie Bolter thug	VEGindus	Las Vegas	LVC138.msg	yes	3	mod
+2462	LVC127	critter	Lobster	VEGcasin	Las Vegas	LVC127.msg	yes	10	mod
+2463	LVC70	critter	BoS Agent	VEGstrip	Las Vegas	LVC70.msg	yes	5	mod
+2464	LVC76	critter	Las Estrellas Bouncers	VEGcasin	Las Vegas	LVC76.msg	yes	5	mod
+2465	LVI12a	item	Las Estrellas Stage Door	VEGcasin	Las Vegas		yes	10	mod
+2466	LVI52	item	Chosen One's safehouse door	VEGindus	Las Vegas	LVI52.msg	yes	10	mod
+2467	LVI53	item	Servitors Vats of Goo	VEGsign	Las Vegas	LVI53.msg	yes	5	mod
+2468	LVC139	critter	Gun Shop Merchant	VEGstrip	Las Vegas	LVC139.msg	yes	5	mod
+2469	LVI54	item	Gun Shop Stock box	VEGstrip	Las Vegas		yes	1	mod
+2470	LVC24p	critter	Daddy May's prostitute	VEGcasin	Las Vegas	LVC24p.msg	yes	2	mod
+2471	LVC114	critter	Ant	VEGindus	Las Vegas	LVC114.msg	yes	5	mod
+2472	LVC43	critter	Las Vegas Fighting Boxer	VEGcasin	Las Vegas	LVC43.msg	yes	10	mod
+2473	LVC30	critter	Dame Sullavich	VEGcasin	Las Vegas	LVC30.msg	yes	10	mod
+2474	LVC43a	critter	Las Vegas Boxer	VEGcasin	Las Vegas		yes	5	mod
+2475	LVC31	critter	Andreas Sullavich	VEGcasin	Las Vegas	LVC31.msg	yes	5	mod
+2476	LVC44	critter	Boxing Spectator	VEGcasin	Las Vegas	LVC44.msg	yes	5	mod
+2477	LVC104	critter	Sandro Sullavich	VEGcasin	Las Vegas	LVC104.msg	yes	5	mod
+2478	LVI55	item	Sullavich Stock box	VEGcasin	Las Vegas		yes	1	mod
+2479	LVC42	critter	Sullavich guard	VEGcasin	Las Vegas	LVC42.msg	yes	2	mod
+2480	LVC140	critter	Velvis guard	VEGcasin	Las Vegas	LVC140.msg	yes	2	mod
+2481	LVI56	item	Sullavich locked door	VEGcasin	Las Vegas		yes	10	mod
+2482	LVI57	item	Servitors Inner area door	VEGsign	Las Vegas		yes	10	mod
+2483	LVC141	critter	Dirk guard	VEGcasin	Las Vegas	LVC141.msg	yes	5	mod
+2484	LVI58	item	Secret door to fighting ring	VEGindus	Las Vegas		yes	1	mod
+2485	LVC36	critter	Maggio Estrade	VEGindus	Las Vegas	LVC36.msg	yes	20	mod
+2486	LVC142	critter	Secret Fighting Ring Fighter	VEGindus	Las Vegas	LVC142.msg	yes	5	mod
+2487	LVI59	item	Storage box during fight	VEGindus	Las Vegas		yes	0	mod
+2488	LVC71	critter	Fighting Ring Spectator	VEGindus	Las Vegas	LVC71.msg	yes	5	mod
+2489	LVI60	item	Red Angels Treasure Trove	VEGruins	Special Vegas Battleground|Las Vegas		yes	0	mod
+2490	LVI61	item	Fighting ring cage door	VEGindus	Las Vegas		yes	10	mod
+2491	LVC143	critter	Fighting dogs in cage	VEGindus	Las Vegas		yes	1	mod
+2492	LVC32	critter	Manny Sullavich	VEGcasin	Las Vegas	LVC32.MSG	yes	5	mod
+2493	LVC125	critter	Cook at fighting ring	VEGindus	Las Vegas	LVC125.msg	yes	5	mod
+2494	NCRS14	spatial	NCR15 Elevator L2-L3	NCRvault	NCR 15		yes	0	mod
+2495	NCRI31	item	Wounded kid	NCRbattl	NCR 15	NCRI31.msg	yes	0	mod
+2496	LVC100	critter	Titus Brown Guard	VEGsign	Las Vegas	LVC100.msg	yes	5	mod
+2497	LVI62	item	Safe in Las Estrellas	VEGcasin	Las Vegas	LVI62.msg	yes	10	mod
+2498	LVI63	item	Dirty Dirk's safe	VEGcasin	Las Vegas		yes	10	mod
+2499	LVI64	item	Las Estrellas Slot machine	VEGcasin	Las Vegas	LVI64.msg	yes	10	mod
+2500	LVI65	item	Junkjacker Den Door	VEGjunkj	Vegas Junkjacker Den		yes	10	mod
+2501	MORC14m	critter	Mobster support in Radiocity	RADcity	Radio Station		yes	10	mod
+2502	cafec8	critter	Tygernoot in cafe	SPECcafe	Special Cafe	CAFEC8.msg	yes	10	mod
+2503	cafem1	map	Cafe of Fulfilled Dreams	SPECcafe	Special Cafe	cafem1.msg	yes	0	mod
+2504	cafei1	item	Cafe gravestone for past members	SPECcafe	Special Cafe	cafei1.msg	yes	1	mod
+2505	CEDC76	critter	Anderson's guard	CEDbase	Cedar City	CEDC76.msg	yes	5	mod
+2506	V22s5	spatial	V22 maintenance elevator	KHAexcav,V22lv1_3	Khans|Vault 22		yes	5	mod
+2507	mrndc28	unknown	RE Mutant near Red Sands			MRNDC28.MSG	no	1	mod
+2508	mrndc11	unknown	RE Vermillion soldier near Red Sands			MRNDC11.MSG	no	1	mod
+2509	mrndc54	unknown	RE dead BoS scout near Red Sands			mrndc54.msg	no	1	mod
+2510	mrndc55	unknown	RE Sentry Bot near Red Sands			mrndc55.msg	no	1	mod
+2511	mrndc35	unknown	RE JunkJackers near Las Vegas			mrndc35.msg	no	1	mod
+2512	mrndc36	unknown	RE Muerte Legion slavers near Las Vegas			mrndc36.msg	no	1	mod
+2513	CEDC77	critter	Cedar City Slums Prisoner	CEDbase	Cedar City	CEDC77.msg	yes	1	mod
+2514	mrndc24	unknown	RE special robber encounter			MRNDC24.MSG	no	4	mod
+2515	mrndc17	unknown	RE NCR Scout or Ranger			mrndc17.msg	no	4	mod
+2516	mrndc56	unknown	RE NCR scavenger			mrndc56.msg	no	4	mod
+2517	mrndc57	unknown	One-time mutant patrol in Khans encounters				no	4	mod
+2518	mrndc6	unknown	Khans in random encounters			mrndc6.msg	no	4	mod
+2519	mrndc58	unknown	Fake Khans in random encounters			mrndc58.msg	no	4	mod
+2520	mrndc59	unknown	Groom Lake militia in random encounters			mrndc59.msg	no	4	mod
+2521	mrndc60	unknown	Groom Lake militia dog in random encounters				no	4	mod
+2522	mrndc61	unknown	Cedar City squatter in random encounters			mrndc61.msg	no	4	mod
+2523	elkoi20	unknown	Elko, Moby, used for shoveling brahmin poo				no	0	mod
+2524	WENDS15	spatial	Wendover Elevator	WENairfi	Wendover		yes	4	mod
+2525	LVS13	spatial	LV Titus Elevator	VEGsign	Las Vegas		yes	4	mod
+2526	NCRS15	spatial	NCR15 Elevator	NCRold,NCRvault	NCR 15		yes	4	mod
+	gl_ammopa	global					yes		mod, not in scripts.lst
+	gl_encounter	global					yes		mod, not in scripts.lst
+	gl_fo_farm	global					yes		mod, not in scripts.lst
+	gl_mentats	global					yes		mod, not in scripts.lst
+	gl_morrowbomb	global					yes		mod, not in scripts.lst
+	gl_mutantsrising	global					yes		mod, not in scripts.lst
+	gl_opendoors	global					yes		mod, not in scripts.lst
+	gl_Tesla_Lance_Glow	global					yes		mod, not in scripts.lst
+	gl_toothache	global					yes		mod, not in scripts.lst
+	gl_weapon_reload	global					yes		mod, not in scripts.lst
+	glaimwep	global					yes		mod, not in scripts.lst
+	glhealit	global					yes		mod, not in scripts.lst
+	glhmcrit	global					yes		mod, not in scripts.lst
+	glhmdmg	global					yes		mod, not in scripts.lst
+	glkeys	global					yes		mod, not in scripts.lst
+	glmovies	global					yes		mod, not in scripts.lst
+	glperks	global					yes		mod, not in scripts.lst
+	glvrax	global					yes		mod, not in scripts.lst
+	GROOMI36a	unknown					no		mod, not in scripts.lst
+	GROOMI36b	unknown					no		mod, not in scripts.lst
+	GROOMI36c	unknown					no		mod, not in scripts.lst
+	SKRAPM2	unknown				SKRAPM2.msg	no		mod, not in scripts.lst
+	Vegasm1	unknown					no		mod, not in scripts.lst
+	Vegasm2	unknown					no		mod, not in scripts.lst
+	Vegasm3	unknown					no		mod, not in scripts.lst
+	Vegasm4	unknown					no		mod, not in scripts.lst
+	Vegasm5	unknown					no		mod, not in scripts.lst
+	Vegasm6	unknown				Vegasm6.msg	no		mod, not in scripts.lst
+	Vegasm7	unknown					no		mod, not in scripts.lst
+	VLTC6	unknown					no		mod, not in scripts.lst
+	VLTC7	unknown					no		mod, not in scripts.lst
+	VLTC8	unknown					no		mod, not in scripts.lst
+	WENDCI5	unknown					no		mod, not in scripts.lst

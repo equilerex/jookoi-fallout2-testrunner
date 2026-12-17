@@ -1,0 +1,30 @@
+{
+  "isolated": true,
+  "name": "Fork probe: empty desert map, one armed enemy at 2 HP, certain hits. One punch ends it; nobody else is there to join",
+  "start": {
+    "character": 1,
+    "setup": {
+      "heal": true,
+      "script": [
+        "variable a; variable w;",
+        "set_hit_chance_max(100); set_base_hit_chance_mod(100, 100);",
+        "a := create_object_sid(16777246, tile_num(dude_obj) + 3, elevation(dude_obj), -1);",
+        "w := create_object_sid(236, 0, 0, -1); add_obj_to_inven(a, w);",
+        "w := create_object_sid(280, 0, 0, -1); add_obj_to_inven(a, w);",
+        "critter_add_trait(a, 1, 6, 1);",
+        "critter_dmg(a, get_critter_stat(a, 35) - 2, 0);",
+        "attack_setup(a, dude_obj);"
+      ]
+    },
+    "map": "DESERT2.MAP"
+  },
+  "steps": [
+    {
+      "do": "fight",
+      "sturdy": true,
+      "limits": {
+        "maxTurns": 3
+      }
+    }
+  ]
+}

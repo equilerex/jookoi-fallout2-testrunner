@@ -1,0 +1,12 @@
+// S1-08: intface_redraw with an argument is accepted by sfall, a fatal script error on stock CE.
+// The test passes when the script is still running after the calls.
+#include "test_utils.h"
+#include "sfall.h"
+
+procedure start begin
+   display_msg("Testing S1-08 intface_redraw...");
+   intface_redraw;
+   interface_redraw_all;
+   call assertTrue("still running after intface_redraw(-1)", true);
+   call report_test_results("s1_08_intface_redraw");
+end

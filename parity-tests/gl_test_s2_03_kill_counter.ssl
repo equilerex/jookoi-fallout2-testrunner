@@ -1,0 +1,21 @@
+// S2-03: get_kill_counter and mod_kill_counter. Stock CE has neither opcode.
+// sfall: a kill type outside the table reads 0, mod_kill_counter adds the given amount.
+#include "test_utils.h"
+#include "sfall.h"
+
+procedure start begin
+   variable before;
+   display_msg("Testing S2-03 kill counters...");
+
+   before := get_kill_counter(0);
+   mod_kill_counter(0, 5);
+   call assertEquals("counter after +5", get_kill_counter(0), before + 5);
+   mod_kill_counter(0, -5);
+   call assertEquals("counter back after -5", get_kill_counter(0), before);
+
+   call assertEquals("kill type out of range reads 0", get_kill_counter(100), 0);
+   mod_kill_counter(100, 1);
+   call assertEquals("kill type out of range stays 0", get_kill_counter(100), 0);
+
+   call report_test_results("s2_03_kill_counter");
+end

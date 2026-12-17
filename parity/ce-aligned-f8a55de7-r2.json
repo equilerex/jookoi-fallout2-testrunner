@@ -1,0 +1,453 @@
+{
+ "label": "ce-aligned-f8a55de7-r2",
+ "date": "2026-12-17T05:14:38.532Z",
+ "engine": "13413376",
+ "tests": {
+  "gl_test_selectable_perks_manual": {
+   "outcome": "manual"
+  },
+  "gl_test_xp_table_manual": {
+   "outcome": "manual"
+  },
+  "Test0": {
+   "outcome": "manual"
+  },
+  "gl_adjustrads": {
+   "outcome": "pass",
+   "suites": [
+    "hook_adjustrads 9/9"
+   ],
+   "notes": [],
+   "key": "61706d7c31ac"
+  },
+  "gl_terrain_name": {
+   "outcome": "pass",
+   "suites": [
+    "terrain_name 11/11"
+   ],
+   "notes": [],
+   "key": "81b936ad9ceb"
+  },
+  "gl_test_add_extra_msg_file": {
+   "outcome": "fail",
+   "suites": [
+    "add_extra_msg_file 4/7"
+   ],
+   "notes": [
+    "FAIL \"auto id is not load error\": -2 == -2",
+    "Assertion failed \"auto id lower bound\": is not true",
+    "FAIL \"auto message\": Error != auto extra msg"
+   ],
+   "key": "1e6478fa385a"
+  },
+  "gl_test_arrays": {
+   "outcome": "pass",
+   "suites": [
+    "arrays 102/102"
+   ],
+   "notes": [],
+   "key": "bca07feee838"
+  },
+  "gl_test_combat_inventory_misc": {
+   "outcome": "pass",
+   "suites": [
+    "combat_inventory_misc 10/10"
+   ],
+   "notes": [],
+   "key": "74b1a59a6e1d"
+  },
+  "gl_test_critter_skill_mods": {
+   "outcome": "pass",
+   "suites": [
+    "critter skill mods 11/11"
+   ],
+   "notes": [],
+   "key": "730d289a597c"
+  },
+  "gl_test_fake_perks": {
+   "outcome": "pass",
+   "suites": [
+    "fake perks 8/8"
+   ],
+   "notes": [],
+   "key": "25b5bfe02619"
+  },
+  "gl_test_iface_tag": {
+   "outcome": "pass",
+   "suites": [
+    "iface_tag 26/26"
+   ],
+   "notes": [],
+   "key": "09db9ca71316"
+  },
+  "gl_test_ini": {
+   "outcome": "fail",
+   "suites": [
+    "ini 42/45"
+   ],
+   "notes": [
+    "FAIL \"TC8 get_ini_config_db size\": -1 != 2",
+    "Assertion failed \"TC8 get_ini_config ValidSection\": is not true",
+    "FAIL \"TC8 get_ini_config_db ValidValue\": 0 != ValidValue"
+   ],
+   "key": "7ad72964bd82"
+  },
+  "gl_test_inventory": {
+   "outcome": "fail",
+   "suites": [
+    "inventory 7/9"
+   ],
+   "notes": [
+    "FAIL \"single carried object count\": 2 != 1",
+    "FAIL \"merged stack matches replacement object pointer\": 3 != 2"
+   ],
+   "key": "70bf223f9fb4"
+  },
+  "gl_test_map_rest": {
+   "outcome": "pass",
+   "suites": [
+    "map rest overrides 19/19"
+   ],
+   "notes": [],
+   "key": "5139d7d58b6e"
+  },
+  "gl_test_math": {
+   "outcome": "pass",
+   "suites": [
+    "math 51/51"
+   ],
+   "notes": [],
+   "key": "827d17171f40"
+  },
+  "gl_test_metarule_exists": {
+   "outcome": "pass",
+   "suites": [
+    "metarule_exist 8/8"
+   ],
+   "notes": [],
+   "key": "5069e1daafbe"
+  },
+  "gl_test_misc": {
+   "outcome": "pass",
+   "suites": [
+    "misc 2/2"
+   ],
+   "notes": [],
+   "key": "3ae90913e814"
+  },
+  "gl_test_npc_level": {
+   "outcome": "fail",
+   "suites": [
+    "npc_level 274/360"
+   ],
+   "notes": [
+    "FAIL \"absent increments did not alter initial level\": -1 != 0",
+    "FAIL \"case-insensitive name lookup\": -1 != 0",
+    "FAIL \"exact level after stage 0\": -1 != 1",
+    "FAIL \"name lookup after stage 0\": -1 != 1",
+    "FAIL \"bonus stat 0:204\": 43 != 50",
+    "FAIL \"bonus stat 0:212\": 5 != 0"
+   ],
+   "key": "397a2a28ffa3"
+  },
+  "gl_test_pipboy_available": {
+   "outcome": "pass",
+   "suites": [
+    "pipboy_available 6/6"
+   ],
+   "notes": [],
+   "key": "68913c22dd72"
+  },
+  "gl_test_reg_anim_callback": {
+   "outcome": "pass",
+   "suites": [
+    "reg_anim_callback 5/5"
+   ],
+   "notes": [],
+   "key": "45b046cbaf18"
+  },
+  "gl_test_s1_01_init_hook": {
+   "outcome": "pass",
+   "suites": [
+    "s1_01_init_hook 1/1"
+   ],
+   "notes": [],
+   "key": "7b897561157b"
+  },
+  "gl_test_s1_04_var_range": {
+   "outcome": "fail",
+   "suites": [
+    "s1_04_var_range 1/2"
+   ],
+   "notes": [
+    "FAIL \"map_var out of range\": -1 != 0"
+   ],
+   "key": "783470e9e419"
+  },
+  "gl_test_s1_08_intface_redraw": {
+   "outcome": "pass",
+   "suites": [
+    "s1_08_intface_redraw 1/1"
+   ],
+   "notes": [],
+   "key": "69508f4e8adb"
+  },
+  "gl_test_s1_09_ini_length": {
+   "outcome": "pass",
+   "suites": [
+    "s1_09_ini_length 1/1"
+   ],
+   "notes": [],
+   "key": "7064a513a2e1"
+  },
+  "gl_test_s2_01_vfs": {
+   "outcome": "pass",
+   "suites": [
+    "s2_01_vfs 12/12"
+   ],
+   "notes": [],
+   "key": "6dba89f5e472"
+  },
+  "gl_test_s2_03_kill_counter": {
+   "outcome": "pass",
+   "suites": [
+    "s2_03_kill_counter 4/4"
+   ],
+   "notes": [],
+   "key": "156925c35970"
+  },
+  "gl_test_s2_04_clear_selectable_perks": {
+   "outcome": "pass",
+   "suites": [
+    "s2_04_clear_selectable_perks 1/1"
+   ],
+   "notes": [],
+   "key": "be16fe60ac6b"
+  },
+  "gl_test_s2_07_fake_traits": {
+   "outcome": "pass",
+   "suites": [
+    "s2_07_fake_traits 4/4"
+   ],
+   "notes": [],
+   "key": "22191cfcd7e7"
+  },
+  "gl_test_script_manipulation": {
+   "outcome": "fail",
+   "suites": [
+    "script_manipulation 8/10"
+   ],
+   "notes": [
+    "FAIL \"set_script normal map_enter global\": 0 != 22",
+    "FAIL \"set_script no map_enter map_enter global\": 0 != 11"
+   ],
+   "key": "de588277b659"
+  },
+  "gl_test_set_self": {
+   "outcome": "pass",
+   "suites": [
+    "set_self 6/6"
+   ],
+   "notes": [],
+   "key": "46d31f197b67"
+  },
+  "gl_test_sfall_global_float": {
+   "outcome": "pass",
+   "suites": [
+    "get_sfall_global_float 6/6"
+   ],
+   "notes": [],
+   "key": "59fcb5013370"
+  },
+  "gl_test_skill_max": {
+   "outcome": "fail",
+   "suites": [
+    "set_skill_max 2/4"
+   ],
+   "notes": [
+    "FAIL \"skill raised to vanilla cap\": 0 != 300",
+    "FAIL \"existing skill clamped to 200\": 0 != 200"
+   ],
+   "key": "f64bdfd045ca"
+  },
+  "gl_test_sprintf": {
+   "outcome": "pass",
+   "suites": [
+    "sprintf 36/36"
+   ],
+   "notes": [],
+   "key": "e9c4b5f252d6"
+  },
+  "gl_test_stat_bounds": {
+   "outcome": "pass",
+   "suites": [
+    "stat min/max 17/17"
+   ],
+   "notes": [],
+   "key": "930ae7f14121"
+  },
+  "gl_test_stats": {
+   "outcome": "fail",
+   "suites": [
+    "stats 27/32"
+   ],
+   "notes": [],
+   "key": "29251ceb7aff"
+  },
+  "gl_test_tile_path": {
+   "outcome": "pass",
+   "suites": [
+    "tile_path 22/22"
+   ],
+   "notes": [],
+   "key": "725025da2743"
+  },
+  "gl_test_unique_id": {
+   "outcome": "pass",
+   "suites": [
+    "unique_id 16/16"
+   ],
+   "notes": [],
+   "key": "59c4ed74df25"
+  },
+  "gl_refresh_pc_art": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "2b9261f133ba"
+  },
+  "gl_test_create_spatial": {
+   "outcome": "aborted",
+   "notes": [
+    "started, never finished"
+   ],
+   "key": "992dd47fc466"
+  },
+  "gl_test_expanded_worldmap": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "562259f8335e"
+  },
+  "gl_test_message_box": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "fb692283b77e"
+  },
+  "gl_test_reg_anim_combat_check": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "a7a87d7fb0a8"
+  },
+  "gl_test_selectable_perks": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "2e10d9b8dd94"
+  },
+  "gl_test_sfall_sound": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "21b1553f94f1"
+  },
+  "gl_test_unwield_slot": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "1b98fbbb1e28"
+  },
+  "gl_test_worldmap": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "a8ea823d41d6"
+  },
+  "gl_afterhitroll": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "31fa8eff5d89"
+  },
+  "gl_ammocost": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "ed8df2c77a15"
+  },
+  "gl_calcapcost": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "27ce1e134823"
+  },
+  "gl_combatturn": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "0f89ec779672"
+  },
+  "gl_descriptionobj": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "c91367960271"
+  },
+  "gl_encounter": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "0deb89d3f599"
+  },
+  "gl_hook_item_compat": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "caaa19bf761e"
+  },
+  "gl_hook_test": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "cbc51d0e9a34"
+  },
+  "gl_inventorymove": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "bc877f40d975"
+  },
+  "gl_itemdamage": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "f2b442c886ee"
+  },
+  "gl_movecost": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "038ce9478532"
+  },
+  "gl_object_data_attack": {
+   "outcome": "aborted",
+   "notes": [
+    "started, never finished"
+   ],
+   "key": "2fdad70f529b"
+  },
+  "gl_ondeath": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "cdff0c508f1c"
+  },
+  "gl_resttimer": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "27e1e576c3eb"
+  },
+  "gl_steal": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "0bc74472a2b8"
+  },
+  "gl_useanimobj": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "fb2e1306050a"
+  },
+  "gl_useskill": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "f99110c43f48"
+  },
+  "gl_withinperception": {
+   "outcome": "no-result",
+   "notes": [],
+   "key": "e20715fcc217"
+  }
+ }
+}

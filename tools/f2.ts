@@ -1,0 +1,859 @@
+#!/usr/bin/env node
+// Start the game, put the player somewhere, and drive it one command at a time.
+// `start` leaves a session process running, the other commands talk to it.
+// Usage: node tools/f2.ts help
+
+import './profile.ts';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+import { render, writeDigest } from './digest.ts';
+import { addFinding } from './findings.ts';
+import type { Answer, Ask } from './play.ts';
+import { jumpsWithoutSayingSo, runSpec, type Spec } from './spec.ts';
+import { crawl, defaultVerbs, verbs } from './crawl.ts';
+import { sweep } from './sweep.ts';
+
+const help = `node tools/f2.ts <command>
+  start [--map NAME.map] [--tile N] [--elevation E] [--character N]
+                       new game, then jump there. Without --tile: the map's entry point
+  goto --map NAME.map [--tile N] [--elevation E]
+  observe [--radius N] player and nearby objects. "at" is the point to click
+  click X Y [--right]  left click, or right click to switch the cursor
+  drag X1 Y1 X2 Y2     hold the left button from one point to another (inventory, loot, steal)
+  key K                one character, or space, enter, esc, up, down, left, right
+  center TILE          scroll the view
+  screenshot FILE.png  path relative to the game folder
+  wait SECONDS         collect what the game says
+  point TILE [--beside yes]  screen point of a hex
+  setup FILE.json      items, variables, experience for the character (see USAGE.md)
+  run SPEC.json [--keep yes]   run a test spec, starting the game if needed
+  sweep [--minutes N] [--targets N] [--fight no]  try everything on this map
+  crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--seed N] [--keep yes]
+                       [--stay yes] keep exploring this map until the time limit, without repeating interactions
+  status              current CE heartbeat, screen, action and latest telemetry
+  monitor [--seconds N] poll status during a run; print only progress changes and heartbeat checks
+                       chaos monkey over several maps. Verbs: talk use items heal walk maps fight, skills sneak lockpick
+                       steal traps firstaid doctor science repair. Default talk use items walk maps. Report: crawl.report.json
+  stop
+
+start also takes --setup FILE.json and --speed PERCENT (100 to 1000, default
+1000 or "speed" in f2.local.json; 100 for watching), and --window shown|hidden
+(default shown, in the background, or "window" in f2.local.json).
+  speed PERCENT        change it while running
+  save NAME            checkpoint. Only while walking around: not in combat or dialog
+  load NAME            back to a checkpoint. "start --checkpoint NAME" starts from one.
+                       Warns if the mod or engine changed since it was saved
+  (digest of a session: node tools/digest.ts [latest|FOLDER]. Written by run and at session end)
+  saves [--all yes]    milestones (saves made by a spec "save" step) and whether they are stale
+
+Game folder: --game-dir, F2_GAME_DIR, a profile (--profile NAME, F2_PROFILE, "profiles" in f2.local.json, see tools/profile.ts), or "gameDir" in f2.local.json.
+f2.local.json may also set "engineExe" (copied into the game folder on start)
+and "compiler" (compile.exe, needed for setup).`;
+
+const root = path.resolve(import.meta.dirname, '..');
+// One live session per game folder: agents that set F2_GAME_DIR do not take over each other's game.
+const sessionFile = path.join(root, `.f2-session${process.env.F2_GAME_DIR ? `-${path.basename(process.env.F2_GAME_DIR)}` : ''}.json`);
+const keyCodes: Record<string, number> = { f6: 320, f7: 321, space: 32, enter: 13, esc: 27, up: 328, down: 336, left: 331, right: 333 };
+const feedTypes = new Set(['monitor', 'float', 'popup', 'dialog', 'event', 'error', 'crash']);
+// Engine debug lines worth showing. The rest only goes to the session record.
+const issuePattern = /error|fatal|exception|can't find|cannot|could not|unable|invalid/i;
+const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+type Message = { type: string; [field: string]: any };
+type Request = { command: string; arguments: string[]; options: Record<string, string> };
+
+// What a save depends on: the mod's scripts, maps and protos, and the engine. Content, not times.
+function modFingerprint(gameDir: string) {
+  const hash = createHash('sha1');
+  const visit = (folder: string) => {
+    if (!fs.existsSync(folder)) return;
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(folder, entry.name);
+      if (entry.isDirectory()) visit(full);
+      else hash.update(path.relative(gameDir, full)).update(fs.readFileSync(full));
+    }
+  };
+  const mods = path.join(gameDir, 'mods');
+  if (fs.existsSync(mods)) {
+    for (const folder of fs.readdirSync(mods, { withFileTypes: true })) {
+      if (folder.isDirectory()) for (const part of ['scripts', 'MAPS', 'maps', 'proto']) visit(path.join(mods, folder.name, part));
+    }
+  }
+  return hash.digest('hex').slice(0, 12);
+}
+
+function engineFingerprint(gameDir: string) {
+  const file = path.join(gameDir, 'fallout2-ce.exe');
+  return fs.existsSync(file) ? `${fs.statSync(file).size}` : 'unknown';
+}
+
+function readManifest(file: string) {
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
+}
+
+// Reasons a milestone may no longer match the game it is loaded into. Empty means fine.
+function staleness(gameDir: string, manifestPath: string) {
+  const manifest = readManifest(manifestPath);
+  if (!manifest) return ['no manifest, cannot tell if the mod or engine changed since this save'];
+  const reasons: string[] = [];
+  if (manifest.mod !== modFingerprint(gameDir)) {
+    reasons.push(`mod scripts or maps changed since it was saved, the save still holds the old maps. Refresh: ${manifest.spec ? `node tools/f2.ts run ${manifest.spec}` : 'run the route that made it again'}`);
+  }
+  if (manifest.engine !== engineFingerprint(gameDir)) reasons.push('the engine build changed since it was saved');
+  return reasons;
+}
+
+function parse(argv: string[]): Request {
+  const [command = 'help', ...rest] = argv;
+  const request: Request = { command, arguments: [], options: {} };
+  for (let index = 0; index < rest.length; index++) {
+    if (!rest[index].startsWith('--')) request.arguments.push(rest[index]);
+    else if (rest[index] === '--right') request.options.right = 'yes';
+    else request.options[rest[index].slice(2)] = rest[++index] ?? '';
+  }
+  return request;
+}
+
+function gameSettings(options: Record<string, string>) {
+  const localFile = path.join(root, 'f2.local.json');
+  const local = fs.existsSync(localFile) ? JSON.parse(fs.readFileSync(localFile, 'utf8')) : {};
+  const gameDir = options['game-dir'] ?? process.env.F2_GAME_DIR ?? local.gameDir;
+  if (!gameDir) throw new Error('no game folder: use --game-dir, F2_GAME_DIR or f2.local.json');
+  // What one game folder needs, such as a slower speed for a mod that stalls when sped up.
+  const folderFile = path.resolve(root, gameDir, 'f2-defaults.json');
+  const folder = fs.existsSync(folderFile) ? JSON.parse(fs.readFileSync(folderFile, 'utf8')) : {};
+  return {
+    gameDir: path.resolve(root, gameDir),
+    // A run folder can pin its engine ("engineExe" in f2-defaults.json, relative to the folder), so a build someone else makes in the fork does not change its results.
+    // --engine or F2_ENGINE_EXE picks one build for this start, then the folder pin, then f2.local.json.
+    engineExe: options.engine ?? process.env.F2_ENGINE_EXE ? path.resolve(root, options.engine ?? process.env.F2_ENGINE_EXE!) : folder.engineExe ? path.resolve(root, gameDir, folder.engineExe) : local.engineExe ? path.resolve(root, local.engineExe) : undefined,
+    compiler: local.compiler ? path.resolve(root, local.compiler) : undefined,
+    speed: Number(options.speed ?? folder.speed ?? local.speed ?? 1000),
+    // Probes cause errors on purpose and set F2_FINDINGS so the lasting list stays clean.
+    findingsFile: process.env.F2_FINDINGS ?? (folder.findings ? path.resolve(root, gameDir, folder.findings) : undefined),
+    windowMode: String(options.window ?? local.window ?? 'shown'),
+  };
+}
+
+// ---- session process ----
+
+async function serve(request: Request) {
+  const { gameDir, engineExe, compiler, speed, windowMode } = gameSettings(request.options);
+  const gameExe = path.join(gameDir, 'fallout2-ce.exe');
+  if (engineExe && fs.existsSync(engineExe)) fs.copyFileSync(engineExe, gameExe);
+
+  // Records stay with the game copy, never in the repository.
+  const runDir = path.join(gameDir, 'f2-sessions', new Date().toISOString().replace(/[:.]/g, '-'));
+  fs.mkdirSync(runDir, { recursive: true });
+  const recordFile = path.join(runDir, 'session.jsonl');
+  const record = (entry: object) => fs.appendFileSync(recordFile, JSON.stringify({ time: new Date().toISOString(), ...entry }) + '\n');
+
+  let agent: net.Socket | undefined;
+  let game: ChildProcess | undefined;
+  let screen = 'starting';
+  let lastHeard = Date.now();
+  let timeoutFailure = false;
+  let lastHeartbeatAt = Date.now();
+  let lastProgressAt = Date.now();
+  let lastHeartbeatRecordAt = 0;
+  let heartbeatCount = 0;
+  let lastScreenChangeAt = Date.now();
+  let lastIntent = '';
+  let lastIntentAt = '';
+  let lastTelemetry: { at: string; type: string; name?: string; detail?: string } | undefined;
+  let lastActionDone: { at: string; reason?: string; from?: number; tile?: number } | undefined;
+  let ended = '';
+  const inbox: Message[] = [];
+  let feed: Message[] = [];
+  // What was about to be done, written down first. The last few make the steps of a finding.
+  const trail: string[] = [];
+  const scriptErrorFindings = new Set<string>();
+  let view: Message | undefined;
+  let dialog: Message | undefined;
+  const intend = (text: string) => {
+    lastIntent = text;
+    lastIntentAt = new Date().toISOString();
+    record({ intent: text });
+    trail.push(text);
+    if (trail.length > 8) trail.shift();
+  };
+  const finding = (message: string) => addFinding({ message, map: view?.map ?? 'start', steps: trail, session: path.basename(runDir) }, gameSettings(request.options).findingsFile);
+
+  // An execution error names its script on the following line.
+  let unnamedError = '';
+  const onMessage = (message: Message) => {
+    lastHeard = Date.now();
+    if (message.type === 'heartbeat') {
+      const now = Date.now();
+      const changed = screen !== message.screen;
+      lastHeartbeatAt = now;
+      heartbeatCount++;
+      screen = message.screen;
+      if (changed) lastScreenChangeAt = now;
+      if (changed) lastProgressAt = now;
+      if (changed || now - lastHeartbeatRecordAt >= 5000) {
+        record({ heartbeat: { screen, ms: message.ms, count: heartbeatCount } });
+        lastHeartbeatRecordAt = now;
+      }
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const meaningfulEvent = message.type === 'event' && ['variable', 'door-opened', 'door-closed', 'combat-start', 'combat-end', 'attack', 'flee', 'crash', 'script_error', 'script_error_summary'].includes(message.name);
+    if (message.type === 'dialog' || meaningfulEvent) lastProgressAt = Date.now();
+    if (message.type === 'action-done') {
+      lastActionDone = { at: nowIso, reason: message.reason, from: message.from, tile: message.tile };
+      if (message.from !== undefined && message.tile !== undefined && message.from !== message.tile) lastProgressAt = Date.now();
+    }
+    if (['dialog', 'issue', 'error', 'crash', 'popup'].includes(message.type) || meaningfulEvent) {
+      lastTelemetry = {
+        at: nowIso,
+        type: message.type,
+        name: message.name,
+        detail: message.type === 'event'
+          ? [message.script, message.proc, message.id !== undefined ? `${message.id}=${message.to}` : undefined, message.tile !== undefined ? `tile ${message.tile}` : undefined].filter(Boolean).join(' ')
+          : String(message.text ?? message.reply ?? '').slice(0, 100),
+      };
+    }
+    if (message.type === 'event' && (message.name === 'script_error' || message.name === 'script_error_summary')) {
+      const signature = `${message.script}|${message.offset}|${message.message}`;
+      if (message.name === 'script_error' && !scriptErrorFindings.has(signature)) {
+        scriptErrorFindings.add(signature);
+        const location = `${message.script}.${message.proc}+0x${Number(message.procOffset ?? 0).toString(16)} (bytecode 0x${Number(message.offset ?? 0).toString(16)}, opcode ${message.opcode})`;
+        message.findingId = finding(`${message.message} [${location}]`);
+      }
+    }
+    record({ received: message });
+    if (message.type === 'observe') view = message;
+    if (message.type === 'dialog') dialog = message;
+    if (feedTypes.has(message.type)) feed.push(message);
+    else if (message.type === 'log') {
+      if (unnamedError) {
+        finding(`${unnamedError} ${message.text.startsWith('Current script:') ? message.text.trim() : ''}`);
+        unnamedError = '';
+      }
+      if (issuePattern.test(message.text)) {
+        feed.push({ type: 'issue', text: message.text });
+        if (message.text.includes('Error during execution')) unnamedError = message.text.trim();
+        else finding(message.text);
+      }
+    } else inbox.push(message);
+    if (message.type === 'crash') finding(`crash: exception ${message.code}`);
+  };
+
+  const send = (command: object) => {
+    if (ended || !agent) throw new Error(ended || 'game not connected');
+    record({ sent: command });
+    agent.write(JSON.stringify(command) + '\n');
+  };
+  const captureTimeout = async (reason: string) => {
+    if (timeoutFailure) return undefined;
+    timeoutFailure = true;
+    const file = `f2-timeouts/timeout-${Date.now()}.png`;
+    let captured = false;
+    try {
+      fs.mkdirSync(path.dirname(path.join(gameDir, file)), { recursive: true });
+      send({ cmd: 'screenshot', file });
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline) {
+        const index = inbox.findIndex((message) => message.type === 'screenshot-done');
+        if (index >= 0) {
+          inbox.splice(index, 1);
+          captured = fs.existsSync(path.join(gameDir, file));
+          break;
+        }
+        await sleep(50);
+      }
+    } catch {}
+    record({ timeout: { reason, screenshot: captured ? file : undefined } });
+    finding(`runner timeout: ${reason}${captured ? ` (screenshot ${file})` : ' (screenshot unavailable)'}`);
+    return captured ? file : undefined;
+  };
+  const failTimeout = async (reason: string) => {
+    const screenshot = await captureTimeout(reason);
+    ended = `runner timeout: ${reason}${screenshot ? `; screenshot ${screenshot}` : ''}`;
+    game?.kill();
+    return ended;
+  };
+  const reply = async (type: string, seconds = type === 'action-done' ? 32 : 3): Promise<Message> => {
+    for (let attempt = 0; attempt < seconds * 20; attempt++) {
+      const index = inbox.findIndex((message) => message.type === type);
+      if (index >= 0) return inbox.splice(index, 1)[0];
+      const errorIndex = feed.findIndex((message) => message.type === 'error');
+      if (errorIndex >= 0) throw new Error(String(feed.splice(errorIndex, 1)[0].message ?? 'engine rejected command'));
+      if (ended) throw new Error(ended);
+      if (type === 'action-done' && Date.now() - lastHeartbeatAt > 3000) throw new Error(await failTimeout(`heartbeat stalled for ${Date.now() - lastHeartbeatAt} ms while waiting for click completion`));
+      await sleep(50);
+    }
+    throw new Error(await failTimeout(`no "${type}" from the game in ${seconds} s (screen ${screen})`));
+  };
+  const reach = async (wanted: string, seconds = 8) => {
+    for (let attempt = 0; attempt < seconds * 10 && screen !== wanted; attempt++) {
+      if (ended) throw new Error(ended);
+      await sleep(100);
+    }
+    if (screen !== wanted) throw new Error(await failTimeout(`never reached ${wanted}, screen is ${screen}`));
+  };
+  const press = async (code: number, wait: number) => {
+    send({ cmd: 'key', code });
+    await sleep(wait);
+  };
+
+  const observe = async (radius?: string) => {
+    send(radius ? { cmd: 'observe', radius: Number(radius) } : { cmd: 'observe' });
+    return reply('observe');
+  };
+
+  const teleport = async (options: Record<string, string>) => {
+    if (!options.map) throw new Error('--map is required');
+    send({ cmd: 'teleport', map: options.map, tile: Number(options.tile ?? -1), elevation: Number(options.elevation ?? 0) });
+    if (!(await reply('teleport')).ok) throw new Error(`cannot go to ${options.map}: unknown map, or not walking around (screen ${screen})`);
+    // Reached by a jump, not by playing: results from here are "patched".
+    patchedState = true;
+    record({ patched: { map: options.map, tile: options.tile, elevation: options.elevation } });
+    trail.length = 0;
+    intend(`jump to ${options.map}${options.tile ? ` tile ${options.tile}` : ''}`);
+    await sleep(2000);
+    return observe();
+  };
+
+  // Changes the character or the world by script. Test setup, marked in the record.
+  let setups = 0;
+  const applySetup = async (setup: any, options: Record<string, string> = {}) => {
+    if (!compiler) throw new Error('setup needs "compiler" in f2.local.json');
+    const lines: string[] = [];
+    for (const [pid, count = 1] of setup.items ?? []) {
+      lines.push(`item := create_object_sid(${Number(pid)}, 0, 0, -1);`, `add_mult_objs_to_inven(dude_obj, item, ${Number(count)});`);
+    }
+    for (const [variable, value] of Object.entries(setup.globals ?? {})) lines.push(`set_global_var(${Number(variable)}, ${Number(value)});`);
+    if (setup.experience) lines.push(`give_exp_points(${Number(setup.experience)});`);
+    if (setup.heal) lines.push('critter_heal(dude_obj, 9999);');
+    lines.push(...(setup.script ?? []), 'debug_msg("@eval 1 done");');
+
+    const name = `setup-${++setups}`;
+    // "declarations" go above the procedure: imports, exports, defines.
+    const declarations = (setup.declarations ?? []).map((line: string) => `${line}\n`).join('');
+    const source = `${declarations}procedure start;\nprocedure start begin\n   variable item;\n   ${lines.join('\n   ')}\nend\n`;
+    fs.writeFileSync(path.join(runDir, `${name}.ssl`), source);
+    try {
+      execFileSync(compiler, [`${name}.ssl`, '-o', `${name}.int`], { cwd: runDir, stdio: 'pipe', windowsHide: true });
+    } catch (error: any) {
+      throw new Error(`setup script does not compile: ${error.stdout}`);
+    }
+    send({ cmd: 'eval', file: path.relative(gameDir, path.join(runDir, `${name}.int`)).replaceAll('\\', '/') });
+    if (!(await reply('eval-done')).ran) throw new Error('setup did not run');
+    // A read-only script (looking things up) does not change the game, so it is not a patch.
+    if (!options.readonly) {
+      patchedState = true;
+      record({ patched: { setup } });
+    }
+    return { setup: 'done' };
+  };
+
+  // Checkpoints are copies of one save slot, so they can be named and kept.
+  const slotNumber = 9;
+  const slotDir = path.join(gameDir, 'data', 'SAVEGAME', 'SLOT10');
+  const checkpointDir = (name: string) => {
+    if (!/^[\w.-]+$/.test(name ?? '')) throw new Error('a checkpoint name is letters, digits, dot, dash');
+    return path.join(gameDir, 'f2-checkpoints', name);
+  };
+  // The game refuses to save in combat and cannot be asked during dialog.
+  const needField = (what: string) => {
+    if (screen !== 'field') throw new Error(`cannot ${what} now: only while walking around, screen is ${screen}`);
+  };
+  const useSlot = async () => {
+    send({ cmd: 'slot', slot: slotNumber });
+    await reply('slot');
+  };
+  // A milestone is a checkpoint with a manifest next to it (f2-checkpoints/NAME.json). The game has
+  // ten save slots, a folder holds as many as wanted. A save keeps its own copy of every map it
+  // touched, so one made before a mod change still has the old map: the manifest tells.
+  let patchedState = false;
+  const manifestFile = (name: string) => `${checkpointDir(name)}.json`;
+  const save = async (name: string, options: Record<string, string> = {}) => {
+    const target = checkpointDir(name);
+    needField('save');
+    await useSlot();
+    fs.rmSync(slotDir, { recursive: true, force: true });
+    await press(keyCodes.f6, 1000);
+    for (let attempt = 0; attempt < 100 && !(screen === 'field' && fs.existsSync(path.join(slotDir, 'SAVE.DAT'))); attempt++) await sleep(100);
+    if (!fs.existsSync(path.join(slotDir, 'SAVE.DAT'))) throw new Error('the game did not write a save');
+    fs.rmSync(target, { recursive: true, force: true });
+    fs.cpSync(slotDir, target, { recursive: true });
+    const manifest = {
+      name,
+      milestone: options.milestone === 'yes',
+      saved: new Date().toISOString(),
+      spec: options.spec,
+      step: options.step ? Number(options.step) : undefined,
+      patched: patchedState,
+      map: view?.map,
+      mod: modFingerprint(gameDir),
+      engine: engineFingerprint(gameDir),
+    };
+    fs.writeFileSync(manifestFile(name), `${JSON.stringify(manifest, null, 1)}\n`);
+    record({ checkpoint: name, milestone: manifest.milestone });
+    return { saved: name };
+  };
+  const load = async (name: string) => {
+    const source = checkpointDir(name);
+    if (!fs.existsSync(source)) throw new Error(`no checkpoint "${name}"`);
+    const warnings = staleness(gameDir, manifestFile(name));
+    for (const warning of warnings) {
+      console.log(`WARNING ${name}: ${warning}`);
+      record({ warning: `${name}: ${warning}` });
+    }
+    fs.rmSync(slotDir, { recursive: true, force: true });
+    fs.cpSync(source, slotDir, { recursive: true });
+    await useSlot();
+    await press(keyCodes.f7, 1000);
+    await reach('field', 12);
+    trail.length = 0;
+    intend(`load checkpoint ${name}`);
+    patchedState = readManifest(manifestFile(name))?.patched ?? false;
+    const loaded = await observe();
+    return warnings.length ? { ...loaded, warnings } : loaded;
+  };
+
+  const run = async ({ command, arguments: values, options }: Request) => {
+    switch (command) {
+      case 'observe':
+        return observe(options.radius);
+      case 'goto':
+        return teleport(options);
+      case 'click': {
+        const target = view?.objects.find((object: any) => object.at?.[0] === Number(values[0]) && object.at?.[1] === Number(values[1]));
+        const cursor = view?.player.cursor === 1 ? 'pointer' : view?.player.cursor === 2 ? 'attack' : 'walk';
+        intend(`${options.right ? 'right click' : `click (${cursor})`} ${target ? `${target.kind} ${target.name} at tile ${target.tile}` : `screen ${values[0]},${values[1]}`}`);
+        send({ cmd: 'click', x: Number(values[0]), y: Number(values[1]), button: options.right ? 'right' : 'left' });
+        return reply('action-done');
+      }
+      case 'drag': {
+        const [fromX, fromY, toX, toY] = values.map(Number);
+        intend(`drag ${fromX},${fromY} to ${toX},${toY}`);
+        for (const [x, y, left] of [[fromX, fromY, 0], [fromX, fromY, 1], [toX, toY, 1], [toX, toY, 0]]) {
+          send({ cmd: 'mouse', x, y, left, right: 0 });
+          await sleep(300);
+        }
+        return { screen };
+      }
+      case 'key': {
+        const code = keyCodes[values[0]] ?? (values[0]?.length === 1 ? values[0].charCodeAt(0) : Number(values[0]));
+        const chosen = screen === 'dialog' ? dialog?.options[code - 49] : undefined;
+        if (chosen !== undefined) intend(`say "${chosen.trim()}"`);
+        else if (code !== keyCodes.esc) record({ intent: `press ${values[0]}` });
+        await press(code, 150);
+        return { screen };
+      }
+      case 'center':
+        send({ cmd: 'center', tile: Number(values[0]) });
+        return reply('center');
+      case 'screenshot': {
+        const file = values[0] ?? 'f2-now.png';
+        send({ cmd: 'screenshot', file });
+        await reply('screenshot-done');
+        return { file: path.join(gameDir, file) };
+      }
+      case 'wait':
+        await sleep(Number(values[0] ?? 2) * 1000);
+        return { screen };
+      case 'toward':
+        send({ cmd: 'toward', tile: Number(values[0]) });
+        return reply('point');
+      case 'point':
+        send({ cmd: 'point', tile: Number(values[0]), beside: options.beside ? 1 : 0 });
+        return reply('point');
+      case 'setup':
+        return applySetup(options.json ? JSON.parse(options.json) : JSON.parse(fs.readFileSync(values[0], 'utf8')), options);
+      case 'evidence': {
+        const file = path.relative(gameDir, path.join(runDir, values[0])).replaceAll('\\', '/');
+        send({ cmd: 'screenshot', file });
+        await reply('screenshot-done');
+        return { file: path.join(runDir, values[0]) };
+      }
+      case 'report':
+        fs.writeFileSync(path.join(runDir, values[0]), options.json);
+        return { file: path.join(runDir, values[0]) };
+      case 'save':
+        return save(values[0], options);
+      case 'load':
+        return load(values[0]);
+      case 'saves': {
+        const folder = path.join(gameDir, 'f2-checkpoints');
+        const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((file) => file.endsWith('.json')) : [];
+        return files
+          .map((file) => ({ manifest: readManifest(path.join(folder, file)), file }))
+          .filter(({ manifest }) => manifest && (manifest.milestone || options.all))
+          .map(({ manifest, file }) => ({ name: manifest.name, saved: manifest.saved, map: manifest.map, patched: manifest.patched, spec: manifest.spec, stale: staleness(gameDir, path.join(folder, file)) }));
+      }
+      case 'speed':
+        send({ cmd: 'speed', percent: Number(values[0]) });
+        return reply('speed');
+      case 'stop':
+        return { stopped: true };
+      default:
+        throw new Error(`unknown command "${command}"`);
+    }
+  };
+
+  const shutdown = () => {
+    game?.kill();
+    fs.rmSync(sessionFile, { force: true });
+    setTimeout(() => process.exit(0), 200);
+  };
+
+  const token = randomBytes(16).toString('hex');
+  let queue: Promise<unknown> = Promise.resolve();
+  const control = http.createServer((incoming, outgoing) => {
+    const url = new URL(incoming.url ?? '/', 'http://127.0.0.1');
+    if (incoming.method === 'GET' && url.searchParams.get('token') === token) {
+      // An older session of this run folder can be opened too: ?session=NAME.
+      const sessionsFolder = path.join(gameDir, 'f2-sessions');
+      const asked = url.searchParams.get('session');
+      const sessionFolder = asked && /^[\w.-]+$/.test(asked) ? path.join(sessionsFolder, asked) : runDir;
+      if (url.pathname === '/sessions') {
+        const names = fs.existsSync(sessionsFolder) ? fs.readdirSync(sessionsFolder).filter((name) => fs.existsSync(path.join(sessionsFolder, name, 'session.jsonl'))).sort().reverse() : [];
+        outgoing.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ current: path.basename(runDir), names }));
+      } else if (url.pathname === '/status') {
+        const old = sessionFolder !== runDir;
+        outgoing.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(old ? { status: 'finished' } : {
+          status: ended ? 'ended' : 'running',
+          screen,
+          heartbeatAgeMs: Date.now() - lastHeartbeatAt,
+          heartbeatCount,
+          progressAgeMs: Date.now() - lastProgressAt,
+          screenChangedAt: new Date(lastScreenChangeAt).toISOString(),
+          lastIntent,
+          lastIntentAt,
+          lastActionDone,
+          lastTelemetry,
+        }));
+      } else if (url.pathname === '/digest') {
+        let text = '';
+        try {
+          text = render(writeDigest(sessionFolder));
+        } catch (error: any) {
+          text = `no digest: ${error.message}`;
+        }
+        outgoing.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(text);
+      } else if (url.pathname === '/record') {
+        const file = path.join(sessionFolder, 'session.jsonl');
+        const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').slice(Number(url.searchParams.get('from') ?? 0), -1) : [];
+        outgoing.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(lines));
+      } else {
+        outgoing.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(path.join(import.meta.dirname, 'panel.html')));
+      }
+      return;
+    }
+    let body = '';
+    incoming.on('data', (chunk) => (body += chunk));
+    incoming.on('end', () => {
+      if (incoming.headers['x-f2-token'] !== token) {
+        outgoing.writeHead(403).end();
+        return;
+      }
+      // One command at a time, the game has one cursor.
+      queue = queue.then(async () => {
+        const request: Request = JSON.parse(body);
+        let answer;
+        try {
+          answer = { ok: true, result: await run(request) };
+        } catch (error) {
+          answer = { ok: false, error: (error as Error).message };
+        }
+        outgoing.end(JSON.stringify({ ...answer, feed: feed.splice(0), screen }));
+        if (request.command === 'stop') shutdown();
+      });
+    });
+  });
+
+  let port = 0;
+  const writeSession = (status: string, extra: object = {}) =>
+    fs.writeFileSync(sessionFile, JSON.stringify({ pid: process.pid, port, token, status, record: recordFile, ...extra }));
+
+  const agentServer = net.createServer((connection) => {
+    agent = connection;
+    let buffer = '';
+    connection.on('error', () => {});
+    connection.on('data', (chunk) => {
+      buffer += chunk;
+      const lines = buffer.split('\n');
+      buffer = lines.pop()!;
+      for (const line of lines) {
+        try {
+          onMessage(JSON.parse(line));
+        } catch {
+          record({ unreadable: line });
+        }
+      }
+    });
+  });
+
+  await new Promise<void>((resolve) => agentServer.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => control.listen(0, '127.0.0.1', resolve));
+  port = (control.address() as net.AddressInfo).port;
+  writeSession('starting');
+
+  game = spawn(gameExe, [`--test-agent=${(agentServer.address() as net.AddressInfo).port}`, `--test-window=${windowMode}`], {
+    cwd: gameDir,
+    // Sound from a window that cannot be seen is only confusing.
+    env: windowMode === 'hidden' ? { ...process.env, SDL_AUDIODRIVER: 'dummy' } : process.env,
+  });
+  game.on('error', (error) => (ended = `game did not start: ${error.message}`));
+  game.on('exit', (code) => {
+    ended = `game exited with code ${code}`;
+    record({ exit: code });
+    try {
+      writeDigest(runDir);
+    } catch {}
+    feed.push({ type: 'crash', text: ended });
+  });
+
+  // A game stuck in a script loop stops sending heartbeats.
+  setInterval(() => {
+    if (!ended && agent && Date.now() - lastHeard > 60000) {
+      record({ hang: true });
+      void failTimeout('hang: no heartbeat for 60 s');
+    }
+  }, 5000);
+
+  try {
+    await reach('main-menu', 15);
+    await sleep(1500);
+    await press('n'.charCodeAt(0), 3000);
+    for (let step = 0; step < Number(request.options.character ?? 0); step++) await press(keyCodes.right, 800);
+    await press('t'.charCodeAt(0), 1000);
+    await reach('field', 15);
+    send({ cmd: 'speed', percent: speed });
+    await reply('speed');
+    await sleep(1500);
+    let view = request.options.map ? await teleport(request.options) : await observe();
+    if (request.options.checkpoint) view = await load(request.options.checkpoint);
+    if (request.options.setup) {
+      await applySetup(JSON.parse(fs.readFileSync(path.resolve(request.options.setup), 'utf8')));
+      view = await observe();
+    }
+    send({ cmd: 'loaded' });
+    await reply('loaded');
+    writeSession('ready', { start: { result: view, feed: feed.splice(0), screen } });
+  } catch (error) {
+    writeSession('failed', { error: (error as Error).message });
+    game.kill();
+    process.exit(1);
+  }
+}
+
+// ---- command side ----
+
+function print(answer: { result?: any; feed?: Message[]; screen?: string; error?: string }) {
+  // A broken global script can repeat the same line every frame: print it once with a count.
+  const speakers = new Set<string>();
+  const lines = new Map<string, number>();
+  const scriptErrors = new Map<string, Message>();
+  for (const message of answer.feed ?? []) {
+    if (message.type === 'float') {
+      if (speakers.has(message.name)) continue;
+      speakers.add(message.name);
+    }
+    if (message.type === 'event' && (message.name === 'script_error' || message.name === 'script_error_summary')) {
+      const key = `${message.script}|${message.offset}|${message.message}`;
+      const known = scriptErrors.get(key);
+      if (!known || Number(message.count ?? 1) >= Number(known.count ?? 1)) {
+        scriptErrors.set(key, { ...known, ...message, findingId: message.findingId ?? known?.findingId });
+      }
+      continue;
+    }
+    const line = JSON.stringify(message);
+    lines.set(line, (lines.get(line) ?? 0) + 1);
+  }
+  for (const [line, times] of lines) console.log(times > 1 ? `${line} x${times}` : line);
+  for (const message of scriptErrors.values()) {
+    const location = `${message.script}.${message.proc}+0x${Number(message.procOffset ?? 0).toString(16)} (bytecode 0x${Number(message.offset ?? 0).toString(16)}, opcode ${message.opcode})`;
+    console.log(`SCRIPT ERROR x${message.count ?? 1}${message.findingId ? ` [${message.findingId}]` : ''} ${location}: ${message.message}`);
+  }
+  if (answer.error) console.log(`error: ${answer.error}`);
+  const result = answer.result;
+  for (const warning of result?.warnings ?? []) console.log(`WARNING: ${warning}`);
+  if (result?.type === 'observe') {
+    console.log(JSON.stringify({ map: result.map, screen: result.screen, player: result.player }));
+    for (const object of result.objects) console.log(JSON.stringify(object));
+    if (result.areas) console.log(JSON.stringify({ party: result.party, areas: result.areas }));
+  } else if (result) {
+    console.log(JSON.stringify(result));
+  }
+}
+
+const readSession = () => (fs.existsSync(sessionFile) ? JSON.parse(fs.readFileSync(sessionFile, 'utf8')) : undefined);
+
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function start(argv: string[], quiet = false) {
+  const existing = readSession();
+  if (existing && isRunning(existing.pid)) throw new Error('a session is already running, use "stop" first');
+  fs.rmSync(sessionFile, { force: true });
+  gameSettings(parse(argv).options); // fail here, where the message is seen
+
+  const child = spawn(process.execPath, [import.meta.filename, 'serve', ...argv.slice(1)], { detached: true, stdio: 'ignore', windowsHide: true });
+  child.unref();
+  for (let attempt = 0; attempt < 1200; attempt++) {
+    await sleep(100);
+    const session = readSession();
+    if (session?.status === 'ready') {
+      console.log(`session record: ${session.record}`);
+      if (!quiet) print(session.start);
+      console.log(`live panel: http://127.0.0.1:${session.port}/panel?token=${session.token}`);
+      return;
+    }
+    if (session?.status === 'failed') throw new Error(session.error);
+    if (child.exitCode !== null) break;
+  }
+  throw new Error('session did not start');
+}
+
+async function ask(request: Request): Promise<Answer> {
+  const session = readSession();
+  if (!session || !isRunning(session.pid)) throw new Error('no session, use "start"');
+  const response = await fetch(`http://127.0.0.1:${session.port}/`, {
+    method: 'POST',
+    headers: { 'x-f2-token': session.token },
+    body: JSON.stringify(request),
+  });
+  return (await response.json()) as Answer;
+}
+
+const command: Ask = (name, values = [], options = {}) => ask({ command: name, arguments: values.map(String), options });
+
+async function statusSnapshot() {
+  const session = readSession();
+  if (!session) throw new Error('no session, use "start"');
+  const response = await fetch(`http://127.0.0.1:${session.port}/status?token=${session.token}`);
+  if (!response.ok) throw new Error(`status endpoint returned ${response.status}`);
+  return response.json() as Promise<any>;
+}
+
+async function runMonitor(seconds: number) {
+  const deadline = Date.now() + seconds * 1000;
+  let signature = '';
+  let lastLine = 0;
+  while (Date.now() < deadline) {
+    const status = await statusSnapshot();
+    const next = JSON.stringify([status.status, status.screen, status.lastIntentAt, status.lastActionDone?.at, status.lastTelemetry?.at]);
+    if (next !== signature || Date.now() - lastLine >= 5000) {
+      const age = Math.max(0, Math.round(status.heartbeatAgeMs / 100) / 10);
+      const event = status.lastTelemetry ? `${status.lastTelemetry.type}${status.lastTelemetry.name ? `:${status.lastTelemetry.name}` : ''}${status.lastTelemetry.detail ? ` ${status.lastTelemetry.detail}` : ''}` : 'none';
+      console.log(`${new Date().toISOString()} ${status.status} screen=${status.screen} heartbeat=${age}s progress=${Math.round(status.progressAgeMs / 1000)}s action=${status.lastIntent || 'none'} latest=${event}`);
+      signature = next;
+      lastLine = Date.now();
+    }
+    if (status.heartbeatAgeMs > 3000) console.log(`WARNING heartbeat stale ${status.heartbeatAgeMs}ms; stop sending actions and inspect the session`);
+    if (status.status !== 'running') break;
+    await sleep(1000);
+  }
+}
+
+// A refused start step must not run the spec on the wrong state.
+async function must(pending: Promise<Answer>) {
+  const answer = await pending;
+  if (!answer.ok) throw new Error(answer.error);
+  return answer;
+}
+
+async function runSpecFile(request: Request) {
+  const file = request.arguments[0];
+  if (!file) throw new Error('run needs a spec file');
+  const spec: Spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const refused = jumpsWithoutSayingSo(spec);
+  if (refused) throw new Error(refused);
+  const session = readSession();
+  const startedHere = !session || !isRunning(session.pid);
+  try {
+    if (startedHere) {
+      const options = ['map', 'tile', 'elevation', 'character', 'checkpoint'] as const;
+      const passed = ['speed', 'window'].flatMap((name) => (request.options[name] ? [`--${name}`, request.options[name]] : []));
+      await start(['start', ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...passed], true);
+    } else if (spec.start.checkpoint) {
+      await must(command('load', [spec.start.checkpoint]));
+    } else if (spec.start.map) {
+      await must(command('goto', [], { map: spec.start.map, ...(spec.start.tile === undefined ? {} : { tile: String(spec.start.tile) }) }));
+    }
+    if (spec.start.setup) await must(command('setup', [], { json: JSON.stringify(spec.start.setup) }));
+
+    const report = await runSpec(command, spec, async (name) => (await command('evidence', [name])).result.file, path.basename(file, '.json'), file);
+    const written = await command('report', [`${path.basename(file, '.json')}.report.json`], { json: JSON.stringify(report, null, 1) });
+    console.log(`${report.passed ? 'PASSED' : 'FAILED'} ${spec.name}: ${report.ran} of ${report.of} steps run. Report: ${written.result.file}`);
+    console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
+    if (!report.passed) process.exitCode = 1;
+  } finally {
+    if (startedHere && !request.options.keep) await command('stop').catch(() => {});
+  }
+}
+
+async function runSweep(request: Request) {
+  const report = await sweep(command, {
+    minutes: Number(request.options.minutes ?? 5),
+    targets: Number(request.options.targets ?? 30),
+    fight: request.options.fight !== 'no',
+  });
+  console.log(JSON.stringify(report, null, 1));
+  await command('report', ['sweep.report.json'], { json: JSON.stringify(report, null, 1) }).catch(() => {});
+}
+
+async function runCrawl(request: Request) {
+  const config = request.options.config ? JSON.parse(fs.readFileSync(request.options.config, 'utf8')) : {};
+  const list = (text?: string) => (text ? text.split(',').map((verb) => verb.trim()).filter(Boolean) : undefined);
+  const modes = new Set(list(request.options.allow) ?? config.allow ?? defaultVerbs);
+  for (const verb of list(request.options.deny) ?? config.deny ?? []) modes.delete(verb);
+  const unknown = [...modes].filter((verb) => !verbs.includes(verb));
+  if (unknown.length) throw new Error(`unknown verb ${unknown.join(', ')}, verbs are ${verbs.join(' ')}`);
+  for (const name of ['seed', 'minutes', 'maps', 'targets', 'walks']) request.options[name] ??= config[name] === undefined ? undefined : String(config[name]);
+  const seed = Number(request.options.seed ?? Date.now() % 100000);
+  console.log(`crawl seed ${seed}, modes ${[...modes].join(',')}`);
+  try {
+    const report = await crawl(command, { minutes: Number(request.options.minutes ?? 10), maps: Number(request.options.maps ?? 3), modes, seed, targets: Number(request.options.targets ?? 30), walks: Number(request.options.walks ?? 8), stay: request.options.stay === 'yes' });
+    const written = await command('report', ['crawl.report.json'], { json: JSON.stringify(report, null, 1) });
+    console.log(`CRAWL ${report.maps.length} map(s), ${report.findings.length} finding(s), ${report.actions.length} actions, ${report.durationSeconds}s, ${report.idleWaits} idle waits${report.stayedToDeadline ? ', stayed to deadline' : ''}. Report: ${written.result.file}`);
+    if (request.options.keep === 'yes') console.log('game left running by request (--keep yes)');
+    console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
+  } finally {
+    if (request.options.keep !== 'yes') {
+      await command('stop').catch((error) => console.error(`could not stop CE session: ${(error as Error).message}`));
+    }
+  }
+}
+
+const argv = process.argv.slice(2);
+const request = parse(argv);
+if (request.command !== 'serve' && request.command !== 'help') {
+  process.on('SIGINT', async () => {
+    await command('stop').catch(() => {});
+    process.exit(130);
+  });
+}
+try {
+  if (request.command === 'help') console.log(help);
+  else if (request.command === 'serve') await serve(request);
+  else if (request.command === 'start') await start(argv);
+  else if (request.command === 'status') console.log(JSON.stringify(await statusSnapshot(), null, 1));
+  else if (request.command === 'monitor') await runMonitor(Number(request.options.seconds ?? 30));
+  else if (request.command === 'run') await runSpecFile(request);
+  else if (request.command === 'crawl') await runCrawl(request);
+  else if (request.command === 'sweep') await runSweep(request);
+  else {
+    const answer = await ask(request);
+    print(answer);
+    if (!answer.ok) process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`error: ${(error as Error).message}`);
+  process.exitCode = 1;
+}

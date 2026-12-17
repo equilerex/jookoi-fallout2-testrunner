@@ -1,0 +1,70 @@
+{
+ "label": "ce-triage-fixtures",
+ "date": "2026-12-17T08:10:55.633Z",
+ "engine": "7537152",
+ "tests": {
+  "gl_test_add_extra_msg_file": {
+   "outcome": "pass",
+   "suites": [
+    "add_extra_msg_file 7/7"
+   ],
+   "notes": [],
+   "key": "9b1cdc5cdef4"
+  },
+  "gl_test_ini": {
+   "outcome": "pass",
+   "suites": [
+    "ini 45/45"
+   ],
+   "notes": [],
+   "key": "fbc1a791daf9"
+  },
+  "gl_test_npc_level": {
+   "outcome": "fail",
+   "suites": [
+    "npc_level 274/360"
+   ],
+   "notes": [
+    "FAIL \"absent increments did not alter initial level\": -1 != 0",
+    "FAIL \"case-insensitive name lookup\": -1 != 0",
+    "FAIL \"exact level after stage 0\": -1 != 1",
+    "FAIL \"name lookup after stage 0\": -1 != 1",
+    "FAIL \"bonus stat 0:204\": 43 != 50",
+    "FAIL \"bonus stat 0:212\": 5 != 0"
+   ],
+   "key": "c62ac19e9abc"
+  },
+  "gl_test_script_manipulation": {
+   "outcome": "fail",
+   "suites": [
+    "script_manipulation 8/10"
+   ],
+   "notes": [
+    "FAIL \"set_script normal map_enter global\": 0 != 22",
+    "FAIL \"set_script no map_enter map_enter global\": 0 != 11"
+   ],
+   "key": "fa2792919d99"
+  },
+  "gl_test_skill_max": {
+   "outcome": "pass",
+   "suites": [
+    "set_skill_max 4/4"
+   ],
+   "notes": [],
+   "key": "260d63649ef3"
+  },
+  "gl_test_stats": {
+   "outcome": "fail",
+   "suites": [
+    "stats 28/32"
+   ],
+   "notes": [
+    "FAIL \"Base stat updated\": 5 != 6",
+    "FAIL \"Base stat reset\": 3 != 4",
+    "FAIL \"Base stat updated\": 4 != 5",
+    "FAIL \"Base stat reset\": 2 != 3"
+   ],
+   "key": "99f603c06b9b"
+  }
+ }
+}

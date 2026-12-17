@@ -1,0 +1,15 @@
+// S1-09: get_ini_string returns up to 1023 characters in sfall, 255 on stock CE.
+#include "test_utils.h"
+#include "sfall.h"
+
+procedure start begin
+   variable text := "";
+   variable index;
+   variable back;
+   display_msg("Testing S1-09 ini string length...");
+   for (index := 0; index < 60; index++) text := text + "0123456789";
+   set_ini_setting("test.ini|S19|Long", text);
+   back := get_ini_string("test.ini|S19|Long");
+   call assertEquals("600 character ini string length", strlen(back), 600);
+   call report_test_results("s1_09_ini_length");
+end

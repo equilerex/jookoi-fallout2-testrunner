@@ -1,0 +1,10 @@
+// S1-04: reading a map or local variable outside its range returns 0 in sfall, CE returns -1.
+#include "test_utils.h"
+#include "sfall.h"
+
+procedure start begin
+   display_msg("Testing S1-04 variable range...");
+   call assertEquals("map_var out of range", map_var(9999), 0);
+   call assertEquals("local_var out of range", local_var(99), 0);
+   call report_test_results("s1_04_var_range");
+end

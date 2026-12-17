@@ -1,0 +1,9 @@
+// S1-01: init_hook (0x81ea) is a no-op that returns 0 in sfall. On stock CE it aborts the script.
+#include "test_utils.h"
+#include "sfall.h"
+
+procedure start begin
+   display_msg("Testing S1-01 init_hook...");
+   call assertEquals("init_hook returns 0", init_hook, 0);
+   call report_test_results("s1_01_init_hook");
+end

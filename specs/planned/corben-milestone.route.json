@@ -1,0 +1,13 @@
+{
+  "name": "Planned: Corben's job, milestone, then Doctor Feng",
+  "start": {
+    "checkpoint": "01-elko-cassidy-corben-step-9",
+    "town": "Elko",
+    "state": { "696": 0 }
+  },
+  "nodes": [
+    "variable:696=1 by elkoc3",
+    { "save": "elko-after-corben" },
+    "variable:696=2 by elkoc6"
+  ]
+}

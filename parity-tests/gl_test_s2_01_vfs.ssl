@@ -1,0 +1,38 @@
+// S2-01: virtual file system (fs_* opcodes). Stock CE has no fs_* opcodes and aborts the script.
+// Only the behavior that does not depend on details is checked: write and read back, size, position, find, delete.
+#include "test_utils.h"
+#include "sfall.h"
+
+procedure start begin
+   variable id;
+   variable found;
+   display_msg("Testing S2-01 virtual file system...");
+
+   id := fs_create("parity\\s201.bin", 16);
+   call assertTrue("fs_create gives an id", id != -1);
+   call assertEquals("fs_size after create", fs_size(id), 16);
+   call assertEquals("fs_pos starts at 0", fs_pos(id), 0);
+
+   fs_write_int(id, 123456);
+   call assertEquals("fs_pos after int", fs_pos(id), 4);
+   fs_write_byte(id, 200);
+   fs_write_short(id, 1000);
+   call assertEquals("fs_pos after byte and short", fs_pos(id), 7);
+
+   fs_seek(id, 0);
+   call assertEquals("fs_pos after seek", fs_pos(id), 0);
+   call assertEquals("read int", fs_read_int(id), 123456);
+   call assertEquals("read byte", fs_read_byte(id), 200);
+   call assertEquals("read short", fs_read_short(id), 1000);
+
+   found := fs_find("parity\\s201.bin");
+   call assertEquals("fs_find gives the same id", found, id);
+
+   fs_resize(id, 32);
+   call assertEquals("fs_size after resize", fs_size(id), 32);
+
+   fs_delete(id);
+   call assertEquals("fs_find after delete", fs_find("parity\\s201.bin"), -1);
+
+   call report_test_results("s2_01_vfs");
+end

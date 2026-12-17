@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "scripts": {
+    "test:fork": "node tools/run-fork-probes.ts",
+    "test:fork:nobuild": "node tools/run-fork-probes.ts --no-build"
+  }
+}

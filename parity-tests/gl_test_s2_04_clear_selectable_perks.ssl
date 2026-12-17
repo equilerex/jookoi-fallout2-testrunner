@@ -1,0 +1,11 @@
+// S2-04: clear_selectable_perks exists (opcode 0x81c4). Stock CE aborts the script on it.
+// The test passes when the script is still running after the call.
+#include "test_utils.h"
+#include "sfall.h"
+
+procedure start begin
+   display_msg("Testing S2-04 clear_selectable_perks...");
+   clear_selectable_perks;
+   call assertTrue("still running after clear_selectable_perks", true);
+   call report_test_results("s2_04_clear_selectable_perks");
+end

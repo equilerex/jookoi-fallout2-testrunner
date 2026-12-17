@@ -1,0 +1,6 @@
+{
+  "isolated": true,
+  "name": "Combat: fight out of the arrival ambush at the base",
+  "start": { "map": "CEDbase.map" },
+  "steps": [{ "do": "fight", "sturdy": true }]
+}

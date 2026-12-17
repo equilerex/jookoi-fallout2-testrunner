@@ -1,0 +1,35 @@
+{
+  "isolated": true,
+  "name": "Dayglow: talk to Pete about the town and the locker",
+  "start": {
+    "map": "DAYtown.map"
+  },
+  "steps": [
+    {
+      "do": "talk",
+      "who": "Pete",
+      "expect": {
+        "dialog": "Name's Pete",
+        "event": {
+          "name": "script",
+          "proc": "talk_p_proc",
+          "script": "DGC18.int"
+        }
+      }
+    },
+    {
+      "do": "choose",
+      "option": "I want information",
+      "expect": {
+        "dialog": "story on this town"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "story on this town",
+      "expect": {
+        "screen": "dialog"
+      }
+    }
+  ]
+}

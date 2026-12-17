@@ -1,0 +1,140 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>f2 session</title>
+<style>
+  body { margin: 0; background: #111; color: #ccc; font: 13px/1.4 Consolas, monospace; }
+  header { position: sticky; top: 0; background: #1c1c1c; padding: 6px 10px; display: flex; gap: 16px; }
+  #lines div { padding: 0 10px; white-space: pre-wrap; border-left: 3px solid transparent; }
+  .monitor { color: #7c7; } .dialog { color: #9cf; } .float { color: #cc9; } .sent { color: #888; } .intent { color: #fff; } .warn { color: #fc6; } .event { color: #9bd; } .heartbeat { color: #667; }
+  #lines .bad { color: #f88; border-left-color: #f66; } .patched { color: #c9f; }
+</style>
+<header>
+  <span id="status">loading</span>
+  <select id="session"></select>
+  <button id="digestButton">digest</button>
+  <label><input type="checkbox" id="errorsOnly"> errors only</label>
+  <label><input type="checkbox" id="follow" checked> follow</label>
+  <label><input type="checkbox" id="engine"> engine log</label>
+</header>
+<pre id="digest" hidden style="margin:0;padding:8px 10px;background:#181818;color:#ddd;border-bottom:1px solid #333;white-space:pre-wrap"></pre>
+<div id="lines"></div>
+<script>
+  const token = new URLSearchParams(location.search).get('token');
+  const lines = document.getElementById('lines');
+  const issue = /error|fatal|exception|can't find|cannot|could not|unable|invalid/i;
+  let from = 0, errors = 0, viewing = new URLSearchParams(location.search).get('session') || '', current = '', timer;
+  const scriptErrors = new Map();
+  const withSession = (path) => path + '?token=' + token + (viewing ? '&session=' + encodeURIComponent(viewing) : '');
+  function describe(entry) {
+    const message = entry.received;
+    if (entry.sent) return ['sent', '> ' + JSON.stringify(entry.sent)];
+    if (entry.patched) return ['patched', 'patched ' + JSON.stringify(entry.patched)];
+    if (entry.intent) return ['intent', '# ' + entry.intent];
+    if (entry.checkpoint) return ['sent', (entry.milestone ? 'milestone ' : 'checkpoint ') + entry.checkpoint];
+    if (entry.warning) return ['warn', 'WARNING ' + entry.warning];
+    if (entry.timeout) return ['warn', 'TIMEOUT ' + entry.timeout.reason + (entry.timeout.screenshot ? ' · screenshot ' + entry.timeout.screenshot : ' · screenshot unavailable')];
+    if (entry.unreadable) return ['warn', 'unreadable line: ' + entry.unreadable];
+    if (entry.hang) return ['bad', 'game hung'];
+    if (entry.heartbeat) return ['heartbeat', 'heartbeat ' + entry.heartbeat.screen + ' #' + entry.heartbeat.count];
+    if (entry.exit !== undefined) return [entry.exit ? 'bad' : 'sent', 'game exited ' + entry.exit];
+    if (!message) return ['bad', JSON.stringify(entry)];
+    if (message.type === 'dialog') return ['dialog', message.reply + '\n' + message.options.map((option, i) => '   ' + (i + 1) + '.' + option).join('\n')];
+    if (message.type === 'log') return [issue.test(message.text) ? 'bad' : 'log', message.text.trim()];
+    if (message.type === 'crash' || message.type === 'error') return ['bad', JSON.stringify(message)];
+    if (message.type === 'event') return ['event', message.name + ' ' + JSON.stringify(message)];
+    if (message.text !== undefined) return [message.type, (message.name ? message.name + ': ' : '') + message.text];
+    return null;
+  }
+  function showScriptError(message, time) {
+    const key = [message.script, message.offset, message.message].join('|');
+    const count = Number(message.count || 1);
+    const existing = scriptErrors.get(key);
+    const firstAt = existing?.firstAt || time.slice(11, 19);
+    if (!message.findingId && existing?.message.findingId) message = { ...message, findingId: existing.message.findingId };
+    if (existing) {
+      existing.count = Math.max(existing.count, count);
+      existing.lastAt = time.slice(11, 19);
+      existing.message = message;
+    } else {
+      const row = document.createElement('div');
+      row.className = 'bad';
+      lines.append(row);
+      scriptErrors.set(key, { row, count, firstAt, lastAt: time.slice(11, 19), message });
+      errors++;
+    }
+    const item = scriptErrors.get(key);
+    const site = message.script + '.' + message.proc + '+0x' + Number(message.procOffset || 0).toString(16) +
+      ' (bytecode 0x' + Number(message.offset || 0).toString(16) + ', opcode ' + message.opcode +
+      (message.parent ? ', from ' + message.parent : '') + ')';
+    const finding = message.findingId ? ' [' + message.findingId + ']' : '';
+    item.row.textContent = item.firstAt + '–' + item.lastAt + ' SCRIPT ERROR x' + item.count + finding + ' ' + site + ': ' + message.message;
+    show(item.row);
+  }
+  function show(row) {
+    const engineHidden = row.className === 'log' && !document.getElementById('engine').checked;
+    row.hidden = engineHidden || (document.getElementById('errorsOnly').checked && row.className !== 'bad');
+  }
+  for (const id of ['errorsOnly', 'engine']) document.getElementById(id).onchange = () => [...lines.children].forEach(show);
+  async function poll() {
+    try {
+      const batch = await (await fetch(withSession('/record') + '&from=' + from)).json();
+      from += batch.length;
+      for (const text of batch) {
+        const entry = JSON.parse(text);
+        const message = entry.received;
+        if (message?.type === 'event' && (message.name === 'script_error' || message.name === 'script_error_summary')) {
+          showScriptError(message, entry.time);
+          continue;
+        }
+        const described = describe(entry);
+        if (!described) continue;
+        const row = document.createElement('div');
+        row.className = described[0];
+        row.textContent = entry.time.slice(11, 19) + ' ' + described[1];
+        if (described[0] === 'bad') errors++;
+        show(row);
+        lines.append(row);
+      }
+      const old = viewing && viewing !== current;
+      let pulse = 'telemetry unavailable';
+      try {
+        const live = await (await fetch(withSession('/status'))).json();
+        pulse = live.heartbeatAgeMs === undefined
+          ? 'finished'
+          : `${live.screen} · heartbeat ${Math.round(live.heartbeatAgeMs / 100) / 10}s · progress ${Math.round(live.progressAgeMs / 1000)}s`;
+      } catch {}
+      document.getElementById('status').textContent = `${old ? 'finished' : 'running'}, ${errors} errors · ${pulse}`;
+      if (batch.length && document.getElementById('follow').checked) scrollTo(0, document.body.scrollHeight);
+      if (!old) timer = setTimeout(poll, 1000);
+    } catch {
+      document.getElementById('status').textContent = 'session ended, ' + errors + ' errors';
+    }
+  }
+  const picker = document.getElementById('session');
+  async function start() {
+    const listed = await (await fetch('/sessions?token=' + token)).json();
+    current = listed.current;
+    viewing ||= current;
+    for (const name of listed.names) picker.append(new Option(name + (name === current ? ' (this run)' : ''), name));
+    picker.value = viewing;
+    poll();
+  }
+  picker.onchange = () => {
+    clearTimeout(timer);
+    viewing = picker.value;
+    from = 0;
+    errors = 0;
+    scriptErrors.clear();
+    lines.replaceChildren();
+    document.getElementById('digest').hidden = true;
+    poll();
+  };
+  document.getElementById('digestButton').onclick = async () => {
+    const box = document.getElementById('digest');
+    box.textContent = await (await fetch(withSession('/digest'))).text();
+    box.hidden = !box.hidden;
+    document.getElementById('follow').checked = false;
+    scrollTo(0, 0);
+  };
+  start();
+</script>

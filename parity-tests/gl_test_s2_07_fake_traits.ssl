@@ -1,0 +1,19 @@
+// S2-07: fake traits, and hiding or showing the real perks. Stock CE lacks these opcodes.
+#include "test_utils.h"
+#include "sfall.h"
+
+procedure start begin
+   display_msg("Testing S2-07 fake traits...");
+
+   set_fake_trait("ParityTrait", 1, 0, "Parity test trait");
+   call assertEquals("fake trait is active", has_fake_trait("ParityTrait"), 1);
+   set_fake_trait("ParityTrait", 0, 0, "Parity test trait");
+   call assertEquals("fake trait is off", has_fake_trait("ParityTrait"), 0);
+   call assertEquals("unknown fake trait", has_fake_trait("ParityNoSuchTrait"), 0);
+
+   hide_real_perks;
+   show_real_perks;
+   call assertTrue("still running after hide_real_perks and show_real_perks", true);
+
+   call report_test_results("s2_07_fake_traits");
+end

@@ -1,0 +1,1945 @@
+name	params	value	file	line
+set_party_member_cc_msg_ids	pid, start_msg_id, end_msg_id	sfall_func3("set_party_member_cc_msg_ids", pid, start_msg_id, end_msg_id)	fallout2-ce/files/ce.h	5
+rest_option_msgs	base_msg_id	sfall_func1("rest_option_msgs", base_msg_id)	fallout2-ce/files/ce.h	6
+set_rest_option	rest_option, value	sfall_func2("set_rest_option", rest_option, value)	fallout2-ce/files/ce.h	7
+REST_OPTION_MORNING		8	fallout2-ce/files/ce.h	9
+REST_OPTION_NOON		9	fallout2-ce/files/ce.h	10
+REST_OPTION_EVENING		10	fallout2-ce/files/ce.h	11
+REST_OPTION_MIDNIGHT		11	fallout2-ce/files/ce.h	12
+critter_is_armed	x	(((obj_item_subtype(critter_inven_obj(x,INVEN_TYPE_RIGHT_HAND))) == item_type_weapon) orElse ((obj_item_subtype(critter_inven_obj(x,INVEN_TYPE_LEFT_HAND))) == item_type_weapon))	sfall/artifacts/scripting/headers/command_lite.h	5
+critter_weight	x	(100 + ((get_critter_stat(x,STAT_gender) == GENDER_MALE) * 50) + (get_critter_stat(x,STAT_st) * 5) - ((get_critter_stat(x,STAT_ag) + get_critter_stat(x,STAT_en))/3))	sfall/artifacts/scripting/headers/command_lite.h	8
+critter_wearing_armor	x	(obj_item_subtype(critter_inven_obj(x,INVEN_TYPE_WORN)) == item_type_armor)	sfall/artifacts/scripting/headers/command_lite.h	9
+dude_is_stupid		(dude_iq <= 3)	sfall/artifacts/scripting/headers/command_lite.h	11
+dude_name		(obj_name(dude_obj))	sfall/artifacts/scripting/headers/command_lite.h	12
+dude_gender		(get_critter_stat(dude_obj,STAT_gender))	sfall/artifacts/scripting/headers/command_lite.h	13
+dude_strength		(get_critter_stat(dude_obj,STAT_st))	sfall/artifacts/scripting/headers/command_lite.h	14
+dude_perception		(get_critter_stat(dude_obj,STAT_pe))	sfall/artifacts/scripting/headers/command_lite.h	15
+dude_endurance		(get_critter_stat(dude_obj,STAT_en))	sfall/artifacts/scripting/headers/command_lite.h	16
+dude_charisma		(get_critter_stat(dude_obj,STAT_ch))	sfall/artifacts/scripting/headers/command_lite.h	17
+dude_iq		(get_critter_stat(dude_obj,STAT_iq))	sfall/artifacts/scripting/headers/command_lite.h	18
+dude_agility		(get_critter_stat(dude_obj,STAT_ag))	sfall/artifacts/scripting/headers/command_lite.h	19
+dude_luck		(get_critter_stat(dude_obj,STAT_lu))	sfall/artifacts/scripting/headers/command_lite.h	20
+dude_level		(get_pc_stat(PCSTAT_level))	sfall/artifacts/scripting/headers/command_lite.h	21
+dude_age		(get_critter_stat(dude_obj,STAT_age))	sfall/artifacts/scripting/headers/command_lite.h	22
+dude_weight		critter_weight(dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	23
+dude_cur_carry		who_carry_amount(dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	24
+dude_max_carry		who_max_carry(dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	25
+dude_moron_not_vegetable		(((get_critter_stat(dude_obj,STAT_iq)) > 1) andAlso ((get_critter_stat(dude_obj,STAT_iq)) < 3) )	sfall/artifacts/scripting/headers/command_lite.h	27
+dude_is_male		(dude_gender == GENDER_MALE)	sfall/artifacts/scripting/headers/command_lite.h	29
+dude_is_female		(dude_gender == GENDER_FEMALE)	sfall/artifacts/scripting/headers/command_lite.h	30
+dude_is_armed		critter_is_armed(dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	31
+dude_wearing_armor		critter_wearing_armor(dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	32
+get_armor	cr	critter_inven_obj(cr,INVEN_TYPE_WORN)	sfall/artifacts/scripting/headers/command_lite.h	34
+dude_armor		get_armor(dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	35
+self_armor		get_armor(self_obj)	sfall/artifacts/scripting/headers/command_lite.h	36
+dude_has_power_armor		(((obj_is_carrying_obj_pid(dude_obj, PID_POWERED_ARMOR)) + (obj_is_carrying_obj_pid(dude_obj, PID_ADVANCED_POWER_ARMOR)) + (obj_is_carrying_obj_pid(dude_obj, PID_ADVANCED_POWER_ARMOR_MK2)) + (obj_is_carrying_obj_pid(dude_obj, PID_HARDENED_POWER_ARMOR))) > 0)	sfall/artifacts/scripting/headers/command_lite.h	38
+dude_wielding_knife		((obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_RIGHT_HAND)) == PID_KNIFE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_RIGHT_HAND)) == PID_THROWING_KNIFE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_RIGHT_HAND)) == PID_RIPPER) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_RIGHT_HAND)) == PID_COMBAT_KNIFE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_RIGHT_HAND)) == PID_SWITCHBLADE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_RIGHT_HAND)) == PID_SHIV) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_RIGHT_HAND)) == PID_LIL_JESUS_WEAPON) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_RIGHT_HAND)) == PID_WAKIZASHI_BLADE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_LEFT_HAND)) == PID_KNIFE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_LEFT_HAND)) == PID_THROWING_KNIFE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_LEFT_HAND)) == PID_RIPPER) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_LEFT_HAND)) == PID_COMBAT_KNIFE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_LEFT_HAND)) == PID_SWITCHBLADE) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_LEFT_HAND)) == PID_SHIV) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_LEFT_HAND)) == PID_LIL_JESUS_WEAPON) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_LEFT_HAND)) == PID_WAKIZASHI_BLADE))	sfall/artifacts/scripting/headers/command_lite.h	43
+dude_wearing_power_armor		((obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_POWERED_ARMOR) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_ADVANCED_POWER_ARMOR) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_ADVANCED_POWER_ARMOR_MK2) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_HARDENED_POWER_ARMOR))	sfall/artifacts/scripting/headers/command_lite.h	60
+dude_wearing_leather_armor		((obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_LEATHER_ARMOR) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_LEATHER_JACKET) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_LEATHER_ARMOR_MK_II) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_CURED_LEATHER_ARMOR))	sfall/artifacts/scripting/headers/command_lite.h	65
+dude_wearing_combat_armor		((obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_COMBAT_ARMOR) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_BROTHERHOOD_COMBAT_ARMOR) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_COMBAT_ARMOR_MK_II))	sfall/artifacts/scripting/headers/command_lite.h	70
+dude_wearing_metal_armor		((obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_METAL_ARMOR) orElse (obj_pid(critter_inven_obj(dude_obj,INVEN_TYPE_WORN)) == PID_METAL_ARMOR_MK_II))	sfall/artifacts/scripting/headers/command_lite.h	74
+dude_has_gambling_skills		((dude_iq > 3) andAlso (has_skill(dude_obj, SKILL_GAMBLING) >= 25))	sfall/artifacts/scripting/headers/command_lite.h	77
+dude_is_sneaking		(using_skill(dude_obj,SKILL_SNEAK))	sfall/artifacts/scripting/headers/command_lite.h	79
+dude_is_walking		(art_anim(obj_art_fid(dude_obj)) == ANIM_walk)	sfall/artifacts/scripting/headers/command_lite.h	80
+dude_is_running		(art_anim(obj_art_fid(dude_obj)) == ANIM_running)	sfall/artifacts/scripting/headers/command_lite.h	81
+dude_is_poisoned		(get_poison(dude_obj))	sfall/artifacts/scripting/headers/command_lite.h	82
+dude_is_irradiated		(get_critter_stat(dude_obj, STAT_current_rad))	sfall/artifacts/scripting/headers/command_lite.h	83
+dude_is_crippled		((critter_state(dude_obj) bwand DAM_CRIP_LEG_LEFT) orElse (critter_state(dude_obj) bwand DAM_CRIP_LEG_RIGHT) orElse (critter_state(dude_obj) bwand DAM_CRIP_ARM_LEFT) orElse (critter_state(dude_obj) bwand DAM_CRIP_ARM_RIGHT))	sfall/artifacts/scripting/headers/command_lite.h	84
+get_cur_rot	cr	has_trait(TRAIT_OBJECT,cr,OBJECT_CUR_ROT)	sfall/artifacts/scripting/headers/command_lite.h	89
+dude_cur_rot		(has_trait(TRAIT_OBJECT,dude_obj,OBJECT_CUR_ROT))	sfall/artifacts/scripting/headers/command_lite.h	90
+dude_inv_rot		((dude_cur_rot + 3)%6)	sfall/artifacts/scripting/headers/command_lite.h	91
+dude_tile		(tile_num(dude_obj))	sfall/artifacts/scripting/headers/command_lite.h	92
+dude_elevation		(elevation(dude_obj))	sfall/artifacts/scripting/headers/command_lite.h	93
+tile_behind_obj	who	(tile_num_in_direction(tile_num(who),((has_trait(TRAIT_OBJECT,who,OBJECT_CUR_ROT) + 3) % 6), 1))	sfall/artifacts/scripting/headers/command_lite.h	95
+tile_behind_obj_rng	who, rng	(tile_num_in_direction(tile_num(who),((has_trait(TRAIT_OBJECT,who,OBJECT_CUR_ROT) + 3) % 6), rng))	sfall/artifacts/scripting/headers/command_lite.h	96
+dude_cur_hits		(get_critter_stat(dude_obj,STAT_current_hp))	sfall/artifacts/scripting/headers/command_lite.h	98
+dude_max_hits		(get_critter_stat(dude_obj,STAT_max_hp))	sfall/artifacts/scripting/headers/command_lite.h	99
+dude_mental_block		(has_trait(TRAIT_PERK,dude_obj,PERK_mental_block))	sfall/artifacts/scripting/headers/command_lite.h	101
+dude_presence		(has_trait(TRAIT_PERK,dude_obj,PERK_presence))	sfall/artifacts/scripting/headers/command_lite.h	102
+dude_awareness		(has_trait(TRAIT_PERK,dude_obj,PERK_bonus_awareness))	sfall/artifacts/scripting/headers/command_lite.h	103
+dude_fortune_finder		(has_trait(TRAIT_PERK,dude_obj,PERK_fortune_finder))	sfall/artifacts/scripting/headers/command_lite.h	104
+dude_smooth_talker		(has_trait(TRAIT_PERK,dude_obj,PERK_smooth_talker))	sfall/artifacts/scripting/headers/command_lite.h	105
+dude_caps		(item_caps_total(dude_obj))	sfall/artifacts/scripting/headers/command_lite.h	107
+dude_has_car		(global_var(GVAR_PLAYER_GOT_CAR))	sfall/artifacts/scripting/headers/command_lite.h	109
+dude_is_pornstar		dude_has_porn_star_rep	sfall/artifacts/scripting/headers/command_lite.h	110
+dude_is_high		drug_influence(dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	111
+dude_stat_win	X,Y	((do_check(dude_obj,X,Y)) > (do_check(self_obj,X,0)))	sfall/artifacts/scripting/headers/command_lite.h	113
+dude_stat_lose	X,Y	((do_check(dude_obj,X,Y)) < (do_check(self_obj,X,0)))	sfall/artifacts/scripting/headers/command_lite.h	114
+dude_stat_tie	X,Y	((do_check(dude_obj,X,Y)) == (do_check(self_obj,X,0)))	sfall/artifacts/scripting/headers/command_lite.h	115
+dude_can_see_self		obj_can_see_obj(dude_obj,self_obj)	sfall/artifacts/scripting/headers/command_lite.h	116
+dude_item	x	obj_carrying_pid_obj(dude_obj, x)	sfall/artifacts/scripting/headers/command_lite.h	118
+dude_item_count	x	obj_is_carrying_obj_pid(dude_obj, x)	sfall/artifacts/scripting/headers/command_lite.h	119
+dude_is_addict		(has_trait(TRAIT_TRAIT, dude_obj, TRAIT_drug_addict))	sfall/artifacts/scripting/headers/command_lite.h	121
+self_name		(obj_name(self_obj))	sfall/artifacts/scripting/headers/command_lite.h	123
+self_gender		(get_critter_stat(self_obj,STAT_gender))	sfall/artifacts/scripting/headers/command_lite.h	124
+self_strength		(get_critter_stat(self_obj,STAT_st))	sfall/artifacts/scripting/headers/command_lite.h	125
+self_perception		(get_critter_stat(self_obj,STAT_pe))	sfall/artifacts/scripting/headers/command_lite.h	126
+self_endurance		(get_critter_stat(self_obj,STAT_en))	sfall/artifacts/scripting/headers/command_lite.h	127
+self_charisma		(get_critter_stat(self_obj,STAT_ch))	sfall/artifacts/scripting/headers/command_lite.h	128
+self_iq		(get_critter_stat(self_obj,STAT_iq))	sfall/artifacts/scripting/headers/command_lite.h	129
+self_agility		(get_critter_stat(self_obj,STAT_ag))	sfall/artifacts/scripting/headers/command_lite.h	130
+self_luck		(get_critter_stat(self_obj,STAT_lu))	sfall/artifacts/scripting/headers/command_lite.h	131
+get_strength	cr	get_critter_stat(cr,STAT_st)	sfall/artifacts/scripting/headers/command_lite.h	134
+get_perception	cr	get_critter_stat(cr,STAT_pe)	sfall/artifacts/scripting/headers/command_lite.h	135
+get_endurance	cr	get_critter_stat(cr,STAT_en)	sfall/artifacts/scripting/headers/command_lite.h	136
+get_charisma	cr	get_critter_stat(cr,STAT_ch)	sfall/artifacts/scripting/headers/command_lite.h	137
+get_iq	cr	get_critter_stat(cr,STAT_iq)	sfall/artifacts/scripting/headers/command_lite.h	138
+get_agility	cr	get_critter_stat(cr,STAT_ag)	sfall/artifacts/scripting/headers/command_lite.h	139
+get_luck	cr	get_critter_stat(cr,STAT_lu)	sfall/artifacts/scripting/headers/command_lite.h	140
+get_gender	cr	get_critter_stat(cr,STAT_gender)	sfall/artifacts/scripting/headers/command_lite.h	143
+is_male	cr	(get_gender(cr) == GENDER_MALE)	sfall/artifacts/scripting/headers/command_lite.h	144
+is_female	cr	(get_gender(cr) == GENDER_FEMALE)	sfall/artifacts/scripting/headers/command_lite.h	145
+self_is_male		(self_gender == GENDER_MALE)	sfall/artifacts/scripting/headers/command_lite.h	146
+self_is_female		(self_gender == GENDER_FEMALE)	sfall/artifacts/scripting/headers/command_lite.h	147
+self_is_armed		critter_is_armed(self_obj)	sfall/artifacts/scripting/headers/command_lite.h	149
+self_wearing_armor		critter_wearing_armor(self_obj)	sfall/artifacts/scripting/headers/command_lite.h	150
+get_perk	cr,perk	has_trait(TRAIT_PERK,cr,perk)	sfall/artifacts/scripting/headers/command_lite.h	153
+dude_perk	perk	get_perk(dude_obj,perk)	sfall/artifacts/scripting/headers/command_lite.h	154
+self_perk	perk	get_perk(self_obj,perk)	sfall/artifacts/scripting/headers/command_lite.h	155
+get_trait	cr,trait	has_trait(TRAIT_TRAIT,cr,trait)	sfall/artifacts/scripting/headers/command_lite.h	156
+dude_trait	trait	get_trait(dude_obj,trait)	sfall/artifacts/scripting/headers/command_lite.h	157
+self_trait	trait	get_trait(self_obj,trait)	sfall/artifacts/scripting/headers/command_lite.h	158
+self_carrying_laser_pistol		((obj_pid(critter_inven_obj(self_obj,INVEN_TYPE_LEFT_HAND)) == PID_LASER_PISTOL) orElse (obj_pid(critter_inven_obj(self_obj,INVEN_TYPE_RIGHT_HAND)) == PID_LASER_PISTOL))	sfall/artifacts/scripting/headers/command_lite.h	160
+self_is_sneaking		(using_skill(self_obj,SKILL_SNEAK))	sfall/artifacts/scripting/headers/command_lite.h	163
+self_is_walking		(art_anim(obj_art_fid(self_obj)) == ANIM_walk)	sfall/artifacts/scripting/headers/command_lite.h	164
+self_is_running		(art_anim(obj_art_fid(self_obj)) == ANIM_running)	sfall/artifacts/scripting/headers/command_lite.h	165
+self_is_poisoned		(get_poison(self_obj))	sfall/artifacts/scripting/headers/command_lite.h	166
+self_cur_rot		(has_trait(TRAIT_OBJECT,self_obj,OBJECT_CUR_ROT))	sfall/artifacts/scripting/headers/command_lite.h	168
+self_inv_rot		((self_cur_rot + 3)%6)	sfall/artifacts/scripting/headers/command_lite.h	169
+self_tile		(tile_num(self_obj))	sfall/artifacts/scripting/headers/command_lite.h	170
+self_elevation		(elevation(self_obj))	sfall/artifacts/scripting/headers/command_lite.h	171
+self_pid		(obj_pid(self_obj))	sfall/artifacts/scripting/headers/command_lite.h	173
+self_team		has_trait(TRAIT_OBJECT,self_obj,OBJECT_TEAM_NUM)	sfall/artifacts/scripting/headers/command_lite.h	176
+get_team	cr	has_trait(TRAIT_OBJECT,cr,OBJECT_TEAM_NUM)	sfall/artifacts/scripting/headers/command_lite.h	177
+set_team	cr,team	critter_add_trait(cr,TRAIT_OBJECT,OBJECT_TEAM_NUM,team)	sfall/artifacts/scripting/headers/command_lite.h	178
+set_self_team	team	set_team(self_obj,team)	sfall/artifacts/scripting/headers/command_lite.h	179
+self_ai		has_trait(TRAIT_OBJECT,self_obj,OBJECT_AI_PACKET)	sfall/artifacts/scripting/headers/command_lite.h	182
+get_ai	cr	has_trait(TRAIT_OBJECT,cr,OBJECT_AI_PACKET)	sfall/artifacts/scripting/headers/command_lite.h	183
+set_ai	cr,ai	critter_add_trait(cr,TRAIT_OBJECT,OBJECT_AI_PACKET,ai)	sfall/artifacts/scripting/headers/command_lite.h	184
+set_self_ai	ai	set_ai(self_obj,ai)	sfall/artifacts/scripting/headers/command_lite.h	185
+self_visible		obj_is_visible_flag(self_obj)	sfall/artifacts/scripting/headers/command_lite.h	188
+set_obj_invisible	cr	set_obj_visibility(cr, true)	sfall/artifacts/scripting/headers/command_lite.h	189
+set_obj_visible	cr	set_obj_visibility(cr, false)	sfall/artifacts/scripting/headers/command_lite.h	190
+set_self_invisible		set_obj_visibility(self_obj, true)	sfall/artifacts/scripting/headers/command_lite.h	191
+set_self_visible		set_obj_visibility(self_obj, false)	sfall/artifacts/scripting/headers/command_lite.h	192
+is_visible	cr	has_trait(TRAIT_OBJECT,cr,OBJECT_VISIBILITY)	sfall/artifacts/scripting/headers/command_lite.h	193
+self_cur_hits		(get_critter_stat(self_obj,STAT_current_hp))	sfall/artifacts/scripting/headers/command_lite.h	196
+self_max_hits		(get_critter_stat(self_obj,STAT_max_hp))	sfall/artifacts/scripting/headers/command_lite.h	197
+get_cur_hits	cr	get_critter_stat(cr,STAT_current_hp)	sfall/artifacts/scripting/headers/command_lite.h	198
+get_max_hits	cr	get_critter_stat(cr,STAT_max_hp)	sfall/artifacts/scripting/headers/command_lite.h	199
+self_mental_block		(has_trait(TRAIT_PERK,self_obj,PERK_mental_block))	sfall/artifacts/scripting/headers/command_lite.h	201
+self_presence		(has_trait(TRAIT_PERK,self_obj,PERK_presence))	sfall/artifacts/scripting/headers/command_lite.h	202
+self_awareness		(has_trait(TRAIT_PERK,self_obj,PERK_bonus_awareness))	sfall/artifacts/scripting/headers/command_lite.h	203
+self_fortune_finder		(has_trait(TRAIT_PERK,self_obj,PERK_fortune_finder))	sfall/artifacts/scripting/headers/command_lite.h	204
+self_caps		(item_caps_total(self_obj))	sfall/artifacts/scripting/headers/command_lite.h	206
+self_fid		(obj_art_fid(self_obj))	sfall/artifacts/scripting/headers/command_lite.h	207
+skill_success	x,y,z	(is_success(roll_vs_skill(x,y,z)))	sfall/artifacts/scripting/headers/command_lite.h	209
+stat_success	x,y,z	(is_success(do_check(x,y,z)))	sfall/artifacts/scripting/headers/command_lite.h	210
+self_can_see_dude		obj_can_see_obj(self_obj,dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	212
+self_can_hear_dude		obj_can_hear_obj(self_obj,dude_obj)	sfall/artifacts/scripting/headers/command_lite.h	213
+self_distance_from_dude		tile_distance(self_tile, dude_tile)	sfall/artifacts/scripting/headers/command_lite.h	214
+self_is_high		drug_influence(self_obj)	sfall/artifacts/scripting/headers/command_lite.h	215
+self_item	x	obj_carrying_pid_obj(self_obj, x)	sfall/artifacts/scripting/headers/command_lite.h	217
+self_item_count	x	obj_is_carrying_obj_pid(self_obj, x)	sfall/artifacts/scripting/headers/command_lite.h	218
+get_item	cr,pid	obj_carrying_pid_obj(cr,pid)	sfall/artifacts/scripting/headers/command_lite.h	219
+get_item_count	cr,pid	obj_is_carrying_obj_pid(cr,pid)	sfall/artifacts/scripting/headers/command_lite.h	220
+check_set_obj_visiblility	the_obj, x	if (obj_is_visible_flag(the_obj) == x) then set_obj_visibility(the_obj, x)	sfall/artifacts/scripting/headers/command_lite.h	223
+flush_add_timer_event	obj, time, param	rm_fixed_timer_event(obj, param); add_timer_event(obj, time, param)	sfall/artifacts/scripting/headers/command_lite.h	225
+flush_add_timer_event_sec	obj, sec, param	flush_add_timer_event(obj, game_ticks(sec), param)	sfall/artifacts/scripting/headers/command_lite.h	228
+morning		((game_time_hour >= 600) andAlso (game_time_hour < 700))	sfall/artifacts/scripting/headers/command_lite.h	234
+day		((game_time_hour >= 700) andAlso (game_time_hour < 1800))	sfall/artifacts/scripting/headers/command_lite.h	236
+evening		((game_time_hour >= 1800) andAlso (game_time_hour < 1900))	sfall/artifacts/scripting/headers/command_lite.h	238
+night		((game_time_hour >= 1900) orElse (game_time_hour < 600))	sfall/artifacts/scripting/headers/command_lite.h	240
+GAME_TIME_SUBSECOND_RESOLUTION		(10)	sfall/artifacts/scripting/headers/command_lite.h	243
+SECONDS_PER_MINUTE		(60)	sfall/artifacts/scripting/headers/command_lite.h	244
+MINUTES_PER_HOUR		(60)	sfall/artifacts/scripting/headers/command_lite.h	245
+HOURS_PER_DAY		(24)	sfall/artifacts/scripting/headers/command_lite.h	246
+DAYS_PER_YEAR		(365)	sfall/artifacts/scripting/headers/command_lite.h	247
+GAME_TIME_IN_YEARS		(game_time / (GAME_TIME_SUBSECOND_RESOLUTION * SECONDS_PER_MINUTE * MINUTES_PER_HOUR * HOURS_PER_DAY * DAYS_PER_YEAR))	sfall/artifacts/scripting/headers/command_lite.h	249
+GAME_TIME_IN_DAYS		(game_time / (GAME_TIME_SUBSECOND_RESOLUTION * 60 * 60 * 24))	sfall/artifacts/scripting/headers/command_lite.h	250
+GAME_TIME_IN_HOURS		(game_time / (GAME_TIME_SUBSECOND_RESOLUTION * SECONDS_PER_MINUTE * MINUTES_PER_HOUR))	sfall/artifacts/scripting/headers/command_lite.h	251
+GAME_TIME_IN_MINUTES		(game_time / (GAME_TIME_SUBSECOND_RESOLUTION * SECONDS_PER_MINUTE))	sfall/artifacts/scripting/headers/command_lite.h	252
+GAME_TIME_IN_SECONDS		(game_time / GAME_TIME_SUBSECOND_RESOLUTION)	sfall/artifacts/scripting/headers/command_lite.h	253
+ticks_til_hour	x	((ONE_GAME_DAY * (game_time_hour > (x))) + ((((x)/100) - (game_time_hour/100)) * ONE_GAME_HOUR) + ((((x)%100) - (game_time_hour%100)) * ONE_GAME_MINUTE))	sfall/artifacts/scripting/headers/command_lite.h	255
+game_time_advance_hour	x	game_time_advance(ticks_til_hour(x))	sfall/artifacts/scripting/headers/command_lite.h	256
+time_has_passed	old_time, passed_time	((passed_time + old_time) <= game_time)	sfall/artifacts/scripting/headers/command_lite.h	259
+amt_time_has_passed	old_time, time_unit	((game_time - old_time) / time_unit)	sfall/artifacts/scripting/headers/command_lite.h	261
+one_second_passed	old_time	time_has_passed(old_time,ONE_GAME_SECOND)	sfall/artifacts/scripting/headers/command_lite.h	263
+one_minute_passed	old_time	time_has_passed(old_time,ONE_GAME_MINUTE)	sfall/artifacts/scripting/headers/command_lite.h	264
+one_hour_passed	old_time	time_has_passed(old_time,ONE_GAME_HOUR)	sfall/artifacts/scripting/headers/command_lite.h	265
+one_day_passed	old_time	time_has_passed(old_time,ONE_GAME_DAY)	sfall/artifacts/scripting/headers/command_lite.h	266
+one_week_passed	old_time	time_has_passed(old_time,ONE_GAME_WEEK)	sfall/artifacts/scripting/headers/command_lite.h	267
+one_month_passed	old_time	time_has_passed(old_time,ONE_GAME_MONTH)	sfall/artifacts/scripting/headers/command_lite.h	268
+floater	x	float_msg(self_obj, message_str(NAME,x), FLOAT_COLOR_NORMAL)	sfall/artifacts/scripting/headers/command_lite.h	273
+floater_rand	x,y	floater(random(x,y))	sfall/artifacts/scripting/headers/command_lite.h	274
+dude_floater	x	float_msg(dude_obj, message_str(NAME,x), FLOAT_COLOR_NORMAL)	sfall/artifacts/scripting/headers/command_lite.h	276
+dude_floater_rand	x,y	dude_floater(random(x,y))	sfall/artifacts/scripting/headers/command_lite.h	277
+dude_floater_bad	x	float_msg(dude_obj, message_str(NAME,x), FLOAT_COLOR_BAD)	sfall/artifacts/scripting/headers/command_lite.h	278
+dude_floater_sick	x	float_msg(dude_obj, message_str(NAME,x), FLOAT_COLOR_SICK)	sfall/artifacts/scripting/headers/command_lite.h	279
+FLOAT_COLOR_NORMAL		FLOAT_MSG_YELLOW	sfall/artifacts/scripting/headers/command_lite.h	281
+FLOAT_COLOR_SICK		FLOAT_MSG_GREEN	sfall/artifacts/scripting/headers/command_lite.h	282
+FLOAT_COLOR_BAD		FLOAT_MSG_RED	sfall/artifacts/scripting/headers/command_lite.h	283
+FLOAT_COLOR_GOOD		FLOAT_MSG_WHITE	sfall/artifacts/scripting/headers/command_lite.h	284
+FLOAT_COLOR_SFX		FLOAT_MSG_LIGHT_GREY	sfall/artifacts/scripting/headers/command_lite.h	285
+FLOAT_COLOR_SAD		FLOAT_MSG_GREY	sfall/artifacts/scripting/headers/command_lite.h	286
+FLOAT_COLOR_AFRAID		FLOAT_MSG_LIGHT_RED	sfall/artifacts/scripting/headers/command_lite.h	287
+FLOAT_COLOR_PAIN		FLOAT_MSG_LIGHT_GREY	sfall/artifacts/scripting/headers/command_lite.h	288
+FLOAT_COLOR_HIGH		FLOAT_MSG_PURPLE	sfall/artifacts/scripting/headers/command_lite.h	289
+FLOAT_COLOR_WHISPER		FLOAT_MSG_GREY	sfall/artifacts/scripting/headers/command_lite.h	290
+obj_floater_type	z,x,type	float_msg(z, x, FLOAT_COLOR_NORMAL + ((type - FLOAT_COLOR_NORMAL) * has_trait(TRAIT_PERK, dude_obj, PERK_empathy)))	sfall/artifacts/scripting/headers/command_lite.h	292
+floater_type_msg	x, type	obj_floater_type(self_obj, x, type)	sfall/artifacts/scripting/headers/command_lite.h	293
+floater_type	x, type	floater_type_msg(mstr(x), type)	sfall/artifacts/scripting/headers/command_lite.h	294
+floater_bad	x	floater_type(x, FLOAT_COLOR_BAD)	sfall/artifacts/scripting/headers/command_lite.h	295
+floater_bad_rand	x,y	floater_bad(random(x,y))	sfall/artifacts/scripting/headers/command_lite.h	296
+floater_sick	x	floater_type(x, FLOAT_COLOR_SICK)	sfall/artifacts/scripting/headers/command_lite.h	297
+floater_sick_rand	x,y	floater_sick(random(x,y))	sfall/artifacts/scripting/headers/command_lite.h	298
+floater_afraid	x	floater_type(x, FLOAT_COLOR_AFRAID)	sfall/artifacts/scripting/headers/command_lite.h	299
+floater_afraid_rand	x,y	floater_afraid(random(x,y))	sfall/artifacts/scripting/headers/command_lite.h	300
+floater_high	x	floater_type(x, FLOAT_COLOR_HIGH)	sfall/artifacts/scripting/headers/command_lite.h	301
+floater_high_rand	x,y	floater_high(random(x,y))	sfall/artifacts/scripting/headers/command_lite.h	302
+floater_good	x	floater_type(x, FLOAT_COLOR_GOOD)	sfall/artifacts/scripting/headers/command_lite.h	303
+floater_good_rand	x,y	floater_good(random(x,y))	sfall/artifacts/scripting/headers/command_lite.h	304
+mstr	x	message_str(NAME,x)	sfall/artifacts/scripting/headers/command_lite.h	306
+display_mstr	x	display_msg(mstr(x))	sfall/artifacts/scripting/headers/command_lite.h	307
+g_mstr	x	message_str(SCRIPT_GENERIC,x)	sfall/artifacts/scripting/headers/command_lite.h	308
+g_grunt		g_mstr(random(300,303))	sfall/artifacts/scripting/headers/command_lite.h	309
+g_bye		g_mstr(random(375,376))	sfall/artifacts/scripting/headers/command_lite.h	310
+LOW_IQ		(-3)	sfall/artifacts/scripting/headers/command_lite.h	312
+Reply	x	gSay_Reply(NAME,x)	sfall/artifacts/scripting/headers/command_lite.h	314
+Reply_Rand	x,y	Reply(random(x,y))	sfall/artifacts/scripting/headers/command_lite.h	315
+GMessage	x	gSay_Message(NAME,x,GOOD_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	316
+NMessage	x	gSay_Message(NAME,x,NEUTRAL_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	317
+BMessage	x	gSay_Message(NAME,x,BAD_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	318
+num_to_num_text	x	g_mstr(2000+x)	sfall/artifacts/scripting/headers/command_lite.h	321
+GOption	x,y,z	giQ_Option(z,NAME,x,y,GOOD_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	324
+NOption	x,y,z	giQ_Option(z,NAME,x,y,NEUTRAL_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	325
+BOption	x,y,z	giQ_Option(z,NAME,x,y,BAD_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	326
+GLowOption	x,y	giQ_Option(LOW_IQ,NAME,x,y,GOOD_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	327
+NLowOption	x,y	giQ_Option(LOW_IQ,NAME,x,y,NEUTRAL_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	328
+BLowOption	x,y	giQ_Option(LOW_IQ,NAME,x,y,BAD_REACTION)	sfall/artifacts/scripting/headers/command_lite.h	329
+display_mstr_rand	x,y	display_msg(mstr(random(x,y)))	sfall/artifacts/scripting/headers/command_lite.h	331
+inc_global_var_amt	x,y	set_global_var(x,global_var(x)+y)	sfall/artifacts/scripting/headers/command_lite.h	336
+inc_global_var	x	inc_global_var_amt(x,1)	sfall/artifacts/scripting/headers/command_lite.h	337
+dec_global_var_amt	x,y	set_global_var(x,global_var(x)-y)	sfall/artifacts/scripting/headers/command_lite.h	338
+dec_global_var	x	dec_global_var_amt(x,1)	sfall/artifacts/scripting/headers/command_lite.h	339
+inc_map_var_amt	x,y	set_map_var(x,map_var(x)+y)	sfall/artifacts/scripting/headers/command_lite.h	344
+inc_map_var	x	inc_map_var_amt(x,1)	sfall/artifacts/scripting/headers/command_lite.h	345
+dec_map_var_amt	x,y	set_map_var(x,map_var(x)-y)	sfall/artifacts/scripting/headers/command_lite.h	346
+dec_map_var	x	dec_map_var_amt(x,1)	sfall/artifacts/scripting/headers/command_lite.h	347
+inc_local_var_amt	x,y	set_local_var(x,local_var(x)+y)	sfall/artifacts/scripting/headers/command_lite.h	352
+inc_local_var	x	inc_local_var_amt(x,1)	sfall/artifacts/scripting/headers/command_lite.h	353
+dec_local_var_amt	x,y	set_local_var(x,local_var(x)-y)	sfall/artifacts/scripting/headers/command_lite.h	354
+dec_local_var	x	dec_local_var_amt(x,1)	sfall/artifacts/scripting/headers/command_lite.h	355
+MAXINT		4294967295	sfall/artifacts/scripting/headers/command_lite.h	360
+INV	x	(MAXINT - x)	sfall/artifacts/scripting/headers/command_lite.h	361
+gvar_bit	x, the_bit	((global_var(x) bwand the_bit) != 0)	sfall/artifacts/scripting/headers/command_lite.h	364
+mvar_bit	x, the_bit	((map_var(x) bwand the_bit) != 0)	sfall/artifacts/scripting/headers/command_lite.h	365
+lvar_bit	x, the_bit	((local_var(x) bwand the_bit) != 0)	sfall/artifacts/scripting/headers/command_lite.h	366
+set_gvar_bit_on	x, the_bit	set_global_var(x, global_var(x) bwor the_bit)	sfall/artifacts/scripting/headers/command_lite.h	369
+set_mvar_bit_on	x, the_bit	set_map_var(x, map_var(x) bwor the_bit)	sfall/artifacts/scripting/headers/command_lite.h	370
+set_lvar_bit_on	x, the_bit	set_local_var(x, local_var(x) bwor the_bit)	sfall/artifacts/scripting/headers/command_lite.h	371
+set_gvar_bit_off	x, the_bit	set_global_var(x, global_var(x) bwand INV(the_bit))	sfall/artifacts/scripting/headers/command_lite.h	374
+set_mvar_bit_off	x, the_bit	set_map_var(x, map_var(x) bwand INV(the_bit))	sfall/artifacts/scripting/headers/command_lite.h	375
+set_lvar_bit_off	x, the_bit	set_local_var(x, local_var(x) bwand INV(the_bit))	sfall/artifacts/scripting/headers/command_lite.h	376
+trunc	x	(x * -(x<1))	sfall/artifacts/scripting/headers/command_lite.h	379
+critter_is_male		(get_critter_stat(self_obj,STAT_gender) == GENDER_MALE)	sfall/artifacts/scripting/headers/command_lite.h	384
+critter_is_female		(get_critter_stat(self_obj,STAT_gender) == GENDER_FEMALE)	sfall/artifacts/scripting/headers/command_lite.h	385
+set_map_exit_tiles	the_exit,the_next	set_global_var(GVAR_MAP_EXIT_TILE,the_exit); set_global_var(GVAR_MAP_NEXT_TILE,the_next)	sfall/artifacts/scripting/headers/command_lite.h	391
+map_exit_tile		(global_var(GVAR_MAP_EXIT_TILE))	sfall/artifacts/scripting/headers/command_lite.h	392
+map_next_tile		(global_var(GVAR_MAP_NEXT_TILE))	sfall/artifacts/scripting/headers/command_lite.h	393
+change_status_on	status_var, which_status	set_gvar_bit_on(status_var, which_status);	sfall/artifacts/scripting/headers/command_lite.h	400
+change_status_off	status_var, which_status	set_gvar_bit_off(status_var, which_status);	sfall/artifacts/scripting/headers/command_lite.h	401
+set_status_known	status_var	change_status_on(status_var, PERSON_KNOWN)	sfall/artifacts/scripting/headers/command_lite.h	403
+set_status_attacked	status_var	change_status_on(status_var, PERSON_ATTACKED)	sfall/artifacts/scripting/headers/command_lite.h	404
+set_status_killed	status_var	change_status_on(status_var, PERSON_KILLED)	sfall/artifacts/scripting/headers/command_lite.h	405
+set_status_assassinated	status_var	change_status_on(status_var, PERSON_ASSASSINATED)	sfall/artifacts/scripting/headers/command_lite.h	406
+set_status_dead	status_var	change_status_on(status_var, PERSON_DEAD)	sfall/artifacts/scripting/headers/command_lite.h	407
+set_status_spoken_to	status_var	change_status_on(status_var, PERSON_SPOKEN_TO)	sfall/artifacts/scripting/headers/command_lite.h	408
+set_status_spoken_to_special	status_var	change_status_on(status_var, PERSON_SPOKEN_TO_SPECIAL)	sfall/artifacts/scripting/headers/command_lite.h	409
+set_status_special	status_var	change_status_on(status_var, PERSON_SPECIAL)	sfall/artifacts/scripting/headers/command_lite.h	410
+set_status_special_2	status_var	change_status_on(status_var, PERSON_SPECIAL_2)	sfall/artifacts/scripting/headers/command_lite.h	411
+set_status_in_party	status_var	change_status_on(status_var, PERSON_IN_PARTY)	sfall/artifacts/scripting/headers/command_lite.h	412
+set_status_not_in_party	status_var	change_status_off(status_var, PERSON_IN_PARTY)	sfall/artifacts/scripting/headers/command_lite.h	413
+set_status_warned	status_var	change_status_on(status_var, PERSON_WARNED)	sfall/artifacts/scripting/headers/command_lite.h	414
+set_status_sex	status_var	change_status_on(status_var, PERSON_SEX)	sfall/artifacts/scripting/headers/command_lite.h	415
+status_is	status_var, check_status	(gvar_bit(status_var, check_status))	sfall/artifacts/scripting/headers/command_lite.h	417
+status_is_known	status_var	(status_is(status_var, PERSON_KNOWN))	sfall/artifacts/scripting/headers/command_lite.h	419
+status_is_unknown	status_var	(status_is_known(status_var) == false)	sfall/artifacts/scripting/headers/command_lite.h	420
+status_is_attacked	status_var	(status_is(status_var, PERSON_ATTACKED))	sfall/artifacts/scripting/headers/command_lite.h	421
+status_is_killed	status_var	(status_is(status_var, PERSON_KILLED))	sfall/artifacts/scripting/headers/command_lite.h	422
+status_is_assassinated	status_var	(status_is(status_var, PERSON_ASSASSINATED))	sfall/artifacts/scripting/headers/command_lite.h	423
+status_is_dead	status_var	(status_is(status_var, PERSON_DEAD))	sfall/artifacts/scripting/headers/command_lite.h	424
+status_is_spoken_to	status_var	(status_is(status_var, PERSON_SPOKEN_TO))	sfall/artifacts/scripting/headers/command_lite.h	425
+status_is_spoken_to_special	status_var	(status_is(status_var, PERSON_SPOKEN_TO_SPECIAL))	sfall/artifacts/scripting/headers/command_lite.h	426
+status_is_special	status_var	(status_is(status_var, PERSON_SPECIAL))	sfall/artifacts/scripting/headers/command_lite.h	427
+status_is_special_2	status_var	(status_is(status_var, PERSON_SPECIAL_2))	sfall/artifacts/scripting/headers/command_lite.h	428
+status_is_in_party	status_var	(status_is(status_var, PERSON_IN_PARTY))	sfall/artifacts/scripting/headers/command_lite.h	429
+status_is_not_in_party	status_var	(status_is(status_var, PERSON_IN_PARTY) == false)	sfall/artifacts/scripting/headers/command_lite.h	430
+status_is_warned	status_var	(status_is(status_var, PERSON_WARNED))	sfall/artifacts/scripting/headers/command_lite.h	431
+status_is_sex	status_var	(status_is(status_var, PERSON_SEX))	sfall/artifacts/scripting/headers/command_lite.h	432
+status_is_alive	status_var	(not (status_is_killed(status_var) orElse status_is_assassinated(status_var) orElse status_is_dead(status_var)))	sfall/artifacts/scripting/headers/command_lite.h	434
+mark_on_map	x	if (town_known(x) == MARK_STATE_UNKNOWN) then begin debug_msg(" mark_on_map("+x+")"); mark_area_known(MARK_TYPE_TOWN, x, MARK_STATE_KNOWN); end	sfall/artifacts/scripting/headers/command_lite.h	440
+unmark_on_map	x	if (town_known(x) != MARK_STATE_UNKNOWN) then begin debug_msg(" unmark_on_map("+x+")"); mark_area_known(MARK_TYPE_TOWN, x, MARK_STATE_UNKNOWN); end	sfall/artifacts/scripting/headers/command_lite.h	445
+pid_weight	x	proto_data(x,it_weight)	sfall/artifacts/scripting/headers/command_lite.h	457
+obj_weight	x	pid_weight(obj_pid(x))	sfall/artifacts/scripting/headers/command_lite.h	458
+pid_cost	x	proto_data(x, it_cost)	sfall/artifacts/scripting/headers/command_lite.h	459
+obj_cost	x	pid_cost(obj_pid(x))	sfall/artifacts/scripting/headers/command_lite.h	460
+amt_cost_barter	who1, who2, x	floor(2 * x * ((160.0 + has_skill(who2,SKILL_BARTER)) / (160.0 + has_skill(who1,SKILL_BARTER))))	sfall/artifacts/scripting/headers/command_lite.h	462
+pid_cost_barter	who1, who2, x	amt_cost_barter(who1, who2, pid_cost(x))	sfall/artifacts/scripting/headers/command_lite.h	463
+obj_cost_barter	who1, who2, x	pid_cost_barter(who1, who2, obj_pid(x))	sfall/artifacts/scripting/headers/command_lite.h	464
+who_max_carry	x	get_critter_stat(x,STAT_carry_amt)	sfall/artifacts/scripting/headers/command_lite.h	465
+who_carry_amount	x	has_trait(TRAIT_OBJECT, x, OBJECT_CUR_WEIGHT)	sfall/artifacts/scripting/headers/command_lite.h	466
+who_inven_free_amt	x	(who_max_carry(x) - who_carry_amount(x))	sfall/artifacts/scripting/headers/command_lite.h	467
+herebefore_bit		bit_1	sfall/artifacts/scripting/headers/command_lite.h	475
+hostile_bit		bit_2	sfall/artifacts/scripting/headers/command_lite.h	476
+examined_bit		bit_3	sfall/artifacts/scripting/headers/command_lite.h	477
+personal_enemy_bit		bit_4	sfall/artifacts/scripting/headers/command_lite.h	478
+initialized_bit		bit_5	sfall/artifacts/scripting/headers/command_lite.h	479
+is_float_bit		bit_7	sfall/artifacts/scripting/headers/command_lite.h	480
+destroy_me_bit		bit_8	sfall/artifacts/scripting/headers/command_lite.h	481
+heard_call_bit		bit_9	sfall/artifacts/scripting/headers/command_lite.h	482
+herebefore		lvar_bit(LVAR_Flags, herebefore_bit)	sfall/artifacts/scripting/headers/command_lite.h	485
+set_herebefore		set_lvar_bit_on(LVAR_Flags, herebefore_bit)	sfall/artifacts/scripting/headers/command_lite.h	486
+off_herebefore		set_lvar_bit_off(LVAR_Flags, herebefore_bit)	sfall/artifacts/scripting/headers/command_lite.h	487
+hostile		lvar_bit(LVAR_Flags, hostile_bit)	sfall/artifacts/scripting/headers/command_lite.h	489
+set_hostile		set_lvar_bit_on(LVAR_Flags, hostile_bit)	sfall/artifacts/scripting/headers/command_lite.h	490
+off_hostile		set_lvar_bit_off(LVAR_Flags, hostile_bit)	sfall/artifacts/scripting/headers/command_lite.h	491
+examined		lvar_bit(LVAR_Flags, examined_bit)	sfall/artifacts/scripting/headers/command_lite.h	493
+set_examined		set_lvar_bit_on(LVAR_Flags, examined_bit)	sfall/artifacts/scripting/headers/command_lite.h	494
+personal_enemy		lvar_bit(LVAR_Flags, personal_enemy_bit)	sfall/artifacts/scripting/headers/command_lite.h	496
+set_personal_enemy		set_lvar_bit_on(LVAR_Flags, personal_enemy_bit); set_hostile	sfall/artifacts/scripting/headers/command_lite.h	497
+destroy_me		lvar_bit(LVAR_Flags, destroy_me_bit)	sfall/artifacts/scripting/headers/command_lite.h	499
+set_destroy_me		set_lvar_bit_on(LVAR_Flags, destroy_me_bit)	sfall/artifacts/scripting/headers/command_lite.h	500
+initialized		lvar_bit(LVAR_Flags, initialized_bit)	sfall/artifacts/scripting/headers/command_lite.h	502
+set_initialized		set_lvar_bit_on(LVAR_Flags, initialized_bit)	sfall/artifacts/scripting/headers/command_lite.h	503
+heard_call		lvar_bit(LVAR_Flags, heard_call_bit)	sfall/artifacts/scripting/headers/command_lite.h	505
+set_heard_call		set_lvar_bit_on(LVAR_Flags, heard_call_bit)	sfall/artifacts/scripting/headers/command_lite.h	506
+is_float		lvar_bit(LVAR_Flags, is_float_bit)	sfall/artifacts/scripting/headers/command_lite.h	508
+is_click		(is_float == false)	sfall/artifacts/scripting/headers/command_lite.h	509
+set_is_float		set_lvar_bit_on(LVAR_Flags, is_float_bit)	sfall/artifacts/scripting/headers/command_lite.h	510
+set_is_click		set_lvar_bit_off(LVAR_Flags, is_float_bit)	sfall/artifacts/scripting/headers/command_lite.h	511
+PID_PLAYER		(16777216)	sfall/artifacts/scripting/headers/define_extra.h	5
+DAM_PRESERVE_FLAGS		(0x80000000)	sfall/artifacts/scripting/headers/define_extra.h	8
+BODY_HIT_HEAD		(0)	sfall/artifacts/scripting/headers/define_extra.h	10
+BODY_HIT_LEFT_ARM		(1)	sfall/artifacts/scripting/headers/define_extra.h	11
+BODY_HIT_RIGHT_ARM		(2)	sfall/artifacts/scripting/headers/define_extra.h	12
+BODY_HIT_TORSO		(3)	sfall/artifacts/scripting/headers/define_extra.h	13
+BODY_HIT_RIGHT_LEG		(4)	sfall/artifacts/scripting/headers/define_extra.h	14
+BODY_HIT_LEFT_LEG		(5)	sfall/artifacts/scripting/headers/define_extra.h	15
+BODY_HIT_EYES		(6)	sfall/artifacts/scripting/headers/define_extra.h	16
+BODY_HIT_GROIN		(7)	sfall/artifacts/scripting/headers/define_extra.h	17
+BODY_UNCALLED		(8)	sfall/artifacts/scripting/headers/define_extra.h	18
+OBJ_TYPE_ITEM		(0)	sfall/artifacts/scripting/headers/define_extra.h	20
+OBJ_TYPE_CRITTER		(1)	sfall/artifacts/scripting/headers/define_extra.h	21
+OBJ_TYPE_SCENERY		(2)	sfall/artifacts/scripting/headers/define_extra.h	22
+OBJ_TYPE_WALL		(3)	sfall/artifacts/scripting/headers/define_extra.h	23
+OBJ_TYPE_TILE		(4)	sfall/artifacts/scripting/headers/define_extra.h	24
+OBJ_TYPE_MISC		(5)	sfall/artifacts/scripting/headers/define_extra.h	25
+OBJ_TYPE_SPATIAL		(6)	sfall/artifacts/scripting/headers/define_extra.h	26
+ART_TYPE_INTERFACE		(6)	sfall/artifacts/scripting/headers/define_extra.h	28
+ART_TYPE_INVENT		(7)	sfall/artifacts/scripting/headers/define_extra.h	29
+ART_TYPE_HEADS		(8)	sfall/artifacts/scripting/headers/define_extra.h	30
+ART_TYPE_BACKGRND		(9)	sfall/artifacts/scripting/headers/define_extra.h	31
+ART_TYPE_SKILLDEX		(10)	sfall/artifacts/scripting/headers/define_extra.h	32
+WEAPON_TYPE_NONE		(0)	sfall/artifacts/scripting/headers/define_extra.h	34
+WEAPON_TYPE_UNARMED		(1)	sfall/artifacts/scripting/headers/define_extra.h	35
+WEAPON_TYPE_MELEE		(2)	sfall/artifacts/scripting/headers/define_extra.h	36
+WEAPON_TYPE_THROWN		(3)	sfall/artifacts/scripting/headers/define_extra.h	37
+WEAPON_TYPE_RANGED		(4)	sfall/artifacts/scripting/headers/define_extra.h	38
+HEALING_ITEM		0x04000000	sfall/artifacts/scripting/headers/define_extra.h	41
+HIDDEN_ITEM		0x08000000	sfall/artifacts/scripting/headers/define_extra.h	42
+ITEM_ACTION_USE		0x00000800	sfall/artifacts/scripting/headers/define_extra.h	44
+ITEM_ACTION_USEON		0x00001000	sfall/artifacts/scripting/headers/define_extra.h	45
+ITEM_ACTION_PICKUP		0x00008000	sfall/artifacts/scripting/headers/define_extra.h	46
+WEAPON_BIGGUN		0x00000100	sfall/artifacts/scripting/headers/define_extra.h	48
+WEAPON_2HAND		0x00000200	sfall/artifacts/scripting/headers/define_extra.h	49
+WEAPON_ENERGY		0x00000400	sfall/artifacts/scripting/headers/define_extra.h	50
+ATKTYPE_LWEP1		(0)	sfall/artifacts/scripting/headers/define_extra.h	53
+ATKTYPE_LWEP2		(1)	sfall/artifacts/scripting/headers/define_extra.h	54
+ATKTYPE_RWEP1		(2)	sfall/artifacts/scripting/headers/define_extra.h	55
+ATKTYPE_RWEP2		(3)	sfall/artifacts/scripting/headers/define_extra.h	56
+ATKTYPE_PUNCH		(4)	sfall/artifacts/scripting/headers/define_extra.h	57
+ATKTYPE_KICK		(5)	sfall/artifacts/scripting/headers/define_extra.h	58
+ATKTYPE_LWEP_RELOAD		(6)	sfall/artifacts/scripting/headers/define_extra.h	59
+ATKTYPE_RWEP_RELOAD		(7)	sfall/artifacts/scripting/headers/define_extra.h	60
+ATKTYPE_STRONGPUNCH		(8)	sfall/artifacts/scripting/headers/define_extra.h	61
+ATKTYPE_HAMMERPUNCH		(9)	sfall/artifacts/scripting/headers/define_extra.h	62
+ATKTYPE_HAYMAKER		(10)	sfall/artifacts/scripting/headers/define_extra.h	63
+ATKTYPE_JAB		(11)	sfall/artifacts/scripting/headers/define_extra.h	64
+ATKTYPE_PALMSTRIKE		(12)	sfall/artifacts/scripting/headers/define_extra.h	65
+ATKTYPE_PIERCINGSTRIKE		(13)	sfall/artifacts/scripting/headers/define_extra.h	66
+ATKTYPE_STRONGKICK		(14)	sfall/artifacts/scripting/headers/define_extra.h	67
+ATKTYPE_SNAPKICK		(15)	sfall/artifacts/scripting/headers/define_extra.h	68
+ATKTYPE_POWERKICK		(16)	sfall/artifacts/scripting/headers/define_extra.h	69
+ATKTYPE_HIPKICK		(17)	sfall/artifacts/scripting/headers/define_extra.h	70
+ATKTYPE_HOOKKICK		(18)	sfall/artifacts/scripting/headers/define_extra.h	71
+ATKTYPE_PIERCINGKICK		(19)	sfall/artifacts/scripting/headers/define_extra.h	72
+ATTACK_MODE_NONE		(0)	sfall/artifacts/scripting/headers/define_extra.h	74
+ATTACK_MODE_PUNCH		(1)	sfall/artifacts/scripting/headers/define_extra.h	75
+ATTACK_MODE_KICK		(2)	sfall/artifacts/scripting/headers/define_extra.h	76
+ATTACK_MODE_SWING		(3)	sfall/artifacts/scripting/headers/define_extra.h	77
+ATTACK_MODE_THRUST		(4)	sfall/artifacts/scripting/headers/define_extra.h	78
+ATTACK_MODE_THROW		(5)	sfall/artifacts/scripting/headers/define_extra.h	79
+ATTACK_MODE_SINGLE		(6)	sfall/artifacts/scripting/headers/define_extra.h	80
+ATTACK_MODE_BURST		(7)	sfall/artifacts/scripting/headers/define_extra.h	81
+ATTACK_MODE_FLAME		(8)	sfall/artifacts/scripting/headers/define_extra.h	82
+FLAG_HIDDEN		(0x1)	sfall/artifacts/scripting/headers/define_extra.h	86
+FLAG_NOSAVE		(0x4)	sfall/artifacts/scripting/headers/define_extra.h	87
+FLAG_FLAT		(0x8)	sfall/artifacts/scripting/headers/define_extra.h	88
+FLAG_NOBLOCK		(0x10)	sfall/artifacts/scripting/headers/define_extra.h	89
+FLAG_LIGHTING		(0x20)	sfall/artifacts/scripting/headers/define_extra.h	90
+FLAG_NOREMOVE		(0x400)	sfall/artifacts/scripting/headers/define_extra.h	91
+FLAG_MULTIHEX		(0x800)	sfall/artifacts/scripting/headers/define_extra.h	92
+FLAG_NOHIGHLIGHT		(0x1000)	sfall/artifacts/scripting/headers/define_extra.h	93
+FLAG_USED		(0x2000)	sfall/artifacts/scripting/headers/define_extra.h	94
+FLAG_TRANSRED		(0x4000)	sfall/artifacts/scripting/headers/define_extra.h	95
+FLAG_TRANSNONE		(0x8000)	sfall/artifacts/scripting/headers/define_extra.h	96
+FLAG_TRANSWALL		(0x10000)	sfall/artifacts/scripting/headers/define_extra.h	97
+FLAG_TRANSGLASS		(0x20000)	sfall/artifacts/scripting/headers/define_extra.h	98
+FLAG_TRANSSTEAM		(0x40000)	sfall/artifacts/scripting/headers/define_extra.h	99
+FLAG_TRANSENERGY		(0x80000)	sfall/artifacts/scripting/headers/define_extra.h	100
+FLAG_LEFT_HAND		(0x1000000)	sfall/artifacts/scripting/headers/define_extra.h	101
+FLAG_RIGHT_HAND		(0x2000000)	sfall/artifacts/scripting/headers/define_extra.h	102
+FLAG_WORN		(0x4000000)	sfall/artifacts/scripting/headers/define_extra.h	103
+FLAG_RESERVED		(0x8000000)	sfall/artifacts/scripting/headers/define_extra.h	104
+FLAG_WALLTRANSEND		(0x10000000)	sfall/artifacts/scripting/headers/define_extra.h	105
+FLAG_LIGHTTHRU		(0x20000000)	sfall/artifacts/scripting/headers/define_extra.h	106
+FLAG_SEEN		(0x40000000)	sfall/artifacts/scripting/headers/define_extra.h	107
+FLAG_SHOOTTHRU		(0x80000000)	sfall/artifacts/scripting/headers/define_extra.h	108
+CFLG_BARTER		2	sfall/artifacts/scripting/headers/define_extra.h	111
+CFLG_NOSTEAL		32	sfall/artifacts/scripting/headers/define_extra.h	112
+CFLG_NODROP		64	sfall/artifacts/scripting/headers/define_extra.h	113
+CFLG_NOLIMBS		128	sfall/artifacts/scripting/headers/define_extra.h	114
+CFLG_NOAGES		256	sfall/artifacts/scripting/headers/define_extra.h	115
+CFLG_NOHEAL		512	sfall/artifacts/scripting/headers/define_extra.h	116
+CFLG_INVULN		1024	sfall/artifacts/scripting/headers/define_extra.h	117
+CFLG_FLATTN		2048	sfall/artifacts/scripting/headers/define_extra.h	118
+CFLG_SPECIAL		4096	sfall/artifacts/scripting/headers/define_extra.h	119
+CFLG_RANGED		8192	sfall/artifacts/scripting/headers/define_extra.h	120
+CFLG_NOKNOCKBACK		16384	sfall/artifacts/scripting/headers/define_extra.h	121
+CFLG_NOKNOCKDOWN		CFLG_NOKNOCKBACK	sfall/artifacts/scripting/headers/define_extra.h	122
+FLAG_WALKTHRU		(0x4)	sfall/artifacts/scripting/headers/define_extra.h	125
+WIN_FLAG_DONTMOVE		(0x2)	sfall/artifacts/scripting/headers/define_extra.h	128
+WIN_FLAG_MOVEONTOP		(0x4)	sfall/artifacts/scripting/headers/define_extra.h	129
+WIN_FLAG_HIDDEN		(0x8)	sfall/artifacts/scripting/headers/define_extra.h	130
+WIN_FLAG_EXCLUSIVE		(0x10)	sfall/artifacts/scripting/headers/define_extra.h	131
+WIN_FLAG_TRANSPARENT		(0x20)	sfall/artifacts/scripting/headers/define_extra.h	132
+MSGBOX_AUTOSIZE		(0x0)	sfall/artifacts/scripting/headers/define_extra.h	135
+MSGBOX_NORMAL		(0x1)	sfall/artifacts/scripting/headers/define_extra.h	136
+MSGBOX_SMALL		(0x2)	sfall/artifacts/scripting/headers/define_extra.h	137
+MSGBOX_ALIGN_LEFT		(0x4)	sfall/artifacts/scripting/headers/define_extra.h	138
+MSGBOX_ALIGN_TOP		(0x8)	sfall/artifacts/scripting/headers/define_extra.h	139
+MSGBOX_YESNO		(0x10)	sfall/artifacts/scripting/headers/define_extra.h	140
+MSGBOX_CLEAN		(0x20)	sfall/artifacts/scripting/headers/define_extra.h	141
+RMOBJ_ITEM_REMOVED_INVEN		4831349	sfall/artifacts/scripting/headers/define_extra.h	144
+RMOBJ_ITEM_REMOVED		4548572	sfall/artifacts/scripting/headers/define_extra.h	145
+RMOBJ_ITEM_REMOVED_MULTI		4563866	sfall/artifacts/scripting/headers/define_extra.h	146
+RMOBJ_ITEM_DESTROYED		4543215	sfall/artifacts/scripting/headers/define_extra.h	147
+RMOBJ_ITEM_DESTROY_MULTI		4571599	sfall/artifacts/scripting/headers/define_extra.h	148
+RMOBJ_ITEM_DESTROY_HIDDEN		4683743	sfall/artifacts/scripting/headers/define_extra.h	149
+RMOBJ_ITEM_MOVE		4683293	sfall/artifacts/scripting/headers/define_extra.h	150
+RMOBJ_CONSUME_DRUG		4666772	sfall/artifacts/scripting/headers/define_extra.h	151
+RMOBJ_AI_USE_DRUG_ON		4359920	sfall/artifacts/scripting/headers/define_extra.h	152
+RMOBJ_USE_OBJ		4666865	sfall/artifacts/scripting/headers/define_extra.h	153
+RMOBJ_USE_OBJ_INTERFACE		4833648	sfall/artifacts/scripting/headers/define_extra.h	154
+RMOBJ_USE_DRUG_ON		4834866	sfall/artifacts/scripting/headers/define_extra.h	155
+RMOBJ_INVEN_DROP_CAPS		4667295	sfall/artifacts/scripting/headers/define_extra.h	156
+RMOBJ_INVEN_DROP_ALL_CAPS		4683864	sfall/artifacts/scripting/headers/define_extra.h	157
+RMOBJ_INVEN_DROP_ALL_ITEM		4684069	sfall/artifacts/scripting/headers/define_extra.h	158
+RMOBJ_DROP_INTO_CONTAINER		4678833	sfall/artifacts/scripting/headers/define_extra.h	159
+RMOBJ_THROW		4266040	sfall/artifacts/scripting/headers/define_extra.h	160
+RMOBJ_SUB_CONTAINER		4683191	sfall/artifacts/scripting/headers/define_extra.h	161
+RMOBJ_ITEM_REPLACE		4686256	sfall/artifacts/scripting/headers/define_extra.h	163
+RMOBJ_UNLOAD_WEAPON		4667030	sfall/artifacts/scripting/headers/define_extra.h	164
+RMOBJ_EQUIP_ARMOR		4658121	sfall/artifacts/scripting/headers/define_extra.h	165
+RMOBJ_EQUIP_WEAPON		4658675	sfall/artifacts/scripting/headers/define_extra.h	166
+RMOBJ_REPLACE_WEAPON		4658526	sfall/artifacts/scripting/headers/define_extra.h	167
+RMOBJ_STEAL_VIEW		4668206	sfall/artifacts/scripting/headers/define_extra.h	168
+RMOBJ_ARMOR_EQUIPED		4651961	sfall/artifacts/scripting/headers/define_extra.h	169
+RMOBJ_LEFT_HAND_EQUIPED		4651899	sfall/artifacts/scripting/headers/define_extra.h	170
+RMOBJ_RIGHT_HAND_EQUIPED		4651934	sfall/artifacts/scripting/headers/define_extra.h	171
+RMOBJ_BARTER_ARMOR		4675656	sfall/artifacts/scripting/headers/define_extra.h	172
+RMOBJ_BARTER_WEAPON		4675722	sfall/artifacts/scripting/headers/define_extra.h	173
+RMOBJ_RM_MULT_OBJS		RMOBJ_ITEM_REMOVED_MULTI	sfall/artifacts/scripting/headers/define_extra.h	175
+RMOBJ_TRADE		RMOBJ_ITEM_MOVE	sfall/artifacts/scripting/headers/define_extra.h	176
+RMOBJ_DROP		RMOBJ_ITEM_REMOVED_INVEN	sfall/artifacts/scripting/headers/define_extra.h	177
+RMOBJ_DROPMULTI		RMOBJ_ITEM_DESTROY_MULTI	sfall/artifacts/scripting/headers/define_extra.h	178
+PROTO_PID		(0)	sfall/artifacts/scripting/headers/define_extra.h	186
+PROTO_TEXTID		(4)	sfall/artifacts/scripting/headers/define_extra.h	187
+PROTO_FID		(8)	sfall/artifacts/scripting/headers/define_extra.h	188
+PROTO_LDIST		(12)	sfall/artifacts/scripting/headers/define_extra.h	189
+PROTO_LINT		(16)	sfall/artifacts/scripting/headers/define_extra.h	190
+PROTO_FLAG		(20)	sfall/artifacts/scripting/headers/define_extra.h	191
+PROTO_FLAG_EXT		(24)	sfall/artifacts/scripting/headers/define_extra.h	192
+PROTO_SCRIPTID		(28)	sfall/artifacts/scripting/headers/define_extra.h	193
+PROTO_IT_LDIST		PROTO_LDIST	sfall/artifacts/scripting/headers/define_extra.h	196
+PROTO_IT_LINT		PROTO_LINT	sfall/artifacts/scripting/headers/define_extra.h	197
+PROTO_IT_FLAG		PROTO_FLAG	sfall/artifacts/scripting/headers/define_extra.h	198
+PROTO_IT_FLAGS		PROTO_FLAG_EXT	sfall/artifacts/scripting/headers/define_extra.h	199
+PROTO_IT_SCRIPTID		PROTO_SCRIPTID	sfall/artifacts/scripting/headers/define_extra.h	200
+PROTO_IT_TYPE		(32)	sfall/artifacts/scripting/headers/define_extra.h	201
+PROTO_IT_MATERIAL		(108)	sfall/artifacts/scripting/headers/define_extra.h	202
+PROTO_IT_SIZE		(112)	sfall/artifacts/scripting/headers/define_extra.h	203
+PROTO_IT_WEIGHT		(116)	sfall/artifacts/scripting/headers/define_extra.h	204
+PROTO_IT_COST		(120)	sfall/artifacts/scripting/headers/define_extra.h	205
+PROTO_IT_INV_FID		(124)	sfall/artifacts/scripting/headers/define_extra.h	206
+PROTO_IT_SOUND		(128)	sfall/artifacts/scripting/headers/define_extra.h	207
+PROTO_WP_ANIM		(36)	sfall/artifacts/scripting/headers/define_extra.h	210
+PROTO_WP_DMG_MIN		(40)	sfall/artifacts/scripting/headers/define_extra.h	211
+PROTO_WP_DMG_MAX		(44)	sfall/artifacts/scripting/headers/define_extra.h	212
+PROTO_WP_DMG_TYPE		(48)	sfall/artifacts/scripting/headers/define_extra.h	213
+PROTO_WP_RANGE_1		(52)	sfall/artifacts/scripting/headers/define_extra.h	214
+PROTO_WP_RANGE_2		(56)	sfall/artifacts/scripting/headers/define_extra.h	215
+PROTO_WP_PROJ_PID		(60)	sfall/artifacts/scripting/headers/define_extra.h	216
+PROTO_WP_MIN_ST		(64)	sfall/artifacts/scripting/headers/define_extra.h	217
+PROTO_WP_APCOST_1		(68)	sfall/artifacts/scripting/headers/define_extra.h	218
+PROTO_WP_APCOST_2		(72)	sfall/artifacts/scripting/headers/define_extra.h	219
+PROTO_WP_CRIT_FAIL		(76)	sfall/artifacts/scripting/headers/define_extra.h	220
+PROTO_WP_PERK		(80)	sfall/artifacts/scripting/headers/define_extra.h	221
+PROTO_WP_BURST		(84)	sfall/artifacts/scripting/headers/define_extra.h	222
+PROTO_WP_CALIBER		(88)	sfall/artifacts/scripting/headers/define_extra.h	223
+PROTO_WP_AMMO_PID		(92)	sfall/artifacts/scripting/headers/define_extra.h	224
+PROTO_WP_MAG_SIZE		(96)	sfall/artifacts/scripting/headers/define_extra.h	225
+PROTO_WP_SOUND		(100)	sfall/artifacts/scripting/headers/define_extra.h	226
+PROTO_AR_AC		(36)	sfall/artifacts/scripting/headers/define_extra.h	229
+PROTO_AR_DR_NORMAL		(40)	sfall/artifacts/scripting/headers/define_extra.h	230
+PROTO_AR_DR_LASER		(44)	sfall/artifacts/scripting/headers/define_extra.h	231
+PROTO_AR_DR_FIRE		(48)	sfall/artifacts/scripting/headers/define_extra.h	232
+PROTO_AR_DR_PLASMA		(52)	sfall/artifacts/scripting/headers/define_extra.h	233
+PROTO_AR_DR_ELECTRICAL		(56)	sfall/artifacts/scripting/headers/define_extra.h	234
+PROTO_AR_DR_EMP		(60)	sfall/artifacts/scripting/headers/define_extra.h	235
+PROTO_AR_DR_EXPLOSION		(64)	sfall/artifacts/scripting/headers/define_extra.h	236
+PROTO_AR_DT_NORMAL		(68)	sfall/artifacts/scripting/headers/define_extra.h	237
+PROTO_AR_DT_LASER		(72)	sfall/artifacts/scripting/headers/define_extra.h	238
+PROTO_AR_DT_FIRE		(76)	sfall/artifacts/scripting/headers/define_extra.h	239
+PROTO_AR_DT_PLASMA		(80)	sfall/artifacts/scripting/headers/define_extra.h	240
+PROTO_AR_DT_ELECTRICAL		(84)	sfall/artifacts/scripting/headers/define_extra.h	241
+PROTO_AR_DT_EMP		(88)	sfall/artifacts/scripting/headers/define_extra.h	242
+PROTO_AR_DT_EXPLOSION		(92)	sfall/artifacts/scripting/headers/define_extra.h	243
+PROTO_AR_PERK		(96)	sfall/artifacts/scripting/headers/define_extra.h	244
+PROTO_AR_FID_MALE		(100)	sfall/artifacts/scripting/headers/define_extra.h	245
+PROTO_AR_FID_FEMALE		(104)	sfall/artifacts/scripting/headers/define_extra.h	246
+PROTO_CN_MAX_SIZE		(36)	sfall/artifacts/scripting/headers/define_extra.h	249
+PROTO_CN_FLAGS		(40)	sfall/artifacts/scripting/headers/define_extra.h	250
+PROTO_AM_CALIBER		(36)	sfall/artifacts/scripting/headers/define_extra.h	253
+PROTO_AM_PACK_SIZE		(40)	sfall/artifacts/scripting/headers/define_extra.h	254
+PROTO_AM_AC_MOD		(44)	sfall/artifacts/scripting/headers/define_extra.h	255
+PROTO_AM_DR_MOD		(48)	sfall/artifacts/scripting/headers/define_extra.h	256
+PROTO_AM_DMG_MULT		(52)	sfall/artifacts/scripting/headers/define_extra.h	257
+PROTO_AM_DMG_DIV		(56)	sfall/artifacts/scripting/headers/define_extra.h	258
+PROTO_MI_POWER_PID		(36)	sfall/artifacts/scripting/headers/define_extra.h	261
+PROTO_MI_CALIBER		(40)	sfall/artifacts/scripting/headers/define_extra.h	262
+PROTO_MI_CHARGES		(44)	sfall/artifacts/scripting/headers/define_extra.h	263
+PROTO_DR_STAT_A		(36)	sfall/artifacts/scripting/headers/define_extra.h	266
+PROTO_DR_STAT_B		(40)	sfall/artifacts/scripting/headers/define_extra.h	267
+PROTO_DR_STAT_C		(44)	sfall/artifacts/scripting/headers/define_extra.h	268
+PROTO_DR_AMOUNT_1_A		(48)	sfall/artifacts/scripting/headers/define_extra.h	269
+PROTO_DR_AMOUNT_1_B		(52)	sfall/artifacts/scripting/headers/define_extra.h	270
+PROTO_DR_AMOUNT_1_C		(56)	sfall/artifacts/scripting/headers/define_extra.h	271
+PROTO_DR_DURATION_1		(60)	sfall/artifacts/scripting/headers/define_extra.h	272
+PROTO_DR_AMOUNT_2_A		(64)	sfall/artifacts/scripting/headers/define_extra.h	273
+PROTO_DR_AMOUNT_2_B		(68)	sfall/artifacts/scripting/headers/define_extra.h	274
+PROTO_DR_AMOUNT_2_C		(72)	sfall/artifacts/scripting/headers/define_extra.h	275
+PROTO_DR_DURATION_2		(76)	sfall/artifacts/scripting/headers/define_extra.h	276
+PROTO_DR_AMOUNT_3_A		(80)	sfall/artifacts/scripting/headers/define_extra.h	277
+PROTO_DR_AMOUNT_3_B		(84)	sfall/artifacts/scripting/headers/define_extra.h	278
+PROTO_DR_AMOUNT_3_C		(88)	sfall/artifacts/scripting/headers/define_extra.h	279
+PROTO_DR_ADDICT_CHANCE		(92)	sfall/artifacts/scripting/headers/define_extra.h	280
+PROTO_DR_ADDICT_PERK		(96)	sfall/artifacts/scripting/headers/define_extra.h	281
+PROTO_DR_ADDICT_DELAY		(100)	sfall/artifacts/scripting/headers/define_extra.h	282
+PROTO_CR_FLAGS		(32)	sfall/artifacts/scripting/headers/define_extra.h	285
+PROTO_CR_BASE_STATS		(36)	sfall/artifacts/scripting/headers/define_extra.h	286
+PROTO_CR_BONUS_STATS		(176)	sfall/artifacts/scripting/headers/define_extra.h	287
+PROTO_CR_BONUS_SRENGTH		(176)	sfall/artifacts/scripting/headers/define_extra.h	288
+PROTO_CR_BONUS_PRCEPTION		(180)	sfall/artifacts/scripting/headers/define_extra.h	289
+PROTO_CR_BONUS_ENDURANCE		(184)	sfall/artifacts/scripting/headers/define_extra.h	290
+PROTO_CR_BONUS_CHARISMA		(188)	sfall/artifacts/scripting/headers/define_extra.h	291
+PROTO_CR_BONUS_INTELLIGENCE		(192)	sfall/artifacts/scripting/headers/define_extra.h	292
+PROTO_CR_BONUS_AGILITY		(196)	sfall/artifacts/scripting/headers/define_extra.h	293
+PROTO_CR_BONUS_LUCK		(200)	sfall/artifacts/scripting/headers/define_extra.h	294
+PROTO_CR_BONUS_HP		(204)	sfall/artifacts/scripting/headers/define_extra.h	295
+PROTO_CR_BONUS_AP		(208)	sfall/artifacts/scripting/headers/define_extra.h	296
+PROTO_CR_BONUS_AC		(212)	sfall/artifacts/scripting/headers/define_extra.h	297
+PROTO_CR_BONUS_UNARMED_DAMAGE		(216)	sfall/artifacts/scripting/headers/define_extra.h	298
+PROTO_CR_BONUS_MELEE_DAMAGE		(220)	sfall/artifacts/scripting/headers/define_extra.h	299
+PROTO_CR_BONUS_CARRY_WEIGHT		(224)	sfall/artifacts/scripting/headers/define_extra.h	300
+PROTO_CR_BONUS_SEQUENCE		(228)	sfall/artifacts/scripting/headers/define_extra.h	301
+PROTO_CR_BONUS_HEALING_RATE		(232)	sfall/artifacts/scripting/headers/define_extra.h	302
+PROTO_CR_BONUS_CRITICAL_CHANCE		(236)	sfall/artifacts/scripting/headers/define_extra.h	303
+PROTO_CR_BONUS_BETTER_CRITICALS		(240)	sfall/artifacts/scripting/headers/define_extra.h	304
+PROTO_CR_SKILLS		(316)	sfall/artifacts/scripting/headers/define_extra.h	305
+PROTO_CR_BODY_TYPE		(388)	sfall/artifacts/scripting/headers/define_extra.h	306
+PROTO_CR_KILL_EXP		(392)	sfall/artifacts/scripting/headers/define_extra.h	307
+PROTO_CR_KILL_TYPE		(396)	sfall/artifacts/scripting/headers/define_extra.h	308
+PROTO_CR_DMG_TYPE		(400)	sfall/artifacts/scripting/headers/define_extra.h	309
+PROTO_CR_HEAD_FID		(404)	sfall/artifacts/scripting/headers/define_extra.h	310
+PROTO_CR_AI_PACKET		(408)	sfall/artifacts/scripting/headers/define_extra.h	311
+PROTO_CR_TEAM_NUM		(412)	sfall/artifacts/scripting/headers/define_extra.h	312
+PROTO_SC_MATERIAL		(44)	sfall/artifacts/scripting/headers/define_extra.h	315
+PROTO_WL_MATERIAL		(32)	sfall/artifacts/scripting/headers/define_extra.h	318
+MATERIAL_TYPE_GLASS		(0)	sfall/artifacts/scripting/headers/define_extra.h	321
+MATERIAL_TYPE_METAL		(1)	sfall/artifacts/scripting/headers/define_extra.h	322
+MATERIAL_TYPE_PLASTIC		(2)	sfall/artifacts/scripting/headers/define_extra.h	323
+MATERIAL_TYPE_WOOD		(3)	sfall/artifacts/scripting/headers/define_extra.h	324
+MATERIAL_TYPE_DIRT		(4)	sfall/artifacts/scripting/headers/define_extra.h	325
+MATERIAL_TYPE_STONE		(5)	sfall/artifacts/scripting/headers/define_extra.h	326
+MATERIAL_TYPE_CEMENT		(6)	sfall/artifacts/scripting/headers/define_extra.h	327
+MATERIAL_TYPE_LEATHER		(7)	sfall/artifacts/scripting/headers/define_extra.h	328
+CALIBER_NONE		(0)	sfall/artifacts/scripting/headers/define_extra.h	331
+CALIBER_ROCKET		(1)	sfall/artifacts/scripting/headers/define_extra.h	332
+CALIBER_FLAMER_FUEL		(2)	sfall/artifacts/scripting/headers/define_extra.h	333
+CALIBER_SMALL_ENERGY_CELL		(3)	sfall/artifacts/scripting/headers/define_extra.h	334
+CALIBER_MICRO_FUSION_CELL		(4)	sfall/artifacts/scripting/headers/define_extra.h	335
+CALIBER_223		(5)	sfall/artifacts/scripting/headers/define_extra.h	336
+CALIBER_5MM		(6)	sfall/artifacts/scripting/headers/define_extra.h	337
+CALIBER_40		(7)	sfall/artifacts/scripting/headers/define_extra.h	338
+CALIBER_10MM		(8)	sfall/artifacts/scripting/headers/define_extra.h	339
+CALIBER_44		(9)	sfall/artifacts/scripting/headers/define_extra.h	340
+CALIBER_14MM		(10)	sfall/artifacts/scripting/headers/define_extra.h	341
+CALIBER_12_GAUGE		(11)	sfall/artifacts/scripting/headers/define_extra.h	342
+CALIBER_9MM		(12)	sfall/artifacts/scripting/headers/define_extra.h	343
+CALIBER_BB		(13)	sfall/artifacts/scripting/headers/define_extra.h	344
+CALIBER_45		(14)	sfall/artifacts/scripting/headers/define_extra.h	345
+CALIBER_2MM		(15)	sfall/artifacts/scripting/headers/define_extra.h	346
+CALIBER_4_7MM_CASELESS		(16)	sfall/artifacts/scripting/headers/define_extra.h	347
+CALIBER_HN_NEEDLER		(17)	sfall/artifacts/scripting/headers/define_extra.h	348
+CALIBER_7_62MM		(18)	sfall/artifacts/scripting/headers/define_extra.h	349
+PERK_add_nuka		(53)	sfall/artifacts/scripting/headers/define_extra.h	353
+PERK_add_buffout		(54)	sfall/artifacts/scripting/headers/define_extra.h	354
+PERK_add_mentats		(55)	sfall/artifacts/scripting/headers/define_extra.h	355
+PERK_add_psycho		(56)	sfall/artifacts/scripting/headers/define_extra.h	356
+PERK_add_radaway		(57)	sfall/artifacts/scripting/headers/define_extra.h	357
+PERK_weapon_long_range		(58)	sfall/artifacts/scripting/headers/define_extra.h	358
+PERK_weapon_accurate		(59)	sfall/artifacts/scripting/headers/define_extra.h	359
+PERK_weapon_penetrate		(60)	sfall/artifacts/scripting/headers/define_extra.h	360
+PERK_weapon_knockback		(61)	sfall/artifacts/scripting/headers/define_extra.h	361
+PERK_armor_powered		(62)	sfall/artifacts/scripting/headers/define_extra.h	362
+PERK_armor_combat		(63)	sfall/artifacts/scripting/headers/define_extra.h	363
+PERK_weapon_scope_range		(64)	sfall/artifacts/scripting/headers/define_extra.h	364
+PERK_weapon_fast_reload		(65)	sfall/artifacts/scripting/headers/define_extra.h	365
+PERK_weapon_night_sight		(66)	sfall/artifacts/scripting/headers/define_extra.h	366
+PERK_weapon_flameboy		(67)	sfall/artifacts/scripting/headers/define_extra.h	367
+PERK_armor_advanced_1		(68)	sfall/artifacts/scripting/headers/define_extra.h	368
+PERK_armor_advanced_2		(69)	sfall/artifacts/scripting/headers/define_extra.h	369
+PERK_add_jet		(70)	sfall/artifacts/scripting/headers/define_extra.h	370
+PERK_add_tragic		(71)	sfall/artifacts/scripting/headers/define_extra.h	371
+PERK_armor_charisma		(72)	sfall/artifacts/scripting/headers/define_extra.h	372
+WPN_ANIM_NONE		(0x00)	sfall/artifacts/scripting/headers/define_extra.h	375
+WPN_ANIM_KNIFE		(0x01)	sfall/artifacts/scripting/headers/define_extra.h	376
+WPN_ANIM_CLUB		(0x02)	sfall/artifacts/scripting/headers/define_extra.h	377
+WPN_ANIM_SLEDGEHAMMER		(0x03)	sfall/artifacts/scripting/headers/define_extra.h	378
+WPN_ANIM_SPEAR		(0x04)	sfall/artifacts/scripting/headers/define_extra.h	379
+WPN_ANIM_PISTOL		(0x05)	sfall/artifacts/scripting/headers/define_extra.h	380
+WPN_ANIM_SMG		(0x06)	sfall/artifacts/scripting/headers/define_extra.h	381
+WPN_ANIM_RIFLE		(0x07)	sfall/artifacts/scripting/headers/define_extra.h	382
+WPN_ANIM_BIG_GUN		(0x08)	sfall/artifacts/scripting/headers/define_extra.h	383
+WPN_ANIM_MINIGUN		(0x09)	sfall/artifacts/scripting/headers/define_extra.h	384
+WPN_ANIM_ROCKET_LAUNCHER		(0x0A)	sfall/artifacts/scripting/headers/define_extra.h	385
+AI_CAP_AGGRESSION		(0)	sfall/artifacts/scripting/headers/define_extra.h	388
+AI_CAP_AREA_ATTACK_MODE		(1)	sfall/artifacts/scripting/headers/define_extra.h	389
+AI_CAP_ATTACK_WHO		(2)	sfall/artifacts/scripting/headers/define_extra.h	390
+AI_CAP_BEST_WEAPON		(3)	sfall/artifacts/scripting/headers/define_extra.h	391
+AI_CAP_CHEM_USE		(4)	sfall/artifacts/scripting/headers/define_extra.h	392
+AI_CAP_DISPOSITION		(5)	sfall/artifacts/scripting/headers/define_extra.h	393
+AI_CAP_DISTANCE		(6)	sfall/artifacts/scripting/headers/define_extra.h	394
+AI_CAP_MAX_DISTANCE		(7)	sfall/artifacts/scripting/headers/define_extra.h	395
+AI_CAP_MIN_HP		(8)	sfall/artifacts/scripting/headers/define_extra.h	396
+AI_CAP_MIN_TO_HIT		(9)	sfall/artifacts/scripting/headers/define_extra.h	397
+AI_CAP_HURT_TOO_MUCH		(10)	sfall/artifacts/scripting/headers/define_extra.h	398
+AI_CAP_RUN_AWAY_MODE		(11)	sfall/artifacts/scripting/headers/define_extra.h	399
+AI_CAP_SECONDARY_FREQ		(12)	sfall/artifacts/scripting/headers/define_extra.h	400
+AI_CAP_CALLED_FREQ		(13)	sfall/artifacts/scripting/headers/define_extra.h	401
+AI_CAP_CHEM_PRIMARY_DESIRE		(14)	sfall/artifacts/scripting/headers/define_extra.h	402
+ai_area_always		(0)	sfall/artifacts/scripting/headers/define_extra.h	405
+ai_area_sometimes		(1)	sfall/artifacts/scripting/headers/define_extra.h	406
+ai_area_be_sure		(2)	sfall/artifacts/scripting/headers/define_extra.h	407
+ai_area_be_careful		(3)	sfall/artifacts/scripting/headers/define_extra.h	408
+ai_area_be_absolutely_sure		(4)	sfall/artifacts/scripting/headers/define_extra.h	409
+ai_attack_whomever_attacking_me		(0)	sfall/artifacts/scripting/headers/define_extra.h	412
+ai_attack_strongest		(1)	sfall/artifacts/scripting/headers/define_extra.h	413
+ai_attack_weakest		(2)	sfall/artifacts/scripting/headers/define_extra.h	414
+ai_attack_whomever		(3)	sfall/artifacts/scripting/headers/define_extra.h	415
+ai_attack_closest		(4)	sfall/artifacts/scripting/headers/define_extra.h	416
+ai_run_away_none		(0)	sfall/artifacts/scripting/headers/define_extra.h	419
+ai_run_away_coward		(1)	sfall/artifacts/scripting/headers/define_extra.h	420
+ai_run_away_finger_hurts		(3)	sfall/artifacts/scripting/headers/define_extra.h	421
+ai_run_away_bleeding		(4)	sfall/artifacts/scripting/headers/define_extra.h	422
+ai_run_away_not_feeling_good		(5)	sfall/artifacts/scripting/headers/define_extra.h	423
+ai_run_away_tourniquet		(6)	sfall/artifacts/scripting/headers/define_extra.h	424
+ai_run_away_never		(7)	sfall/artifacts/scripting/headers/define_extra.h	425
+ai_disposition_none		(-1)	sfall/artifacts/scripting/headers/define_extra.h	428
+ai_disposition_custom		(0)	sfall/artifacts/scripting/headers/define_extra.h	429
+ai_disposition_coward		(1)	sfall/artifacts/scripting/headers/define_extra.h	430
+ai_disposition_defensive		(2)	sfall/artifacts/scripting/headers/define_extra.h	431
+ai_disposition_aggressive		(3)	sfall/artifacts/scripting/headers/define_extra.h	432
+ai_disposition_berserk		(4)	sfall/artifacts/scripting/headers/define_extra.h	433
+ai_distance_stay_close		(0)	sfall/artifacts/scripting/headers/define_extra.h	436
+ai_distance_charge		(1)	sfall/artifacts/scripting/headers/define_extra.h	437
+ai_distance_snipe		(2)	sfall/artifacts/scripting/headers/define_extra.h	438
+ai_distance_on_your_own		(3)	sfall/artifacts/scripting/headers/define_extra.h	439
+ai_distance_stay		(4)	sfall/artifacts/scripting/headers/define_extra.h	440
+ai_weapon_no_pref		(0)	sfall/artifacts/scripting/headers/define_extra.h	443
+ai_weapon_melee		(1)	sfall/artifacts/scripting/headers/define_extra.h	444
+ai_weapon_melee_over_ranged		(2)	sfall/artifacts/scripting/headers/define_extra.h	445
+ai_weapon_ranged_over_melee		(3)	sfall/artifacts/scripting/headers/define_extra.h	446
+ai_weapon_ranged		(4)	sfall/artifacts/scripting/headers/define_extra.h	447
+ai_weapon_unarmed		(5)	sfall/artifacts/scripting/headers/define_extra.h	448
+ai_weapon_unarmed_over_thrown		(6)	sfall/artifacts/scripting/headers/define_extra.h	449
+ai_weapon_random		(7)	sfall/artifacts/scripting/headers/define_extra.h	450
+ai_chem_clean		(0)	sfall/artifacts/scripting/headers/define_extra.h	453
+ai_chem_stims_when_hurt_little		(1)	sfall/artifacts/scripting/headers/define_extra.h	454
+ai_chem_stims_when_hurt_lots		(2)	sfall/artifacts/scripting/headers/define_extra.h	455
+ai_chem_sometimes		(3)	sfall/artifacts/scripting/headers/define_extra.h	456
+ai_chem_anytime		(4)	sfall/artifacts/scripting/headers/define_extra.h	457
+ai_chem_always		(5)	sfall/artifacts/scripting/headers/define_extra.h	458
+OBJ_DATA_ID		(0x00)	sfall/artifacts/scripting/headers/define_extra.h	461
+OBJ_DATA_TILENUM		(0x04)	sfall/artifacts/scripting/headers/define_extra.h	462
+OBJ_DATA_CUR_FRM		(0x18)	sfall/artifacts/scripting/headers/define_extra.h	463
+OBJ_DATA_ROTATION		(0x1C)	sfall/artifacts/scripting/headers/define_extra.h	464
+OBJ_DATA_FID		(0x20)	sfall/artifacts/scripting/headers/define_extra.h	465
+OBJ_DATA_FLAGS		(0x24)	sfall/artifacts/scripting/headers/define_extra.h	466
+OBJ_DATA_ELEVATION		(0x28)	sfall/artifacts/scripting/headers/define_extra.h	467
+OBJ_DATA_MISC_FLAGS		(0x38)	sfall/artifacts/scripting/headers/define_extra.h	468
+OBJ_DATA_PID		(0x64)	sfall/artifacts/scripting/headers/define_extra.h	469
+OBJ_DATA_CID		(0x68)	sfall/artifacts/scripting/headers/define_extra.h	470
+OBJ_DATA_LIGHT_DISTANCE		(0x6C)	sfall/artifacts/scripting/headers/define_extra.h	471
+OBJ_DATA_LIGHT_INTENSITY		(0x70)	sfall/artifacts/scripting/headers/define_extra.h	472
+OBJ_DATA_SID		(0x78)	sfall/artifacts/scripting/headers/define_extra.h	473
+OBJ_DATA_SCRIPT_INDEX		(0x80)	sfall/artifacts/scripting/headers/define_extra.h	474
+OBJ_DATA_CUR_CHARGES		(0x3C)	sfall/artifacts/scripting/headers/define_extra.h	476
+OBJ_DATA_COMBAT_STATE		(0x3C)	sfall/artifacts/scripting/headers/define_extra.h	478
+OBJ_DATA_CUR_ACTION_POINT		(0x40)	sfall/artifacts/scripting/headers/define_extra.h	479
+OBJ_DATA_DAMAGE_FLAGS		(0x44)	sfall/artifacts/scripting/headers/define_extra.h	480
+OBJ_DATA_DAMAGE_LAST_TURN		(0x48)	sfall/artifacts/scripting/headers/define_extra.h	481
+OBJ_DATA_WHO_HIT_ME		(0x54)	sfall/artifacts/scripting/headers/define_extra.h	482
+OBJ_DATA_CRITTER_HP		(0x58)	sfall/artifacts/scripting/headers/define_extra.h	483
+C_ATTACK_SOURCE		(0x00)	sfall/artifacts/scripting/headers/define_extra.h	486
+C_ATTACK_HIT_MODE		(0x04)	sfall/artifacts/scripting/headers/define_extra.h	487
+C_ATTACK_WEAPON		(0x08)	sfall/artifacts/scripting/headers/define_extra.h	488
+C_ATTACK_UNUSED		(0x0C)	sfall/artifacts/scripting/headers/define_extra.h	489
+C_ATTACK_DAMAGE_SOURCE		(0x10)	sfall/artifacts/scripting/headers/define_extra.h	490
+C_ATTACK_FLAGS_SOURCE		(0x14)	sfall/artifacts/scripting/headers/define_extra.h	491
+C_ATTACK_ROUNDS		(0x18)	sfall/artifacts/scripting/headers/define_extra.h	492
+C_ATTACK_MESSAGE		(0x1C)	sfall/artifacts/scripting/headers/define_extra.h	493
+C_ATTACK_TARGET		(0x20)	sfall/artifacts/scripting/headers/define_extra.h	494
+C_ATTACK_BODY_PART		(0x28)	sfall/artifacts/scripting/headers/define_extra.h	495
+C_ATTACK_DAMAGE_TARGET		(0x2C)	sfall/artifacts/scripting/headers/define_extra.h	496
+C_ATTACK_FLAGS_TARGET		(0x30)	sfall/artifacts/scripting/headers/define_extra.h	497
+C_ATTACK_KNOCKBACK_VALUE		(0x34)	sfall/artifacts/scripting/headers/define_extra.h	498
+C_ATTACK_MAIN_TARGET		(0x38)	sfall/artifacts/scripting/headers/define_extra.h	499
+C_ATTACK_AROUND_NUMBER		(0x3C)	sfall/artifacts/scripting/headers/define_extra.h	500
+C_ATTACK_TARGET1		(0x40)	sfall/artifacts/scripting/headers/define_extra.h	501
+C_ATTACK_TARGET2		(0x44)	sfall/artifacts/scripting/headers/define_extra.h	502
+C_ATTACK_TARGET3		(0x48)	sfall/artifacts/scripting/headers/define_extra.h	503
+C_ATTACK_TARGET4		(0x4C)	sfall/artifacts/scripting/headers/define_extra.h	504
+C_ATTACK_TARGET5		(0x50)	sfall/artifacts/scripting/headers/define_extra.h	505
+C_ATTACK_TARGET6		(0x54)	sfall/artifacts/scripting/headers/define_extra.h	506
+C_ATTACK_BODY_PART1		(0x58)	sfall/artifacts/scripting/headers/define_extra.h	507
+C_ATTACK_BODY_PART2		(0x5C)	sfall/artifacts/scripting/headers/define_extra.h	508
+C_ATTACK_BODY_PART3		(0x60)	sfall/artifacts/scripting/headers/define_extra.h	509
+C_ATTACK_BODY_PART4		(0x64)	sfall/artifacts/scripting/headers/define_extra.h	510
+C_ATTACK_BODY_PART5		(0x68)	sfall/artifacts/scripting/headers/define_extra.h	511
+C_ATTACK_BODY_PART6		(0x6C)	sfall/artifacts/scripting/headers/define_extra.h	512
+C_ATTACK_DAMAGE_TARGET1		(0x70)	sfall/artifacts/scripting/headers/define_extra.h	513
+C_ATTACK_DAMAGE_TARGET2		(0x74)	sfall/artifacts/scripting/headers/define_extra.h	514
+C_ATTACK_DAMAGE_TARGET3		(0x78)	sfall/artifacts/scripting/headers/define_extra.h	515
+C_ATTACK_DAMAGE_TARGET4		(0x7C)	sfall/artifacts/scripting/headers/define_extra.h	516
+C_ATTACK_DAMAGE_TARGET5		(0x80)	sfall/artifacts/scripting/headers/define_extra.h	517
+C_ATTACK_DAMAGE_TARGET6		(0x84)	sfall/artifacts/scripting/headers/define_extra.h	518
+C_ATTACK_FLAGS_TARGET1		(0x88)	sfall/artifacts/scripting/headers/define_extra.h	519
+C_ATTACK_FLAGS_TARGET2		(0x8C)	sfall/artifacts/scripting/headers/define_extra.h	520
+C_ATTACK_FLAGS_TARGET3		(0x90)	sfall/artifacts/scripting/headers/define_extra.h	521
+C_ATTACK_FLAGS_TARGET4		(0x94)	sfall/artifacts/scripting/headers/define_extra.h	522
+C_ATTACK_FLAGS_TARGET5		(0x98)	sfall/artifacts/scripting/headers/define_extra.h	523
+C_ATTACK_FLAGS_TARGET6		(0x9C)	sfall/artifacts/scripting/headers/define_extra.h	524
+C_ATTACK_KNOCKBACK_VALUE1		(0xA0)	sfall/artifacts/scripting/headers/define_extra.h	525
+C_ATTACK_KNOCKBACK_VALUE2		(0xA4)	sfall/artifacts/scripting/headers/define_extra.h	526
+C_ATTACK_KNOCKBACK_VALUE3		(0xA8)	sfall/artifacts/scripting/headers/define_extra.h	527
+C_ATTACK_KNOCKBACK_VALUE4		(0xAC)	sfall/artifacts/scripting/headers/define_extra.h	528
+C_ATTACK_KNOCKBACK_VALUE5		(0xB0)	sfall/artifacts/scripting/headers/define_extra.h	529
+C_ATTACK_KNOCKBACK_VALUE6		(0xB4)	sfall/artifacts/scripting/headers/define_extra.h	530
+CRITICAL_VALUE_MULT		(0)	sfall/artifacts/scripting/headers/define_extra.h	532
+CRITICAL_VALUE_EFFECTS		(1)	sfall/artifacts/scripting/headers/define_extra.h	533
+CRITICAL_VALUE_STAT_CHECK		(2)	sfall/artifacts/scripting/headers/define_extra.h	534
+CRITICAL_VALUE_STAT_MOD		(3)	sfall/artifacts/scripting/headers/define_extra.h	535
+CRITICAL_VALUE_FAIL_EFFECT		(4)	sfall/artifacts/scripting/headers/define_extra.h	536
+CRITICAL_VALUE_MSG		(5)	sfall/artifacts/scripting/headers/define_extra.h	537
+CRITICAL_VALUE_FAIL_MSG		(6)	sfall/artifacts/scripting/headers/define_extra.h	538
+DIFFICULTY_EASY		(0)	sfall/artifacts/scripting/headers/define_extra.h	541
+DIFFICULTY_NORMAL		(1)	sfall/artifacts/scripting/headers/define_extra.h	542
+DIFFICULTY_HARD		(2)	sfall/artifacts/scripting/headers/define_extra.h	543
+soundraw		(0x80000000)	sfall/artifacts/scripting/headers/define_extra.h	547
+Stereo8bit		(soundstereo)	sfall/artifacts/scripting/headers/define_extra.h	548
+Stereo8bitLoop		(soundstereo bwor soundloop)	sfall/artifacts/scripting/headers/define_extra.h	549
+Mono16bit		(sound16bit)	sfall/artifacts/scripting/headers/define_extra.h	550
+Mono16bitLoop		(sound16bit bwor soundloop)	sfall/artifacts/scripting/headers/define_extra.h	551
+Stereo16bit		(soundstereo bwor sound16bit)	sfall/artifacts/scripting/headers/define_extra.h	552
+Stereo16bitLoop		(soundstereo bwor sound16bit bwor soundloop)	sfall/artifacts/scripting/headers/define_extra.h	553
+SoundVolume25		(0x20000000)	sfall/artifacts/scripting/headers/define_extra.h	557
+SoundVolumeHalf		(0x40000000)	sfall/artifacts/scripting/headers/define_extra.h	558
+SoundVolume75		(0x60000000)	sfall/artifacts/scripting/headers/define_extra.h	559
+no_proc		(0)	sfall/artifacts/scripting/headers/define_lite.h	12
+start_proc		(1)	sfall/artifacts/scripting/headers/define_lite.h	13
+spatial_proc		(2)	sfall/artifacts/scripting/headers/define_lite.h	14
+description_proc		(3)	sfall/artifacts/scripting/headers/define_lite.h	15
+pickup_proc		(4)	sfall/artifacts/scripting/headers/define_lite.h	16
+drop_proc		(5)	sfall/artifacts/scripting/headers/define_lite.h	17
+use_proc		(6)	sfall/artifacts/scripting/headers/define_lite.h	18
+use_obj_on_proc		(7)	sfall/artifacts/scripting/headers/define_lite.h	19
+use_skill_on_proc		(8)	sfall/artifacts/scripting/headers/define_lite.h	20
+use_ad_on_proc		(9)	sfall/artifacts/scripting/headers/define_lite.h	21
+use_disad_on_proc		(10)	sfall/artifacts/scripting/headers/define_lite.h	22
+talk_proc		(11)	sfall/artifacts/scripting/headers/define_lite.h	23
+critter_proc		(12)	sfall/artifacts/scripting/headers/define_lite.h	24
+combat_proc		(13)	sfall/artifacts/scripting/headers/define_lite.h	25
+damage_proc		(14)	sfall/artifacts/scripting/headers/define_lite.h	26
+map_enter_proc		(15)	sfall/artifacts/scripting/headers/define_lite.h	27
+map_exit_proc		(16)	sfall/artifacts/scripting/headers/define_lite.h	28
+create_proc		(17)	sfall/artifacts/scripting/headers/define_lite.h	29
+destroy_proc		(18)	sfall/artifacts/scripting/headers/define_lite.h	30
+barter_init_proc		(19)	sfall/artifacts/scripting/headers/define_lite.h	31
+barter_proc		(20)	sfall/artifacts/scripting/headers/define_lite.h	32
+look_at_proc		(21)	sfall/artifacts/scripting/headers/define_lite.h	33
+timed_event_proc		(22)	sfall/artifacts/scripting/headers/define_lite.h	34
+map_update_proc		(23)	sfall/artifacts/scripting/headers/define_lite.h	35
+METARULE_TEST_FIRSTRUN		14	sfall/artifacts/scripting/headers/define_lite.h	40
+map_first_run		metarule(METARULE_TEST_FIRSTRUN, 0)	sfall/artifacts/scripting/headers/define_lite.h	41
+METARULE_IS_LOADGAME		22	sfall/artifacts/scripting/headers/define_lite.h	42
+is_loading_game		metarule(METARULE_IS_LOADGAME, 0)	sfall/artifacts/scripting/headers/define_lite.h	43
+COMBAT_SUBTYPE_WEAPON_USED		(1)	sfall/artifacts/scripting/headers/define_lite.h	46
+COMBAT_SUBTYPE_HIT_SUCCEEDED		(2)	sfall/artifacts/scripting/headers/define_lite.h	47
+COMBAT_SUBTYPE_SEQUENCING		(3)	sfall/artifacts/scripting/headers/define_lite.h	48
+COMBAT_SUBTYPE_TURN		(4)	sfall/artifacts/scripting/headers/define_lite.h	49
+COMBAT_SUBTYPE_NONCOM_TURN		(5)	sfall/artifacts/scripting/headers/define_lite.h	50
+give_character_points	X	give_exp_points(X)	sfall/artifacts/scripting/headers/define_lite.h	55
+create_object	X,Y,Z	create_object_sid(X,Y,Z,-1)	sfall/artifacts/scripting/headers/define_lite.h	58
+attack	WHO	attack_complex(WHO,0,1,0,0,30000,0,0)	sfall/artifacts/scripting/headers/define_lite.h	64
+wield_obj	WHAT	wield_obj_critter(self_obj,WHAT)	sfall/artifacts/scripting/headers/define_lite.h	67
+gdialog_barter		gdialog_mod_barter(0)	sfall/artifacts/scripting/headers/define_lite.h	69
+VSUIT_MOVIE		3	sfall/artifacts/scripting/headers/define_lite.h	76
+AFAILED_MOVIE		4	sfall/artifacts/scripting/headers/define_lite.h	77
+ADESTROY_MOVIE		5	sfall/artifacts/scripting/headers/define_lite.h	78
+CAR_MOVIE		6	sfall/artifacts/scripting/headers/define_lite.h	79
+CARTUCCI_MOVIE		7	sfall/artifacts/scripting/headers/define_lite.h	80
+DETHCLAW_MOVIE		8	sfall/artifacts/scripting/headers/define_lite.h	81
+TANKER_MOVIE		9	sfall/artifacts/scripting/headers/define_lite.h	82
+ENCLAVE_MOVIE		10	sfall/artifacts/scripting/headers/define_lite.h	83
+DERRICK_MOVIE		11	sfall/artifacts/scripting/headers/define_lite.h	84
+FLOAT_MSG_WARNING		(-2)	sfall/artifacts/scripting/headers/define_lite.h	87
+FLOAT_MSG_SEQUENTIAL		(-1)	sfall/artifacts/scripting/headers/define_lite.h	88
+FLOAT_MSG_NORMAL		(0)	sfall/artifacts/scripting/headers/define_lite.h	89
+FLOAT_MSG_BLACK		(1)	sfall/artifacts/scripting/headers/define_lite.h	90
+FLOAT_MSG_RED		(2)	sfall/artifacts/scripting/headers/define_lite.h	91
+FLOAT_MSG_GREEN		(3)	sfall/artifacts/scripting/headers/define_lite.h	92
+FLOAT_MSG_BLUE		(4)	sfall/artifacts/scripting/headers/define_lite.h	93
+FLOAT_MSG_PURPLE		(5)	sfall/artifacts/scripting/headers/define_lite.h	94
+FLOAT_MSG_NEAR_WHITE		(6)	sfall/artifacts/scripting/headers/define_lite.h	95
+FLOAT_MSG_LIGHT_RED		(7)	sfall/artifacts/scripting/headers/define_lite.h	96
+FLOAT_MSG_YELLOW		(8)	sfall/artifacts/scripting/headers/define_lite.h	97
+FLOAT_MSG_WHITE		(9)	sfall/artifacts/scripting/headers/define_lite.h	98
+FLOAT_MSG_GREY		(10)	sfall/artifacts/scripting/headers/define_lite.h	99
+FLOAT_MSG_DARK_GREY		(11)	sfall/artifacts/scripting/headers/define_lite.h	100
+FLOAT_MSG_LIGHT_GREY		(12)	sfall/artifacts/scripting/headers/define_lite.h	101
+float_msg_clear	WHO	float_msg(WHO,0,0)	sfall/artifacts/scripting/headers/define_lite.h	102
+start_dialogue	X,Y	start_gdialog(-1,X,Y,-1,-1)	sfall/artifacts/scripting/headers/define_lite.h	105
+good_fidget		(1)	sfall/artifacts/scripting/headers/define_lite.h	108
+neutral_fidget		(4)	sfall/artifacts/scripting/headers/define_lite.h	109
+bad_fidget		(7)	sfall/artifacts/scripting/headers/define_lite.h	110
+GOOD_REACTION		(49)	sfall/artifacts/scripting/headers/define_lite.h	113
+NEUTRAL_REACTION		(50)	sfall/artifacts/scripting/headers/define_lite.h	114
+BAD_REACTION		(51)	sfall/artifacts/scripting/headers/define_lite.h	115
+HEAD_MARCUS		(1)	sfall/artifacts/scripting/headers/define_lite.h	118
+HEAD_MYRON		(2)	sfall/artifacts/scripting/headers/define_lite.h	119
+HEAD_ELDER		(3)	sfall/artifacts/scripting/headers/define_lite.h	120
+HEAD_LYNETTE		(4)	sfall/artifacts/scripting/headers/define_lite.h	121
+HEAD_HAROLD		(5)	sfall/artifacts/scripting/headers/define_lite.h	122
+HEAD_TANDI		(6)	sfall/artifacts/scripting/headers/define_lite.h	123
+HEAD_COM_OFFICER		(7)	sfall/artifacts/scripting/headers/define_lite.h	124
+HEAD_SULIK		(8)	sfall/artifacts/scripting/headers/define_lite.h	125
+HEAD_PRESIDENT		(9)	sfall/artifacts/scripting/headers/define_lite.h	126
+HEAD_HAKUNIN		(10)	sfall/artifacts/scripting/headers/define_lite.h	127
+HEAD_BOSS		(11)	sfall/artifacts/scripting/headers/define_lite.h	128
+HEAD_DYING_HAKUNIN		(12)	sfall/artifacts/scripting/headers/define_lite.h	129
+BACKGROUND1		(2)	sfall/artifacts/scripting/headers/define_lite.h	132
+BACKGROUND_HUB		(3)	sfall/artifacts/scripting/headers/define_lite.h	133
+BACKGROUND_NECROPOLIS		(4)	sfall/artifacts/scripting/headers/define_lite.h	134
+BACKGROUND_BHOOD		(5)	sfall/artifacts/scripting/headers/define_lite.h	135
+BACKGROUND_MILITARYBS		(6)	sfall/artifacts/scripting/headers/define_lite.h	136
+BACKGROUND_JUNKTOWN		(7)	sfall/artifacts/scripting/headers/define_lite.h	137
+BACKGROUND_CATHEDRAL		(8)	sfall/artifacts/scripting/headers/define_lite.h	138
+BACKGROUND_SHADY		(9)	sfall/artifacts/scripting/headers/define_lite.h	139
+BACKGROUND_VAULT		(10)	sfall/artifacts/scripting/headers/define_lite.h	140
+BACKGROUND_MASTER		(11)	sfall/artifacts/scripting/headers/define_lite.h	141
+BACKGROUND_FOLLOWER		(12)	sfall/artifacts/scripting/headers/define_lite.h	142
+BACKGROUND_RAIDERS		(13)	sfall/artifacts/scripting/headers/define_lite.h	143
+BACKGROUND_CAVE		(14)	sfall/artifacts/scripting/headers/define_lite.h	146
+BACKGROUND_ENCLAVE		(15)	sfall/artifacts/scripting/headers/define_lite.h	147
+BACKGROUND_WASTELAND		(16)	sfall/artifacts/scripting/headers/define_lite.h	148
+BACKGROUND_BOSS		(17)	sfall/artifacts/scripting/headers/define_lite.h	149
+BACKGROUND_PRESIDENT		(18)	sfall/artifacts/scripting/headers/define_lite.h	150
+BACKGROUND_TENT		(19)	sfall/artifacts/scripting/headers/define_lite.h	151
+BACKGROUND_ADOBE		(20)	sfall/artifacts/scripting/headers/define_lite.h	152
+IAN_MEMBER_PTR		party_member_obj(PID_IAN)	sfall/artifacts/scripting/headers/define_lite.h	157
+KATJA_MEMBER_PTR		party_member_obj(PID_KATJA)	sfall/artifacts/scripting/headers/define_lite.h	158
+TYCHO_MEMBER_PTR		party_member_obj(PID_TYCHO)	sfall/artifacts/scripting/headers/define_lite.h	159
+DOGMEAT_MEMBER_PTR		party_member_obj(PID_DOGMEAT)	sfall/artifacts/scripting/headers/define_lite.h	160
+TANDI_MEMBER_PTR		party_member_obj(PID_TANDI)	sfall/artifacts/scripting/headers/define_lite.h	161
+TRAIT_PERK		(0)	sfall/artifacts/scripting/headers/define_lite.h	167
+TRAIT_OBJECT		(1)	sfall/artifacts/scripting/headers/define_lite.h	168
+TRAIT_TRAIT		(2)	sfall/artifacts/scripting/headers/define_lite.h	169
+PERK_bonus_awareness		(0)	sfall/artifacts/scripting/headers/define_lite.h	172
+PERK_bonus_hth_attacks		(1)	sfall/artifacts/scripting/headers/define_lite.h	173
+PERK_bonus_hth_damage		(2)	sfall/artifacts/scripting/headers/define_lite.h	174
+PERK_bonus_move		(3)	sfall/artifacts/scripting/headers/define_lite.h	175
+PERK_bonus_ranged_damage		(4)	sfall/artifacts/scripting/headers/define_lite.h	176
+PERK_bonus_rate_of_fire		(5)	sfall/artifacts/scripting/headers/define_lite.h	177
+PERK_earlier_sequence		(6)	sfall/artifacts/scripting/headers/define_lite.h	178
+PERK_faster_healing		(7)	sfall/artifacts/scripting/headers/define_lite.h	179
+PERK_more_criticals		(8)	sfall/artifacts/scripting/headers/define_lite.h	180
+PERK_night_vision		(9)	sfall/artifacts/scripting/headers/define_lite.h	181
+PERK_presence		(10)	sfall/artifacts/scripting/headers/define_lite.h	182
+PERK_rad_resistance		(11)	sfall/artifacts/scripting/headers/define_lite.h	183
+PERK_toughness		(12)	sfall/artifacts/scripting/headers/define_lite.h	184
+PERK_strong_back		(13)	sfall/artifacts/scripting/headers/define_lite.h	185
+PERK_sharpshooter		(14)	sfall/artifacts/scripting/headers/define_lite.h	186
+PERK_silent_running		(15)	sfall/artifacts/scripting/headers/define_lite.h	187
+PERK_survivalist		(16)	sfall/artifacts/scripting/headers/define_lite.h	188
+PERK_master_trader		(17)	sfall/artifacts/scripting/headers/define_lite.h	189
+PERK_educated		(18)	sfall/artifacts/scripting/headers/define_lite.h	190
+PERK_healer		(19)	sfall/artifacts/scripting/headers/define_lite.h	191
+PERK_fortune_finder		(20)	sfall/artifacts/scripting/headers/define_lite.h	192
+PERK_better_criticals		(21)	sfall/artifacts/scripting/headers/define_lite.h	193
+PERK_empathy		(22)	sfall/artifacts/scripting/headers/define_lite.h	194
+PERK_slayer		(23)	sfall/artifacts/scripting/headers/define_lite.h	195
+PERK_sniper		(24)	sfall/artifacts/scripting/headers/define_lite.h	196
+PERK_silent_death		(25)	sfall/artifacts/scripting/headers/define_lite.h	197
+PERK_action_boy		(26)	sfall/artifacts/scripting/headers/define_lite.h	198
+PERK_mental_block		(27)	sfall/artifacts/scripting/headers/define_lite.h	199
+PERK_lifegiver		(28)	sfall/artifacts/scripting/headers/define_lite.h	200
+PERK_dodger		(29)	sfall/artifacts/scripting/headers/define_lite.h	201
+PERK_snakeater		(30)	sfall/artifacts/scripting/headers/define_lite.h	202
+PERK_mr_fixit		(31)	sfall/artifacts/scripting/headers/define_lite.h	203
+PERK_medic		(32)	sfall/artifacts/scripting/headers/define_lite.h	204
+PERK_master_thief		(33)	sfall/artifacts/scripting/headers/define_lite.h	205
+PERK_speaker		(34)	sfall/artifacts/scripting/headers/define_lite.h	206
+PERK_heave_ho		(35)	sfall/artifacts/scripting/headers/define_lite.h	207
+PERK_friendly_foe		(36)	sfall/artifacts/scripting/headers/define_lite.h	208
+PERK_pickpocket		(37)	sfall/artifacts/scripting/headers/define_lite.h	209
+PERK_ghost		(38)	sfall/artifacts/scripting/headers/define_lite.h	210
+PERK_cult_of_personality		(39)	sfall/artifacts/scripting/headers/define_lite.h	211
+PERK_scrounger		(40)	sfall/artifacts/scripting/headers/define_lite.h	212
+PERK_explorer		(41)	sfall/artifacts/scripting/headers/define_lite.h	213
+PERK_flower_child		(42)	sfall/artifacts/scripting/headers/define_lite.h	214
+PERK_pathfinder		(43)	sfall/artifacts/scripting/headers/define_lite.h	215
+PERK_animal_friend		(44)	sfall/artifacts/scripting/headers/define_lite.h	216
+PERK_scout		(45)	sfall/artifacts/scripting/headers/define_lite.h	217
+PERK_mysterious_stranger		(46)	sfall/artifacts/scripting/headers/define_lite.h	218
+PERK_ranger		(47)	sfall/artifacts/scripting/headers/define_lite.h	219
+PERK_quick_pockets		(48)	sfall/artifacts/scripting/headers/define_lite.h	220
+PERK_smooth_talker		(49)	sfall/artifacts/scripting/headers/define_lite.h	221
+PERK_swift_learner		(50)	sfall/artifacts/scripting/headers/define_lite.h	222
+PERK_tag		(51)	sfall/artifacts/scripting/headers/define_lite.h	223
+PERK_mutate		(52)	sfall/artifacts/scripting/headers/define_lite.h	224
+PERK_add_nuka		(53)	sfall/artifacts/scripting/headers/define_lite.h	225
+PERK_add_buffout		(54)	sfall/artifacts/scripting/headers/define_lite.h	226
+PERK_add_mentats		(55)	sfall/artifacts/scripting/headers/define_lite.h	227
+PERK_add_psycho		(56)	sfall/artifacts/scripting/headers/define_lite.h	228
+PERK_add_radaway		(57)	sfall/artifacts/scripting/headers/define_lite.h	229
+PERK_weapon_long_range		(58)	sfall/artifacts/scripting/headers/define_lite.h	230
+PERK_weapon_accurate		(59)	sfall/artifacts/scripting/headers/define_lite.h	231
+PERK_weapon_penetrate		(60)	sfall/artifacts/scripting/headers/define_lite.h	232
+PERK_weapon_knockback		(61)	sfall/artifacts/scripting/headers/define_lite.h	233
+PERK_armor_powered		(62)	sfall/artifacts/scripting/headers/define_lite.h	234
+PERK_armor_combat		(63)	sfall/artifacts/scripting/headers/define_lite.h	235
+PERK_weapon_scope_range		(64)	sfall/artifacts/scripting/headers/define_lite.h	237
+PERK_weapon_fast_reload		(65)	sfall/artifacts/scripting/headers/define_lite.h	238
+PERK_weapon_night_sight		(66)	sfall/artifacts/scripting/headers/define_lite.h	239
+PERK_weapon_flameboy		(67)	sfall/artifacts/scripting/headers/define_lite.h	240
+PERK_armor_advanced_1		(68)	sfall/artifacts/scripting/headers/define_lite.h	241
+PERK_armor_advanced_2		(69)	sfall/artifacts/scripting/headers/define_lite.h	242
+PERK_add_jet		(70)	sfall/artifacts/scripting/headers/define_lite.h	243
+PERK_add_tragic		(71)	sfall/artifacts/scripting/headers/define_lite.h	244
+PERK_armor_charisma		(72)	sfall/artifacts/scripting/headers/define_lite.h	245
+PERK_gecko_skinning_perk		(73)	sfall/artifacts/scripting/headers/define_lite.h	246
+PERK_dermal_armor_perk		(74)	sfall/artifacts/scripting/headers/define_lite.h	247
+PERK_dermal_enhancement_perk		(75)	sfall/artifacts/scripting/headers/define_lite.h	248
+PERK_phoenix_armor_perk		(76)	sfall/artifacts/scripting/headers/define_lite.h	249
+PERK_phoenix_enhancement_perk		(77)	sfall/artifacts/scripting/headers/define_lite.h	250
+PERK_vault_city_inoculations_perk		(78)	sfall/artifacts/scripting/headers/define_lite.h	251
+PERK_adrenaline_rush_perk		(79)	sfall/artifacts/scripting/headers/define_lite.h	252
+PERK_cautious_nature_perk		(80)	sfall/artifacts/scripting/headers/define_lite.h	253
+PERK_comprehension_perk		(81)	sfall/artifacts/scripting/headers/define_lite.h	254
+PERK_demolition_expert_perk		(82)	sfall/artifacts/scripting/headers/define_lite.h	255
+PERK_gambler_perk		(83)	sfall/artifacts/scripting/headers/define_lite.h	256
+PERK_gain_strength_perk		(84)	sfall/artifacts/scripting/headers/define_lite.h	257
+PERK_gain_perception_perk		(85)	sfall/artifacts/scripting/headers/define_lite.h	258
+PERK_gain_endurance_perk		(86)	sfall/artifacts/scripting/headers/define_lite.h	259
+PERK_gain_charisma_perk		(87)	sfall/artifacts/scripting/headers/define_lite.h	260
+PERK_gain_intelligence_perk		(88)	sfall/artifacts/scripting/headers/define_lite.h	261
+PERK_gain_agility_perk		(89)	sfall/artifacts/scripting/headers/define_lite.h	262
+PERK_gain_luck_perk		(90)	sfall/artifacts/scripting/headers/define_lite.h	263
+PERK_harmless_perk		(91)	sfall/artifacts/scripting/headers/define_lite.h	264
+PERK_here_and_now_perk		(92)	sfall/artifacts/scripting/headers/define_lite.h	265
+PERK_hth_evade_perk		(93)	sfall/artifacts/scripting/headers/define_lite.h	266
+PERK_kama_sutra_perk		(94)	sfall/artifacts/scripting/headers/define_lite.h	267
+PERK_karma_beacon_perk		(95)	sfall/artifacts/scripting/headers/define_lite.h	268
+PERK_light_step_perk		(96)	sfall/artifacts/scripting/headers/define_lite.h	269
+PERK_living_anatomy_perk		(97)	sfall/artifacts/scripting/headers/define_lite.h	270
+PERK_magnetic_personality_perk		(98)	sfall/artifacts/scripting/headers/define_lite.h	271
+PERK_negotiator_perk		(99)	sfall/artifacts/scripting/headers/define_lite.h	272
+PERK_pack_rat_perk		(100)	sfall/artifacts/scripting/headers/define_lite.h	273
+PERK_pyromaniac_perk		(101)	sfall/artifacts/scripting/headers/define_lite.h	274
+PERK_quick_recovery_perk		(102)	sfall/artifacts/scripting/headers/define_lite.h	275
+PERK_salesman_perk		(103)	sfall/artifacts/scripting/headers/define_lite.h	276
+PERK_stonewall_perk		(104)	sfall/artifacts/scripting/headers/define_lite.h	277
+PERK_thief_perk		(105)	sfall/artifacts/scripting/headers/define_lite.h	278
+PERK_weapon_handling_perk		(106)	sfall/artifacts/scripting/headers/define_lite.h	279
+PERK_vault_city_training_perk		(107)	sfall/artifacts/scripting/headers/define_lite.h	280
+PERK_alcohol_hp_bonus1_perk		(108)	sfall/artifacts/scripting/headers/define_lite.h	281
+PERK_alcohol_hp_bonus2_perk		(109)	sfall/artifacts/scripting/headers/define_lite.h	282
+PERK_alcohol_hp_neg1_perk		(110)	sfall/artifacts/scripting/headers/define_lite.h	283
+PERK_alcohol_hp_neg2_perk		(111)	sfall/artifacts/scripting/headers/define_lite.h	284
+PERK_autodoc_hp_bonus1_perk		(112)	sfall/artifacts/scripting/headers/define_lite.h	285
+PERK_autodoc_hp_bonus2_perk		(113)	sfall/artifacts/scripting/headers/define_lite.h	286
+PERK_autodoc_hp_neg1_perk		(114)	sfall/artifacts/scripting/headers/define_lite.h	287
+PERK_autodoc_hp_neg2_perk		(115)	sfall/artifacts/scripting/headers/define_lite.h	288
+PERK_expert_excrement_expediter_perk		(116)	sfall/artifacts/scripting/headers/define_lite.h	289
+PERK_weapon_knockout_perk		(117)	sfall/artifacts/scripting/headers/define_lite.h	290
+PERK_jinxed_perk		(118)	sfall/artifacts/scripting/headers/define_lite.h	291
+OBJECT_AI_PACKET		(5)	sfall/artifacts/scripting/headers/define_lite.h	294
+OBJECT_TEAM_NUM		(6)	sfall/artifacts/scripting/headers/define_lite.h	295
+OBJECT_CUR_ROT		(10)	sfall/artifacts/scripting/headers/define_lite.h	296
+OBJECT_VISIBILITY		(666)	sfall/artifacts/scripting/headers/define_lite.h	297
+OBJECT_CUR_WEIGHT		(669)	sfall/artifacts/scripting/headers/define_lite.h	298
+obj_is_visible_flag	WHO	has_trait(TRAIT_OBJECT,WHO,OBJECT_VISIBILITY)	sfall/artifacts/scripting/headers/define_lite.h	300
+TRAIT_fast_metabolism		(0)	sfall/artifacts/scripting/headers/define_lite.h	303
+TRAIT_bruiser		(1)	sfall/artifacts/scripting/headers/define_lite.h	304
+TRAIT_small_frame		(2)	sfall/artifacts/scripting/headers/define_lite.h	305
+TRAIT_one_hander		(3)	sfall/artifacts/scripting/headers/define_lite.h	306
+TRAIT_finesse		(4)	sfall/artifacts/scripting/headers/define_lite.h	307
+TRAIT_kamikaze		(5)	sfall/artifacts/scripting/headers/define_lite.h	308
+TRAIT_heavy_handed		(6)	sfall/artifacts/scripting/headers/define_lite.h	309
+TRAIT_fast_shot		(7)	sfall/artifacts/scripting/headers/define_lite.h	310
+TRAIT_bloody_mess		(8)	sfall/artifacts/scripting/headers/define_lite.h	311
+TRAIT_jinxed		(9)	sfall/artifacts/scripting/headers/define_lite.h	312
+TRAIT_good_natured		(10)	sfall/artifacts/scripting/headers/define_lite.h	313
+TRAIT_drug_addict		(11)	sfall/artifacts/scripting/headers/define_lite.h	314
+TRAIT_drug_resistant		(12)	sfall/artifacts/scripting/headers/define_lite.h	315
+TRAIT_sex_appeal		(13)	sfall/artifacts/scripting/headers/define_lite.h	316
+TRAIT_skilled		(14)	sfall/artifacts/scripting/headers/define_lite.h	317
+TRAIT_gifted		(15)	sfall/artifacts/scripting/headers/define_lite.h	318
+STAT_st		(0)	sfall/artifacts/scripting/headers/define_lite.h	324
+STAT_pe		(1)	sfall/artifacts/scripting/headers/define_lite.h	325
+STAT_en		(2)	sfall/artifacts/scripting/headers/define_lite.h	326
+STAT_ch		(3)	sfall/artifacts/scripting/headers/define_lite.h	327
+STAT_iq		(4)	sfall/artifacts/scripting/headers/define_lite.h	328
+STAT_ag		(5)	sfall/artifacts/scripting/headers/define_lite.h	329
+STAT_lu		(6)	sfall/artifacts/scripting/headers/define_lite.h	330
+STAT_max_hp		(7)	sfall/artifacts/scripting/headers/define_lite.h	331
+STAT_max_hit_points		(7)	sfall/artifacts/scripting/headers/define_lite.h	334
+STAT_max_move_points		(8)	sfall/artifacts/scripting/headers/define_lite.h	335
+STAT_ac		(9)	sfall/artifacts/scripting/headers/define_lite.h	336
+STAT_unused		(10)	sfall/artifacts/scripting/headers/define_lite.h	337
+STAT_melee_dmg		(11)	sfall/artifacts/scripting/headers/define_lite.h	338
+STAT_carry_amt		(12)	sfall/artifacts/scripting/headers/define_lite.h	339
+STAT_sequence		(13)	sfall/artifacts/scripting/headers/define_lite.h	340
+STAT_heal_rate		(14)	sfall/artifacts/scripting/headers/define_lite.h	341
+STAT_crit_chance		(15)	sfall/artifacts/scripting/headers/define_lite.h	342
+STAT_better_crit		(16)	sfall/artifacts/scripting/headers/define_lite.h	343
+STAT_dmg_thresh		(17)	sfall/artifacts/scripting/headers/define_lite.h	344
+STAT_dmg_thresh_laser		(18)	sfall/artifacts/scripting/headers/define_lite.h	345
+STAT_dmg_thresh_fire		(19)	sfall/artifacts/scripting/headers/define_lite.h	346
+STAT_dmg_thresh_plasma		(20)	sfall/artifacts/scripting/headers/define_lite.h	347
+STAT_dmg_thresh_electrical		(21)	sfall/artifacts/scripting/headers/define_lite.h	348
+STAT_dmg_thresh_emp		(22)	sfall/artifacts/scripting/headers/define_lite.h	349
+STAT_dmg_thresh_explosion		(23)	sfall/artifacts/scripting/headers/define_lite.h	350
+STAT_dmg_resist		(24)	sfall/artifacts/scripting/headers/define_lite.h	351
+STAT_dmg_resist_laser		(25)	sfall/artifacts/scripting/headers/define_lite.h	352
+STAT_dmg_resist_fire		(26)	sfall/artifacts/scripting/headers/define_lite.h	353
+STAT_dmg_resist_plasma		(27)	sfall/artifacts/scripting/headers/define_lite.h	354
+STAT_dmg_resist_electrical		(28)	sfall/artifacts/scripting/headers/define_lite.h	355
+STAT_dmg_resist_emp		(29)	sfall/artifacts/scripting/headers/define_lite.h	356
+STAT_dmg_resist_explosion		(30)	sfall/artifacts/scripting/headers/define_lite.h	357
+STAT_rad_resist		(31)	sfall/artifacts/scripting/headers/define_lite.h	358
+STAT_poison_resist		(32)	sfall/artifacts/scripting/headers/define_lite.h	359
+STAT_age		(33)	sfall/artifacts/scripting/headers/define_lite.h	362
+STAT_gender		(34)	sfall/artifacts/scripting/headers/define_lite.h	363
+STAT_current_hp		(35)	sfall/artifacts/scripting/headers/define_lite.h	365
+STAT_current_poison		(36)	sfall/artifacts/scripting/headers/define_lite.h	366
+STAT_current_rad		(37)	sfall/artifacts/scripting/headers/define_lite.h	367
+STAT_real_max_stat		(38)	sfall/artifacts/scripting/headers/define_lite.h	368
+STAT_max_stat		STAT_current_hp	sfall/artifacts/scripting/headers/define_lite.h	370
+PCSTAT_unspent_skill_points		(0)	sfall/artifacts/scripting/headers/define_lite.h	372
+PCSTAT_level		(1)	sfall/artifacts/scripting/headers/define_lite.h	373
+PCSTAT_experience		(2)	sfall/artifacts/scripting/headers/define_lite.h	374
+PCSTAT_reputation		(3)	sfall/artifacts/scripting/headers/define_lite.h	375
+PCSTAT_karma		(4)	sfall/artifacts/scripting/headers/define_lite.h	376
+PCSTAT_max_pc_stat		(5)	sfall/artifacts/scripting/headers/define_lite.h	377
+SKILL_SMALL_GUNS		(0)	sfall/artifacts/scripting/headers/define_lite.h	384
+SKILL_BIG_GUNS		(1)	sfall/artifacts/scripting/headers/define_lite.h	385
+SKILL_ENERGY_WEAPONS		(2)	sfall/artifacts/scripting/headers/define_lite.h	386
+SKILL_UNARMED_COMBAT		(3)	sfall/artifacts/scripting/headers/define_lite.h	387
+SKILL_MELEE		(4)	sfall/artifacts/scripting/headers/define_lite.h	388
+SKILL_THROWING		(5)	sfall/artifacts/scripting/headers/define_lite.h	389
+SKILL_FIRST_AID		(6)	sfall/artifacts/scripting/headers/define_lite.h	390
+SKILL_DOCTOR		(7)	sfall/artifacts/scripting/headers/define_lite.h	391
+SKILL_SNEAK		(8)	sfall/artifacts/scripting/headers/define_lite.h	392
+SKILL_LOCKPICK		(9)	sfall/artifacts/scripting/headers/define_lite.h	393
+SKILL_STEAL		(10)	sfall/artifacts/scripting/headers/define_lite.h	394
+SKILL_TRAPS		(11)	sfall/artifacts/scripting/headers/define_lite.h	395
+SKILL_SCIENCE		(12)	sfall/artifacts/scripting/headers/define_lite.h	396
+SKILL_REPAIR		(13)	sfall/artifacts/scripting/headers/define_lite.h	397
+SKILL_SPEECH		(14)	sfall/artifacts/scripting/headers/define_lite.h	398
+SKILL_CONVERSANT		(14)	sfall/artifacts/scripting/headers/define_lite.h	399
+SKILL_BARTER		(15)	sfall/artifacts/scripting/headers/define_lite.h	400
+SKILL_GAMBLING		(16)	sfall/artifacts/scripting/headers/define_lite.h	401
+SKILL_OUTDOORSMAN		(17)	sfall/artifacts/scripting/headers/define_lite.h	402
+CRITTER_SKILL_LEVEL	X,Y	has_skill(X,Y)	sfall/artifacts/scripting/headers/define_lite.h	404
+critter_skill_level	X,Y	has_skill(X,Y)	sfall/artifacts/scripting/headers/define_lite.h	405
+rl_disastrous		(0)	sfall/artifacts/scripting/headers/define_lite.h	411
+rl_very_bad		(1)	sfall/artifacts/scripting/headers/define_lite.h	412
+rl_bad		(2)	sfall/artifacts/scripting/headers/define_lite.h	413
+rl_poor		(3)	sfall/artifacts/scripting/headers/define_lite.h	414
+rl_neutral		(4)	sfall/artifacts/scripting/headers/define_lite.h	415
+rl_good		(5)	sfall/artifacts/scripting/headers/define_lite.h	416
+rl_very_good		(6)	sfall/artifacts/scripting/headers/define_lite.h	417
+rl_excellent		(7)	sfall/artifacts/scripting/headers/define_lite.h	418
+GENDER_MALE		(0)	sfall/artifacts/scripting/headers/define_lite.h	422
+GENDER_FEMALE		(1)	sfall/artifacts/scripting/headers/define_lite.h	423
+CRITTER_IS_NORMAL		(0)	sfall/artifacts/scripting/headers/define_lite.h	426
+CRITTER_IS_DEAD		(1)	sfall/artifacts/scripting/headers/define_lite.h	427
+CRITTER_IS_PRONE		(2)	sfall/artifacts/scripting/headers/define_lite.h	428
+is_critter_dead	who	(critter_state(who) bwand CRITTER_IS_DEAD)	sfall/artifacts/scripting/headers/define_lite.h	430
+is_critter_prone	who	(critter_state(who) bwand CRITTER_IS_PRONE)	sfall/artifacts/scripting/headers/define_lite.h	431
+INVEN_TYPE_WORN		(0)	sfall/artifacts/scripting/headers/define_lite.h	434
+INVEN_TYPE_RIGHT_HAND		(1)	sfall/artifacts/scripting/headers/define_lite.h	435
+INVEN_TYPE_LEFT_HAND		(2)	sfall/artifacts/scripting/headers/define_lite.h	436
+INVEN_TYPE_INV_COUNT		(-2)	sfall/artifacts/scripting/headers/define_lite.h	438
+inven_count	WHO	critter_inven_obj(WHO, INVEN_TYPE_INV_COUNT)	sfall/artifacts/scripting/headers/define_lite.h	439
+item_type_armor		(0)	sfall/artifacts/scripting/headers/define_lite.h	447
+item_type_container		(1)	sfall/artifacts/scripting/headers/define_lite.h	448
+item_type_drug		(2)	sfall/artifacts/scripting/headers/define_lite.h	449
+item_type_weapon		(3)	sfall/artifacts/scripting/headers/define_lite.h	450
+item_type_ammo		(4)	sfall/artifacts/scripting/headers/define_lite.h	451
+item_type_misc_item		(5)	sfall/artifacts/scripting/headers/define_lite.h	452
+item_type_key_item		(6)	sfall/artifacts/scripting/headers/define_lite.h	453
+it_pid		(0)	sfall/artifacts/scripting/headers/define_lite.h	456
+it_name		(1)	sfall/artifacts/scripting/headers/define_lite.h	457
+it_description		(2)	sfall/artifacts/scripting/headers/define_lite.h	458
+it_fid		(3)	sfall/artifacts/scripting/headers/define_lite.h	459
+it_light_distance		(4)	sfall/artifacts/scripting/headers/define_lite.h	460
+it_light_intensity		(5)	sfall/artifacts/scripting/headers/define_lite.h	461
+it_flags		(6)	sfall/artifacts/scripting/headers/define_lite.h	462
+it_flags_ext		(7)	sfall/artifacts/scripting/headers/define_lite.h	463
+it_sid		(8)	sfall/artifacts/scripting/headers/define_lite.h	464
+it_type		(9)	sfall/artifacts/scripting/headers/define_lite.h	465
+it_data		(10)	sfall/artifacts/scripting/headers/define_lite.h	466
+it_material		(11)	sfall/artifacts/scripting/headers/define_lite.h	467
+it_size		(12)	sfall/artifacts/scripting/headers/define_lite.h	468
+it_weight		(13)	sfall/artifacts/scripting/headers/define_lite.h	469
+it_cost		(14)	sfall/artifacts/scripting/headers/define_lite.h	470
+it_inv_fid		(15)	sfall/artifacts/scripting/headers/define_lite.h	471
+it_weapon_range		(555)	sfall/artifacts/scripting/headers/define_lite.h	472
+cr_pid		(0)	sfall/artifacts/scripting/headers/define_lite.h	475
+cr_name		(1)	sfall/artifacts/scripting/headers/define_lite.h	476
+cr_description		(2)	sfall/artifacts/scripting/headers/define_lite.h	477
+cr_fid		(3)	sfall/artifacts/scripting/headers/define_lite.h	478
+cr_light_distance		(4)	sfall/artifacts/scripting/headers/define_lite.h	479
+cr_light_intensity		(5)	sfall/artifacts/scripting/headers/define_lite.h	480
+cr_flags		(6)	sfall/artifacts/scripting/headers/define_lite.h	481
+cr_flags_ext		(7)	sfall/artifacts/scripting/headers/define_lite.h	482
+cr_sid		(8)	sfall/artifacts/scripting/headers/define_lite.h	483
+cr_data		(9)	sfall/artifacts/scripting/headers/define_lite.h	484
+cr_head_fid		(10)	sfall/artifacts/scripting/headers/define_lite.h	485
+cr_body_type		(11)	sfall/artifacts/scripting/headers/define_lite.h	486
+CR_BODY_BIPED		0	sfall/artifacts/scripting/headers/define_lite.h	489
+CR_BODY_QUADRUPED		1	sfall/artifacts/scripting/headers/define_lite.h	490
+CR_BODY_ROBOTIC		2	sfall/artifacts/scripting/headers/define_lite.h	491
+sc_pid		(0)	sfall/artifacts/scripting/headers/define_lite.h	494
+sc_name		(1)	sfall/artifacts/scripting/headers/define_lite.h	495
+sc_description		(2)	sfall/artifacts/scripting/headers/define_lite.h	496
+sc_fid		(3)	sfall/artifacts/scripting/headers/define_lite.h	497
+sc_light_distance		(4)	sfall/artifacts/scripting/headers/define_lite.h	498
+sc_light_intensity		(5)	sfall/artifacts/scripting/headers/define_lite.h	499
+sc_flags		(6)	sfall/artifacts/scripting/headers/define_lite.h	500
+sc_flags_ext		(7)	sfall/artifacts/scripting/headers/define_lite.h	501
+sc_sid		(8)	sfall/artifacts/scripting/headers/define_lite.h	502
+sc_type		(9)	sfall/artifacts/scripting/headers/define_lite.h	503
+sc_data		(10)	sfall/artifacts/scripting/headers/define_lite.h	504
+sc_material		(11)	sfall/artifacts/scripting/headers/define_lite.h	505
+wa_pid		(0)	sfall/artifacts/scripting/headers/define_lite.h	508
+wa_name		(1)	sfall/artifacts/scripting/headers/define_lite.h	509
+wa_description		(2)	sfall/artifacts/scripting/headers/define_lite.h	510
+wa_fid		(3)	sfall/artifacts/scripting/headers/define_lite.h	511
+wa_light_distance		(4)	sfall/artifacts/scripting/headers/define_lite.h	512
+wa_light_intensity		(5)	sfall/artifacts/scripting/headers/define_lite.h	513
+wa_flags		(6)	sfall/artifacts/scripting/headers/define_lite.h	514
+wa_flags_ext		(7)	sfall/artifacts/scripting/headers/define_lite.h	515
+wa_sid		(8)	sfall/artifacts/scripting/headers/define_lite.h	516
+wa_material		(9)	sfall/artifacts/scripting/headers/define_lite.h	517
+mi_pid		(0)	sfall/artifacts/scripting/headers/define_lite.h	522
+mi_name		(1)	sfall/artifacts/scripting/headers/define_lite.h	523
+mi_description		(2)	sfall/artifacts/scripting/headers/define_lite.h	524
+mi_fid		(3)	sfall/artifacts/scripting/headers/define_lite.h	525
+mi_light_distance		(4)	sfall/artifacts/scripting/headers/define_lite.h	526
+mi_light_intensity		(5)	sfall/artifacts/scripting/headers/define_lite.h	527
+mi_flags		(6)	sfall/artifacts/scripting/headers/define_lite.h	528
+mi_flags_ext		(7)	sfall/artifacts/scripting/headers/define_lite.h	529
+DAM_KNOCKED_OUT		0x1	sfall/artifacts/scripting/headers/define_lite.h	536
+DAM_KNOCKED_DOWN		0x2	sfall/artifacts/scripting/headers/define_lite.h	537
+DAM_CRIP_LEG_LEFT		0x4	sfall/artifacts/scripting/headers/define_lite.h	538
+DAM_CRIP_LEG_RIGHT		0x8	sfall/artifacts/scripting/headers/define_lite.h	539
+DAM_CRIP_ARM_LEFT		0x10	sfall/artifacts/scripting/headers/define_lite.h	540
+DAM_CRIP_ARM_RIGHT		0x20	sfall/artifacts/scripting/headers/define_lite.h	541
+DAM_BLIND		0x40	sfall/artifacts/scripting/headers/define_lite.h	542
+DAM_DEAD		0x80	sfall/artifacts/scripting/headers/define_lite.h	543
+DAM_HIT		0x100	sfall/artifacts/scripting/headers/define_lite.h	544
+DAM_CRITICAL		0x200	sfall/artifacts/scripting/headers/define_lite.h	545
+DAM_ON_FIRE		0x400	sfall/artifacts/scripting/headers/define_lite.h	546
+DAM_BYPASS		0x800	sfall/artifacts/scripting/headers/define_lite.h	547
+DAM_EXPLODE		0x1000	sfall/artifacts/scripting/headers/define_lite.h	548
+DAM_DESTROY		0x2000	sfall/artifacts/scripting/headers/define_lite.h	549
+DAM_DROP		0x4000	sfall/artifacts/scripting/headers/define_lite.h	550
+DAM_LOSE_TURN		0x8000	sfall/artifacts/scripting/headers/define_lite.h	551
+DAM_HIT_SELF		0x10000	sfall/artifacts/scripting/headers/define_lite.h	552
+DAM_LOSE_AMMO		0x20000	sfall/artifacts/scripting/headers/define_lite.h	553
+DAM_DUD		0x40000	sfall/artifacts/scripting/headers/define_lite.h	554
+DAM_HURT_SELF		0x80000	sfall/artifacts/scripting/headers/define_lite.h	555
+DAM_RANDOM_HIT		0x100000	sfall/artifacts/scripting/headers/define_lite.h	556
+DAM_CRIP_RANDOM		0x200000	sfall/artifacts/scripting/headers/define_lite.h	557
+DAM_BACKWASH		0x400000	sfall/artifacts/scripting/headers/define_lite.h	558
+DAM_PERFORM_REVERSE		0x800000	sfall/artifacts/scripting/headers/define_lite.h	560
+critter_uninjure	WHO, FLAGS	critter_injure(WHO, (FLAGS bwor DAM_PERFORM_REVERSE))	sfall/artifacts/scripting/headers/define_lite.h	561
+DMG_normal_dam		0	sfall/artifacts/scripting/headers/define_lite.h	563
+DMG_laser		1	sfall/artifacts/scripting/headers/define_lite.h	564
+DMG_fire		2	sfall/artifacts/scripting/headers/define_lite.h	565
+DMG_plasma		3	sfall/artifacts/scripting/headers/define_lite.h	566
+DMG_electrical		4	sfall/artifacts/scripting/headers/define_lite.h	567
+DMG_emp		5	sfall/artifacts/scripting/headers/define_lite.h	568
+DMG_explosion		6	sfall/artifacts/scripting/headers/define_lite.h	569
+DMG_BYPASS_ARMOR		(256)	sfall/artifacts/scripting/headers/define_lite.h	571
+DMG_NOANIMATE		(512)	sfall/artifacts/scripting/headers/define_lite.h	572
+critter_damage	WHO,AMT	critter_dmg(WHO,AMT,DMG_normal_dam)	sfall/artifacts/scripting/headers/define_lite.h	575
+KILL_DONT_LEAVE_BODY		(0)	sfall/artifacts/scripting/headers/define_lite.h	578
+KILL_LEAVE_BODY		(1)	sfall/artifacts/scripting/headers/define_lite.h	579
+KILL_LEAVE_NV_BODY		(2)	sfall/artifacts/scripting/headers/define_lite.h	580
+METARULE_SIGNAL_END_GAME		13	sfall/artifacts/scripting/headers/define_lite.h	583
+METARULE_TEST_FIRSTRUN		14	sfall/artifacts/scripting/headers/define_lite.h	584
+signal_end_game		metarule(METARULE_SIGNAL_END_GAME, 0)	sfall/artifacts/scripting/headers/define_lite.h	585
+METARULE_ELEVATOR		15	sfall/artifacts/scripting/headers/define_lite.h	586
+elevator	X	metarule(METARULE_ELEVATOR, X)	sfall/artifacts/scripting/headers/define_lite.h	587
+ELEV_BOS1		(0)	sfall/artifacts/scripting/headers/define_lite.h	588
+ELEV_BOS2		(1)	sfall/artifacts/scripting/headers/define_lite.h	589
+ELEV_MASTR1		(2)	sfall/artifacts/scripting/headers/define_lite.h	590
+ELEV_MASTR2		(3)	sfall/artifacts/scripting/headers/define_lite.h	591
+ELEV_MILB1		(4)	sfall/artifacts/scripting/headers/define_lite.h	592
+ELEV_MILB2		(5)	sfall/artifacts/scripting/headers/define_lite.h	593
+ELEV_GLOW1		(6)	sfall/artifacts/scripting/headers/define_lite.h	594
+ELEV_GLOW2		(7)	sfall/artifacts/scripting/headers/define_lite.h	595
+ELEV_VAULT		(8)	sfall/artifacts/scripting/headers/define_lite.h	596
+ELEV_NECVLT		(9)	sfall/artifacts/scripting/headers/define_lite.h	597
+ELEV_SIERRA1		(10)	sfall/artifacts/scripting/headers/define_lite.h	598
+ELEV_SIERRA2		(11)	sfall/artifacts/scripting/headers/define_lite.h	599
+ELEV_SIERRAS		(12)	sfall/artifacts/scripting/headers/define_lite.h	600
+METARULE_PARTY_COUNT		16	sfall/artifacts/scripting/headers/define_lite.h	601
+party_member_count	X	metarule(METARULE_PARTY_COUNT, X)	sfall/artifacts/scripting/headers/define_lite.h	602
+DONT_LIST_HIDDEN_MEMBERS		(0)	sfall/artifacts/scripting/headers/define_lite.h	603
+LIST_HIDDEN_MEMBERS		(1)	sfall/artifacts/scripting/headers/define_lite.h	604
+METARULE_AREA_KNOWN		17	sfall/artifacts/scripting/headers/define_lite.h	605
+town_known	X	metarule(METARULE_AREA_KNOWN, X)	sfall/artifacts/scripting/headers/define_lite.h	606
+METARULE_WHO_ON_DRUGS		18	sfall/artifacts/scripting/headers/define_lite.h	607
+drug_influence	WHO	metarule(METARULE_WHO_ON_DRUGS, WHO)	sfall/artifacts/scripting/headers/define_lite.h	608
+METARULE_MAP_KNOWN		19	sfall/artifacts/scripting/headers/define_lite.h	609
+map_is_known	X	metarule(METARULE_MAP_KNOWN, X)	sfall/artifacts/scripting/headers/define_lite.h	610
+METARULE_CAR_CURRENT_TOWN		30	sfall/artifacts/scripting/headers/define_lite.h	612
+METARULE_GIVE_CAR_TO_PARTY		31	sfall/artifacts/scripting/headers/define_lite.h	613
+METARULE_GIVE_CAR_GAS		32	sfall/artifacts/scripting/headers/define_lite.h	614
+car_current_town		metarule(METARULE_CAR_CURRENT_TOWN, 0)	sfall/artifacts/scripting/headers/define_lite.h	615
+car_give_to_party		metarule(METARULE_GIVE_CAR_TO_PARTY, 0)	sfall/artifacts/scripting/headers/define_lite.h	616
+car_give_gas	AMOUNT	metarule(METARULE_GIVE_CAR_GAS, AMOUNT)	sfall/artifacts/scripting/headers/define_lite.h	617
+METARULE_SKILL_CHECK_TAG		40	sfall/artifacts/scripting/headers/define_lite.h	618
+is_skill_tagged	SKILL	metarule(METARULE_SKILL_CHECK_TAG, SKILL)	sfall/artifacts/scripting/headers/define_lite.h	619
+METARULE_DROP_ALL_INVEN		42	sfall/artifacts/scripting/headers/define_lite.h	620
+obj_drop_everything	WHO	metarule(METARULE_DROP_ALL_INVEN, WHO)	sfall/artifacts/scripting/headers/define_lite.h	621
+METARULE_INVEN_UNWIELD_WHO		43	sfall/artifacts/scripting/headers/define_lite.h	622
+inven_unwield	WHO	metarule(METARULE_INVEN_UNWIELD_WHO, WHO)	sfall/artifacts/scripting/headers/define_lite.h	623
+METARULE_GET_WORLDMAP_XPOS		44	sfall/artifacts/scripting/headers/define_lite.h	624
+worldmap_xpos		metarule(METARULE_GET_WORLDMAP_XPOS, 0)	sfall/artifacts/scripting/headers/define_lite.h	625
+METARULE_GET_WORLDMAP_YPOS		45	sfall/artifacts/scripting/headers/define_lite.h	626
+worldmap_ypos		metarule(METARULE_GET_WORLDMAP_YPOS, 0)	sfall/artifacts/scripting/headers/define_lite.h	627
+METARULE_CURRENT_TOWN		46	sfall/artifacts/scripting/headers/define_lite.h	628
+cur_town		metarule(METARULE_CURRENT_TOWN, 0)	sfall/artifacts/scripting/headers/define_lite.h	629
+METARULE_LANGUAGE_FILTER		47	sfall/artifacts/scripting/headers/define_lite.h	630
+language_filter_is_on		metarule(METARULE_LANGUAGE_FILTER, 0)	sfall/artifacts/scripting/headers/define_lite.h	631
+METARULE_VIOLENCE_FILTER		48	sfall/artifacts/scripting/headers/define_lite.h	632
+violence_filter_setting		metarule(METARULE_VIOLENCE_FILTER, 0)	sfall/artifacts/scripting/headers/define_lite.h	633
+VLNCLVL_NONE		0	sfall/artifacts/scripting/headers/define_lite.h	634
+VLNCLVL_MIN		1	sfall/artifacts/scripting/headers/define_lite.h	635
+VLNCLVL_NORMAL		2	sfall/artifacts/scripting/headers/define_lite.h	636
+VLNCLVL_MAX		3	sfall/artifacts/scripting/headers/define_lite.h	637
+METARULE_W_DAMAGE_TYPE		49	sfall/artifacts/scripting/headers/define_lite.h	638
+weapon_dmg_type	WEAP	metarule(METARULE_W_DAMAGE_TYPE, WEAP)	sfall/artifacts/scripting/headers/define_lite.h	639
+METARULE_CRITTER_BARTERS		50	sfall/artifacts/scripting/headers/define_lite.h	640
+critter_can_barter	WHO	metarule(METARULE_CRITTER_BARTERS, WHO)	sfall/artifacts/scripting/headers/define_lite.h	641
+METARULE_CRITTER_KILL_TYPE		51	sfall/artifacts/scripting/headers/define_lite.h	642
+critter_kill_type	WHO	metarule(METARULE_CRITTER_KILL_TYPE, WHO)	sfall/artifacts/scripting/headers/define_lite.h	643
+KILL_TYPE_men_kills		0	sfall/artifacts/scripting/headers/define_lite.h	644
+KILL_TYPE_women_kills		1	sfall/artifacts/scripting/headers/define_lite.h	645
+KILL_TYPE_children_kills		2	sfall/artifacts/scripting/headers/define_lite.h	646
+KILL_TYPE_super_mutant_kills		3	sfall/artifacts/scripting/headers/define_lite.h	647
+KILL_TYPE_ghoul_kills		4	sfall/artifacts/scripting/headers/define_lite.h	648
+KILL_TYPE_brahmin_kills		5	sfall/artifacts/scripting/headers/define_lite.h	649
+KILL_TYPE_radscorpion_kills		6	sfall/artifacts/scripting/headers/define_lite.h	650
+KILL_TYPE_rat_kills		7	sfall/artifacts/scripting/headers/define_lite.h	651
+KILL_TYPE_floater_kills		8	sfall/artifacts/scripting/headers/define_lite.h	652
+KILL_TYPE_centaur_kills		9	sfall/artifacts/scripting/headers/define_lite.h	653
+KILL_TYPE_robot_kills		10	sfall/artifacts/scripting/headers/define_lite.h	654
+KILL_TYPE_dog_kills		11	sfall/artifacts/scripting/headers/define_lite.h	655
+KILL_TYPE_manti_kills		12	sfall/artifacts/scripting/headers/define_lite.h	656
+KILL_TYPE_deathclaw_kills		13	sfall/artifacts/scripting/headers/define_lite.h	657
+KILL_TYPE_plant_kills		14	sfall/artifacts/scripting/headers/define_lite.h	658
+KILL_TYPE_gecko_kills		15	sfall/artifacts/scripting/headers/define_lite.h	659
+KILL_TYPE_alien_kills		16	sfall/artifacts/scripting/headers/define_lite.h	660
+KILL_TYPE_giant_ant_kills		17	sfall/artifacts/scripting/headers/define_lite.h	661
+DEFINE_METARULE_SET_CAR_CARRY_AMOUNT		52	sfall/artifacts/scripting/headers/define_lite.h	662
+set_car_carry_amount	VALUE	metarule(DEFINE_METARULE_SET_CAR_CARRY_AMOUNT, VALUE)	sfall/artifacts/scripting/headers/define_lite.h	663
+DEFINE_METARULE_GET_CAR_CARRY_AMOUNT		53	sfall/artifacts/scripting/headers/define_lite.h	664
+car_carry_amount		metarule(DEFINE_METARULE_GET_CAR_CARRY_AMOUNT, 0)	sfall/artifacts/scripting/headers/define_lite.h	665
+METARULE3_CLR_FIXED_TIMED_EVENTS		100	sfall/artifacts/scripting/headers/define_lite.h	667
+rm_fixed_timer_event	WHO,FIXED_VAL	metarule3(METARULE3_CLR_FIXED_TIMED_EVENTS,WHO,FIXED_VAL,0)	sfall/artifacts/scripting/headers/define_lite.h	668
+METARULE3_MARK_SUBTILE		101	sfall/artifacts/scripting/headers/define_lite.h	669
+mark_world_subtile_visited	XPOS,YPOS,RADIUS	metarule3(METARULE3_MARK_SUBTILE,XPOS,YPOS,RADIUS)	sfall/artifacts/scripting/headers/define_lite.h	670
+METARULE3_GET_KILL_COUNT		103	sfall/artifacts/scripting/headers/define_lite.h	673
+player_kill_count	TYPE	metarule3(METARULE3_GET_KILL_COUNT,TYPE,0,0)	sfall/artifacts/scripting/headers/define_lite.h	674
+OFFSTATE		0	sfall/artifacts/scripting/headers/define_lite.h	676
+ONSTATE		1	sfall/artifacts/scripting/headers/define_lite.h	677
+METARULE3_MARK_MAP_ENTRANCE		104	sfall/artifacts/scripting/headers/define_lite.h	678
+mark_map_entrance_state	MAPIDX,STATE	metarule3(METARULE3_MARK_MAP_ENTRANCE,MAPIDX,STATE,-1)	sfall/artifacts/scripting/headers/define_lite.h	679
+mark_map_entrance_elev_state	MAPIDX,ELEV,STATE	metarule3(METARULE3_MARK_MAP_ENTRANCE,MAPIDX,STATE,ELEV)	sfall/artifacts/scripting/headers/define_lite.h	680
+UNKNOWNTILETYPE		0	sfall/artifacts/scripting/headers/define_lite.h	682
+KNOWNTILETYPE		1	sfall/artifacts/scripting/headers/define_lite.h	683
+VISITEDTILETYPE		2	sfall/artifacts/scripting/headers/define_lite.h	684
+METARULE3_WM_SUBTILE_STATE		105	sfall/artifacts/scripting/headers/define_lite.h	685
+wm_get_subtile_state	XPOS,YPOS	metarule3(METARULE3_WM_SUBTILE_STATE,XPOS,YPOS,0)	sfall/artifacts/scripting/headers/define_lite.h	686
+METARULE3_TILE_GET_NEXT_CRITTER		(106)	sfall/artifacts/scripting/headers/define_lite.h	690
+tile_get_next_critter	tile, elevation, lastCritter	metarule3(METARULE3_TILE_GET_NEXT_CRITTER, tile, elevation, lastCritter)	sfall/artifacts/scripting/headers/define_lite.h	691
+METARULE3_ART_SET_BASE_FID_NUM		(107)	sfall/artifacts/scripting/headers/define_lite.h	694
+art_change_fid_num	WHO, NUM	metarule3(METARULE3_ART_SET_BASE_FID_NUM,WHO,NUM,0)	sfall/artifacts/scripting/headers/define_lite.h	695
+METARULE3_TILE_SET_CENTER		(108)	sfall/artifacts/scripting/headers/define_lite.h	697
+tile_set_center	tileNum	metarule3(METARULE3_TILE_SET_CENTER,tileNum,0,0)	sfall/artifacts/scripting/headers/define_lite.h	698
+METARULE3_CHEM_USE_LEVEL		(109)	sfall/artifacts/scripting/headers/define_lite.h	700
+chem_use_level	WHO	metarule3(METARULE3_CHEM_USE_LEVEL,WHO,0,0)	sfall/artifacts/scripting/headers/define_lite.h	701
+METARULE3_CAR_OUT_OF_FUEL		(110)	sfall/artifacts/scripting/headers/define_lite.h	703
+car_out_of_fuel		metarule3(METARULE3_CAR_OUT_OF_FUEL,0,0,0)	sfall/artifacts/scripting/headers/define_lite.h	704
+METARULE3_MAP_GET_LOAD_AREA		(111)	sfall/artifacts/scripting/headers/define_lite.h	706
+map_get_load_area		metarule3(METARULE3_MAP_GET_LOAD_AREA,0,0,0)	sfall/artifacts/scripting/headers/define_lite.h	707
+MARK_TYPE_TOWN		(0)	sfall/artifacts/scripting/headers/define_lite.h	710
+MARK_TYPE_MAP		(1)	sfall/artifacts/scripting/headers/define_lite.h	711
+MARK_STATE_UNKNOWN		(0)	sfall/artifacts/scripting/headers/define_lite.h	713
+MARK_STATE_KNOWN		(1)	sfall/artifacts/scripting/headers/define_lite.h	714
+MARK_STATE_VISITED		(2)	sfall/artifacts/scripting/headers/define_lite.h	715
+MARK_STATE_INVISIBLE		(-66)	sfall/artifacts/scripting/headers/define_lite.h	716
+INVEN_CMD_INDEX_PTR		(13)	sfall/artifacts/scripting/headers/define_lite.h	720
+inven_ptr	WHO,WHERE	inven_cmds(WHO,INVEN_CMD_INDEX_PTR,WHERE)	sfall/artifacts/scripting/headers/define_lite.h	721
+snd_human		(0)	sfall/artifacts/scripting/headers/define_lite.h	727
+snd_monster		(1)	sfall/artifacts/scripting/headers/define_lite.h	728
+snd_unused		(0)	sfall/artifacts/scripting/headers/define_lite.h	731
+snd_knock_down		(1)	sfall/artifacts/scripting/headers/define_lite.h	732
+snd_pass_out		(2)	sfall/artifacts/scripting/headers/define_lite.h	733
+snd_die		(3)	sfall/artifacts/scripting/headers/define_lite.h	734
+snd_contact		(4)	sfall/artifacts/scripting/headers/define_lite.h	735
+snd_active		(0)	sfall/artifacts/scripting/headers/define_lite.h	738
+snd_passive		(1)	sfall/artifacts/scripting/headers/define_lite.h	739
+snd_weapon_ready		(0)	sfall/artifacts/scripting/headers/define_lite.h	742
+snd_weapon_attack		(1)	sfall/artifacts/scripting/headers/define_lite.h	743
+snd_weapon_out		(2)	sfall/artifacts/scripting/headers/define_lite.h	744
+snd_weapon_ammo_flying		(3)	sfall/artifacts/scripting/headers/define_lite.h	745
+snd_weapon_hitting		(4)	sfall/artifacts/scripting/headers/define_lite.h	746
+snd_open		(0)	sfall/artifacts/scripting/headers/define_lite.h	749
+snd_close		(1)	sfall/artifacts/scripting/headers/define_lite.h	750
+snd_locked		(2)	sfall/artifacts/scripting/headers/define_lite.h	751
+snd_unlocked		(3)	sfall/artifacts/scripting/headers/define_lite.h	752
+snd_used		(4)	sfall/artifacts/scripting/headers/define_lite.h	753
+hit_left_weapon_primary		(0)	sfall/artifacts/scripting/headers/define_lite.h	756
+hit_left_weapon_secondary		(1)	sfall/artifacts/scripting/headers/define_lite.h	757
+hit_right_weapon_primary		(2)	sfall/artifacts/scripting/headers/define_lite.h	758
+hit_right_weapon_secondary		(3)	sfall/artifacts/scripting/headers/define_lite.h	759
+hit_punch		(4)	sfall/artifacts/scripting/headers/define_lite.h	760
+hit_kick		(5)	sfall/artifacts/scripting/headers/define_lite.h	761
+hit_left_weapon_reload		(6)	sfall/artifacts/scripting/headers/define_lite.h	762
+hit_right_weapon_reload		(7)	sfall/artifacts/scripting/headers/define_lite.h	763
+fade_out		gfade_out(1)	sfall/artifacts/scripting/headers/define_lite.h	765
+fade_in		gfade_in(1)	sfall/artifacts/scripting/headers/define_lite.h	766
+ONE_GAME_SECOND		(10)	sfall/artifacts/scripting/headers/define_lite.h	769
+ONE_GAME_MINUTE		(60 * ONE_GAME_SECOND)	sfall/artifacts/scripting/headers/define_lite.h	770
+ONE_GAME_HOUR		(60 * ONE_GAME_MINUTE)	sfall/artifacts/scripting/headers/define_lite.h	771
+ONE_GAME_DAY		(24 * ONE_GAME_HOUR)	sfall/artifacts/scripting/headers/define_lite.h	772
+ONE_GAME_WEEK		(7 * ONE_GAME_DAY)	sfall/artifacts/scripting/headers/define_lite.h	773
+ONE_GAME_MONTH		(30 * ONE_GAME_DAY)	sfall/artifacts/scripting/headers/define_lite.h	774
+bit_1		(1)	sfall/artifacts/scripting/headers/define_lite.h	777
+bit_2		(2)	sfall/artifacts/scripting/headers/define_lite.h	778
+bit_3		(4)	sfall/artifacts/scripting/headers/define_lite.h	779
+bit_4		(8)	sfall/artifacts/scripting/headers/define_lite.h	780
+bit_5		(0x10)	sfall/artifacts/scripting/headers/define_lite.h	781
+bit_6		(0x20)	sfall/artifacts/scripting/headers/define_lite.h	782
+bit_7		(0x40)	sfall/artifacts/scripting/headers/define_lite.h	783
+bit_8		(0x80)	sfall/artifacts/scripting/headers/define_lite.h	784
+bit_9		(0x100)	sfall/artifacts/scripting/headers/define_lite.h	785
+bit_10		(0x200)	sfall/artifacts/scripting/headers/define_lite.h	786
+bit_11		(0x400)	sfall/artifacts/scripting/headers/define_lite.h	787
+bit_12		(0x800)	sfall/artifacts/scripting/headers/define_lite.h	788
+bit_13		(0x1000)	sfall/artifacts/scripting/headers/define_lite.h	789
+bit_14		(0x2000)	sfall/artifacts/scripting/headers/define_lite.h	790
+bit_15		(0x4000)	sfall/artifacts/scripting/headers/define_lite.h	791
+bit_16		(0x8000)	sfall/artifacts/scripting/headers/define_lite.h	792
+bit_17		(0x10000)	sfall/artifacts/scripting/headers/define_lite.h	793
+bit_18		(0x20000)	sfall/artifacts/scripting/headers/define_lite.h	794
+bit_19		(0x40000)	sfall/artifacts/scripting/headers/define_lite.h	795
+bit_20		(0x80000)	sfall/artifacts/scripting/headers/define_lite.h	796
+bit_21		(0x100000)	sfall/artifacts/scripting/headers/define_lite.h	797
+bit_22		(0x200000)	sfall/artifacts/scripting/headers/define_lite.h	798
+bit_23		(0x400000)	sfall/artifacts/scripting/headers/define_lite.h	799
+bit_24		(0x800000)	sfall/artifacts/scripting/headers/define_lite.h	800
+bit_25		(0x1000000)	sfall/artifacts/scripting/headers/define_lite.h	801
+bit_26		(0x2000000)	sfall/artifacts/scripting/headers/define_lite.h	802
+bit_27		(0x4000000)	sfall/artifacts/scripting/headers/define_lite.h	803
+bit_28		(0x8000000)	sfall/artifacts/scripting/headers/define_lite.h	804
+bit_29		(0x10000000)	sfall/artifacts/scripting/headers/define_lite.h	805
+bit_30		(0x20000000)	sfall/artifacts/scripting/headers/define_lite.h	806
+bit_31		(0x40000000)	sfall/artifacts/scripting/headers/define_lite.h	807
+bit_32		(0x80000000)	sfall/artifacts/scripting/headers/define_lite.h	808
+bit_ALL		(0xFFFFFFFF)	sfall/artifacts/scripting/headers/define_lite.h	809
+ROLL_CRITICAL_FAILURE		0	sfall/artifacts/scripting/headers/define_lite.h	811
+ROLL_FAILURE		1	sfall/artifacts/scripting/headers/define_lite.h	812
+ROLL_SUCCESS		2	sfall/artifacts/scripting/headers/define_lite.h	813
+ROLL_CRITICAL_SUCCESS		3	sfall/artifacts/scripting/headers/define_lite.h	814
+obj_get_rot	obj	(has_trait(TRAIT_OBJECT, obj, OBJECT_CUR_ROT))	sfall/artifacts/scripting/headers/define_lite.h	817
+obj_in_party	x	(party_member_obj(obj_pid(x)) != 0)	sfall/artifacts/scripting/headers/define_lite.h	818
+dude_skill	x	(has_skill(dude_obj, x))	sfall/artifacts/scripting/headers/define_lite.h	819
+H_DIK			sfall/artifacts/scripting/headers/dik.h	2
+DIK_ESCAPE		1	sfall/artifacts/scripting/headers/dik.h	6
+DIK_1		2	sfall/artifacts/scripting/headers/dik.h	7
+DIK_2		3	sfall/artifacts/scripting/headers/dik.h	8
+DIK_3		4	sfall/artifacts/scripting/headers/dik.h	9
+DIK_4		5	sfall/artifacts/scripting/headers/dik.h	10
+DIK_5		6	sfall/artifacts/scripting/headers/dik.h	11
+DIK_6		7	sfall/artifacts/scripting/headers/dik.h	12
+DIK_7		8	sfall/artifacts/scripting/headers/dik.h	13
+DIK_8		9	sfall/artifacts/scripting/headers/dik.h	14
+DIK_9		10	sfall/artifacts/scripting/headers/dik.h	15
+DIK_0		11	sfall/artifacts/scripting/headers/dik.h	16
+DIK_MINUS		12	sfall/artifacts/scripting/headers/dik.h	17
+DIK_EQUALS		13	sfall/artifacts/scripting/headers/dik.h	18
+DIK_BACK		14	sfall/artifacts/scripting/headers/dik.h	19
+DIK_TAB		15	sfall/artifacts/scripting/headers/dik.h	20
+DIK_Q		16	sfall/artifacts/scripting/headers/dik.h	21
+DIK_W		17	sfall/artifacts/scripting/headers/dik.h	22
+DIK_E		18	sfall/artifacts/scripting/headers/dik.h	23
+DIK_R		19	sfall/artifacts/scripting/headers/dik.h	24
+DIK_T		20	sfall/artifacts/scripting/headers/dik.h	25
+DIK_Y		21	sfall/artifacts/scripting/headers/dik.h	26
+DIK_U		22	sfall/artifacts/scripting/headers/dik.h	27
+DIK_I		23	sfall/artifacts/scripting/headers/dik.h	28
+DIK_O		24	sfall/artifacts/scripting/headers/dik.h	29
+DIK_P		25	sfall/artifacts/scripting/headers/dik.h	30
+DIK_LBRACKET		26	sfall/artifacts/scripting/headers/dik.h	31
+DIK_RBRACKET		27	sfall/artifacts/scripting/headers/dik.h	32
+DIK_RETURN		28	sfall/artifacts/scripting/headers/dik.h	33
+DIK_LCONTROL		29	sfall/artifacts/scripting/headers/dik.h	34
+DIK_A		30	sfall/artifacts/scripting/headers/dik.h	35
+DIK_S		31	sfall/artifacts/scripting/headers/dik.h	36
+DIK_D		32	sfall/artifacts/scripting/headers/dik.h	37
+DIK_F		33	sfall/artifacts/scripting/headers/dik.h	38
+DIK_G		34	sfall/artifacts/scripting/headers/dik.h	39
+DIK_H		35	sfall/artifacts/scripting/headers/dik.h	40
+DIK_J		36	sfall/artifacts/scripting/headers/dik.h	41
+DIK_K		37	sfall/artifacts/scripting/headers/dik.h	42
+DIK_L		38	sfall/artifacts/scripting/headers/dik.h	43
+DIK_SEMICOLON		39	sfall/artifacts/scripting/headers/dik.h	44
+DIK_APOSTROPHE		40	sfall/artifacts/scripting/headers/dik.h	45
+DIK_GRAVE		41	sfall/artifacts/scripting/headers/dik.h	46
+DIK_LSHIFT		42	sfall/artifacts/scripting/headers/dik.h	47
+DIK_BACKSLASH		43	sfall/artifacts/scripting/headers/dik.h	48
+DIK_Z		44	sfall/artifacts/scripting/headers/dik.h	49
+DIK_X		45	sfall/artifacts/scripting/headers/dik.h	50
+DIK_C		46	sfall/artifacts/scripting/headers/dik.h	51
+DIK_V		47	sfall/artifacts/scripting/headers/dik.h	52
+DIK_B		48	sfall/artifacts/scripting/headers/dik.h	53
+DIK_N		49	sfall/artifacts/scripting/headers/dik.h	54
+DIK_M		50	sfall/artifacts/scripting/headers/dik.h	55
+DIK_COMMA		51	sfall/artifacts/scripting/headers/dik.h	56
+DIK_PERIOD		52	sfall/artifacts/scripting/headers/dik.h	57
+DIK_SLASH		53	sfall/artifacts/scripting/headers/dik.h	58
+DIK_RSHIFT		54	sfall/artifacts/scripting/headers/dik.h	59
+DIK_MULTIPLY		55	sfall/artifacts/scripting/headers/dik.h	60
+DIK_LMENU		56	sfall/artifacts/scripting/headers/dik.h	61
+DIK_SPACE		57	sfall/artifacts/scripting/headers/dik.h	62
+DIK_CAPITAL		58	sfall/artifacts/scripting/headers/dik.h	63
+DIK_F1		59	sfall/artifacts/scripting/headers/dik.h	64
+DIK_F2		60	sfall/artifacts/scripting/headers/dik.h	65
+DIK_F3		61	sfall/artifacts/scripting/headers/dik.h	66
+DIK_F4		62	sfall/artifacts/scripting/headers/dik.h	67
+DIK_F5		63	sfall/artifacts/scripting/headers/dik.h	68
+DIK_F6		64	sfall/artifacts/scripting/headers/dik.h	69
+DIK_F7		65	sfall/artifacts/scripting/headers/dik.h	70
+DIK_F8		66	sfall/artifacts/scripting/headers/dik.h	71
+DIK_F9		67	sfall/artifacts/scripting/headers/dik.h	72
+DIK_F10		68	sfall/artifacts/scripting/headers/dik.h	73
+DIK_NUMLOCK		69	sfall/artifacts/scripting/headers/dik.h	74
+DIK_SCROLL		70	sfall/artifacts/scripting/headers/dik.h	75
+DIK_NUMPAD7		71	sfall/artifacts/scripting/headers/dik.h	76
+DIK_NUMPAD8		72	sfall/artifacts/scripting/headers/dik.h	77
+DIK_NUMPAD9		73	sfall/artifacts/scripting/headers/dik.h	78
+DIK_SUBTRACT		74	sfall/artifacts/scripting/headers/dik.h	79
+DIK_NUMPAD4		75	sfall/artifacts/scripting/headers/dik.h	80
+DIK_NUMPAD5		76	sfall/artifacts/scripting/headers/dik.h	81
+DIK_NUMPAD6		77	sfall/artifacts/scripting/headers/dik.h	82
+DIK_ADD		78	sfall/artifacts/scripting/headers/dik.h	83
+DIK_NUMPAD1		79	sfall/artifacts/scripting/headers/dik.h	84
+DIK_NUMPAD2		80	sfall/artifacts/scripting/headers/dik.h	85
+DIK_NUMPAD3		81	sfall/artifacts/scripting/headers/dik.h	86
+DIK_NUMPAD0		82	sfall/artifacts/scripting/headers/dik.h	87
+DIK_DECIMAL		83	sfall/artifacts/scripting/headers/dik.h	88
+DIK_F11		87	sfall/artifacts/scripting/headers/dik.h	89
+DIK_F12		88	sfall/artifacts/scripting/headers/dik.h	90
+DIK_NUMPADEQUALS		0x8D	sfall/artifacts/scripting/headers/dik.h	92
+DIK_AT		0x91	sfall/artifacts/scripting/headers/dik.h	93
+DIK_COLON		0x92	sfall/artifacts/scripting/headers/dik.h	94
+DIK_UNDERLINE		0x93	sfall/artifacts/scripting/headers/dik.h	95
+DIK_STOP		0x95	sfall/artifacts/scripting/headers/dik.h	96
+DIK_AX		0x96	sfall/artifacts/scripting/headers/dik.h	97
+DIK_UNLABELED		0x97	sfall/artifacts/scripting/headers/dik.h	98
+DIK_NUMPADENTER		0x9C	sfall/artifacts/scripting/headers/dik.h	99
+DIK_RCONTROL		0x9D	sfall/artifacts/scripting/headers/dik.h	100
+DIK_NUMPADCOMMA		0xB3	sfall/artifacts/scripting/headers/dik.h	101
+DIK_DIVIDE		0xB5	sfall/artifacts/scripting/headers/dik.h	102
+DIK_SYSRQ		0xB7	sfall/artifacts/scripting/headers/dik.h	103
+DIK_RMENU		0xB8	sfall/artifacts/scripting/headers/dik.h	104
+DIK_HOME		0xC7	sfall/artifacts/scripting/headers/dik.h	105
+DIK_UP		0xC8	sfall/artifacts/scripting/headers/dik.h	106
+DIK_PRIOR		0xC9	sfall/artifacts/scripting/headers/dik.h	107
+DIK_LEFT		0xCB	sfall/artifacts/scripting/headers/dik.h	108
+DIK_RIGHT		0xCD	sfall/artifacts/scripting/headers/dik.h	109
+DIK_END		0xCF	sfall/artifacts/scripting/headers/dik.h	110
+DIK_DOWN		0xD0	sfall/artifacts/scripting/headers/dik.h	111
+DIK_NEXT		0xD1	sfall/artifacts/scripting/headers/dik.h	112
+DIK_INSERT		0xD2	sfall/artifacts/scripting/headers/dik.h	113
+DIK_DELETE		0xD3	sfall/artifacts/scripting/headers/dik.h	114
+DIK_LWIN		0xDB	sfall/artifacts/scripting/headers/dik.h	115
+DIK_RWIN		0xDC	sfall/artifacts/scripting/headers/dik.h	116
+DIK_APPS		0xDD	sfall/artifacts/scripting/headers/dik.h	117
+DIK_BACKSPACE		DIK_BACK	sfall/artifacts/scripting/headers/dik.h	119
+DIK_NUMPADSTAR		DIK_MULTIPLY	sfall/artifacts/scripting/headers/dik.h	120
+DIK_LALT		DIK_LMENU	sfall/artifacts/scripting/headers/dik.h	121
+DIK_CAPSLOCK		DIK_CAPITAL	sfall/artifacts/scripting/headers/dik.h	122
+DIK_NUMPADMINUS		DIK_SUBTRACT	sfall/artifacts/scripting/headers/dik.h	123
+DIK_NUMPADPLUS		DIK_ADD	sfall/artifacts/scripting/headers/dik.h	124
+DIK_NUMPADPERIOD		DIK_DECIMAL	sfall/artifacts/scripting/headers/dik.h	125
+DIK_NUMPADSLASH		DIK_DIVIDE	sfall/artifacts/scripting/headers/dik.h	126
+DIK_RALT		DIK_RMENU	sfall/artifacts/scripting/headers/dik.h	127
+DIK_UPARROW		DIK_UP	sfall/artifacts/scripting/headers/dik.h	128
+DIK_PGUP		DIK_PRIOR	sfall/artifacts/scripting/headers/dik.h	129
+DIK_LEFTARROW		DIK_LEFT	sfall/artifacts/scripting/headers/dik.h	130
+DIK_RIGHTARROW		DIK_RIGHT	sfall/artifacts/scripting/headers/dik.h	131
+DIK_DOWNARROW		DIK_DOWN	sfall/artifacts/scripting/headers/dik.h	132
+DIK_PGDN		DIK_NEXT	sfall/artifacts/scripting/headers/dik.h	133
+TRAP_OFSET_TILE		(5)	sfall/artifacts/scripting/headers/lib.arrays.h	108
+trap_tile	array, index	(array[index + TRAP_OFSET_TILE])	sfall/artifacts/scripting/headers/lib.arrays.h	109
+trap_tile_set	array, index, value	(array[index + TRAP_OFSET_TILE] := value)	sfall/artifacts/scripting/headers/lib.arrays.h	110
+debug_array_str	arr	debug_array_str_deep(arr, 1, false)	sfall/artifacts/scripting/headers/lib.arrays.h	127
+display_array	arr	display_msg(debug_array_str(arr))	sfall/artifacts/scripting/headers/lib.arrays.h	130
+load_create_array_map	name	(load_create_array(name, -1))	sfall/artifacts/scripting/headers/lib.arrays.h	152
+get_saved_array_new_map	name	(get_saved_array_new(name, -1))	sfall/artifacts/scripting/headers/lib.arrays.h	153
+ARRAY_SET_BLOCK_SIZE		(10)	sfall/artifacts/scripting/headers/lib.arrays.h	457
+ARRAY_EMPTY_INDEX		(-1)	sfall/artifacts/scripting/headers/lib.arrays.h	588
+array_concat	arr1, arr2	array_append(clone_array(arr1), arr2)	sfall/artifacts/scripting/headers/lib.arrays.h	688
+_ITEM_NAME	colname, itemkey	""+colname+"."+itemkey	sfall/artifacts/scripting/headers/lib.arrays.h	722
+_newline		if (levels > 1) then s += "\n";	sfall/artifacts/scripting/headers/lib.arrays.h	776
+_indent		ii := 0; while (ii < levels - 1) do begin s += " "; ii++; end	sfall/artifacts/scripting/headers/lib.arrays.h	777
+_value	v	(v if (levels <= 1 or typeof(v) != VALTYPE_INT or not array_exists(v)) else debug_array_str_deep(v, levels - 1))	sfall/artifacts/scripting/headers/lib.arrays.h	778
+PID_BOTTLE_CAPS		(41)	sfall/artifacts/scripting/headers/lib.inven.h	8
+add_item_pid	obj, pid	add_items_pid(obj, pid, 1)	sfall/artifacts/scripting/headers/lib.inven.h	48
+critter_wearing_armor	x	(obj_item_subtype(critter_inven_obj(x,INVEN_TYPE_WORN)) == item_type_armor)	sfall/artifacts/scripting/headers/lib.inven.h	51
+remove_item_pid	obj, pid	remove_items_pid(obj, pid, 1)	sfall/artifacts/scripting/headers/lib.inven.h	130
+remove_all_items_pid	obj, pid	remove_items_pid(obj, pid, -1)	sfall/artifacts/scripting/headers/lib.inven.h	138
+MAX	x, y	((x > y) * x + (x <= y) * y)	sfall/artifacts/scripting/headers/lib.math.h	14
+MIN	x, y	((x < y) * x + (x >= y) * y)	sfall/artifacts/scripting/headers/lib.math.h	15
+math_max	x, y	(x if x > y else y)	sfall/artifacts/scripting/headers/lib.math.h	17
+math_min	x, y	(x if x < y else y)	sfall/artifacts/scripting/headers/lib.math.h	18
+math_in_range	x, from, to	(x >= from and x <= to)	sfall/artifacts/scripting/headers/lib.math.h	27
+obj_name_safe	obj	(obj_name(obj) if obj else "(null)")	sfall/artifacts/scripting/headers/lib.obj.h	12
+get_active_weapon	critter	critter_inven_obj(critter, (2 - active_hand) if critter == dude_obj else INVEN_TYPE_RIGHT_HAND)	sfall/artifacts/scripting/headers/lib.obj.h	19
+obj_has_lof_to_obj	critter, target	(obj_blocking_line(critter, tile_num(target), BLOCKING_TYPE_SHOOT) == target)	sfall/artifacts/scripting/headers/lib.obj.h	28
+obj_can_hear_and_shoot_obj	critter, target	(obj_can_hear_obj(critter, target) and obj_has_lof_to_obj(critter, target))	sfall/artifacts/scripting/headers/lib.obj.h	36
+string_contains	str, sub	(string_find(str, sub) != -1)	sfall/artifacts/scripting/headers/lib.strings.h	20
+string_starts_with	str, sub	(string_find(str, sub) == 0)	sfall/artifacts/scripting/headers/lib.strings.h	28
+string_format_array	fmt, arr	sprintf_array(fmt, arr)	sfall/artifacts/scripting/headers/lib.strings.h	36
+string_replace	str, search, replace	(string_join(string_split(str, search), replace))	sfall/artifacts/scripting/headers/lib.strings.h	45
+sprintf2	fmt, arg1, arg2	string_format2(fmt, arg1, arg2)	sfall/artifacts/scripting/headers/lib.strings.h	50
+_TOKENIZE_BEGIN		variable token, rest, line, result, n; line := tokenize(str, 0, '%'); result := line; while line != str do begin token := tokenize(str, line, '%'); line += "%" + token; if token == "" then result += "%"; else begin	sfall/artifacts/scripting/headers/lib.strings.h	228
+_TOKENIZE_END		end rest := tokenize(str, line, '%'); if (rest != 0) then begin line += "%" + rest; result += rest; end end return result;	sfall/artifacts/scripting/headers/lib.strings.h	238
+WORLDMAP		(0x1)	sfall/artifacts/scripting/headers/sfall.h	5
+LOCALMAP		(0x2)	sfall/artifacts/scripting/headers/sfall.h	6
+DIALOG		(0x4)	sfall/artifacts/scripting/headers/sfall.h	7
+ESCMENU		(0x8)	sfall/artifacts/scripting/headers/sfall.h	8
+SAVEGAME		(0x10)	sfall/artifacts/scripting/headers/sfall.h	9
+LOADGAME		(0x20)	sfall/artifacts/scripting/headers/sfall.h	10
+COMBAT		(0x40)	sfall/artifacts/scripting/headers/sfall.h	11
+OPTIONS		(0x80)	sfall/artifacts/scripting/headers/sfall.h	12
+HELP		(0x100)	sfall/artifacts/scripting/headers/sfall.h	13
+CHARSCREEN		(0x200)	sfall/artifacts/scripting/headers/sfall.h	14
+PIPBOY		(0x400)	sfall/artifacts/scripting/headers/sfall.h	15
+PCOMBAT		(0x800)	sfall/artifacts/scripting/headers/sfall.h	16
+INVENTORY		(0x1000)	sfall/artifacts/scripting/headers/sfall.h	17
+AUTOMAP		(0x2000)	sfall/artifacts/scripting/headers/sfall.h	18
+SKILLDEX		(0x4000)	sfall/artifacts/scripting/headers/sfall.h	19
+INTFACEUSE		(0x8000)	sfall/artifacts/scripting/headers/sfall.h	20
+INTFACELOOT		(0x10000)	sfall/artifacts/scripting/headers/sfall.h	21
+BARTER		(0x20000)	sfall/artifacts/scripting/headers/sfall.h	22
+HEROWIN		(0x40000)	sfall/artifacts/scripting/headers/sfall.h	23
+DIALOGVIEW		(0x80000)	sfall/artifacts/scripting/headers/sfall.h	24
+COUNTERWIN		(0x100000)	sfall/artifacts/scripting/headers/sfall.h	25
+PAUSEWIN		(0x200000)	sfall/artifacts/scripting/headers/sfall.h	26
+SPECIAL		(0x80000000)	sfall/artifacts/scripting/headers/sfall.h	27
+HOOK_TOHIT		(0)	sfall/artifacts/scripting/headers/sfall.h	30
+HOOK_AFTERHITROLL		(1)	sfall/artifacts/scripting/headers/sfall.h	31
+HOOK_CALCAPCOST		(2)	sfall/artifacts/scripting/headers/sfall.h	32
+HOOK_DEATHANIM1		(3)	sfall/artifacts/scripting/headers/sfall.h	33
+HOOK_DEATHANIM2		(4)	sfall/artifacts/scripting/headers/sfall.h	34
+HOOK_COMBATDAMAGE		(5)	sfall/artifacts/scripting/headers/sfall.h	35
+HOOK_ONDEATH		(6)	sfall/artifacts/scripting/headers/sfall.h	36
+HOOK_FINDTARGET		(7)	sfall/artifacts/scripting/headers/sfall.h	37
+HOOK_USEOBJON		(8)	sfall/artifacts/scripting/headers/sfall.h	38
+HOOK_REMOVEINVENOBJ		(9)	sfall/artifacts/scripting/headers/sfall.h	39
+HOOK_BARTERPRICE		(10)	sfall/artifacts/scripting/headers/sfall.h	40
+HOOK_MOVECOST		(11)	sfall/artifacts/scripting/headers/sfall.h	41
+HOOK_HEXMOVEBLOCKING		(12)	sfall/artifacts/scripting/headers/sfall.h	42
+HOOK_HEXAIBLOCKING		(13)	sfall/artifacts/scripting/headers/sfall.h	43
+HOOK_HEXSHOOTBLOCKING		(14)	sfall/artifacts/scripting/headers/sfall.h	44
+HOOK_HEXSIGHTBLOCKING		(15)	sfall/artifacts/scripting/headers/sfall.h	45
+HOOK_ITEMDAMAGE		(16)	sfall/artifacts/scripting/headers/sfall.h	46
+HOOK_AMMOCOST		(17)	sfall/artifacts/scripting/headers/sfall.h	47
+HOOK_USEOBJ		(18)	sfall/artifacts/scripting/headers/sfall.h	48
+HOOK_KEYPRESS		(19)	sfall/artifacts/scripting/headers/sfall.h	49
+HOOK_MOUSECLICK		(20)	sfall/artifacts/scripting/headers/sfall.h	50
+HOOK_USESKILL		(21)	sfall/artifacts/scripting/headers/sfall.h	51
+HOOK_STEAL		(22)	sfall/artifacts/scripting/headers/sfall.h	52
+HOOK_WITHINPERCEPTION		(23)	sfall/artifacts/scripting/headers/sfall.h	53
+HOOK_INVENTORYMOVE		(24)	sfall/artifacts/scripting/headers/sfall.h	54
+HOOK_INVENWIELD		(25)	sfall/artifacts/scripting/headers/sfall.h	55
+HOOK_ADJUSTFID		(26)	sfall/artifacts/scripting/headers/sfall.h	56
+HOOK_COMBATTURN		(27)	sfall/artifacts/scripting/headers/sfall.h	57
+HOOK_CARTRAVEL		(28)	sfall/artifacts/scripting/headers/sfall.h	58
+HOOK_SETGLOBALVAR		(29)	sfall/artifacts/scripting/headers/sfall.h	59
+HOOK_RESTTIMER		(30)	sfall/artifacts/scripting/headers/sfall.h	60
+HOOK_GAMEMODECHANGE		(31)	sfall/artifacts/scripting/headers/sfall.h	61
+HOOK_USEANIMOBJ		(32)	sfall/artifacts/scripting/headers/sfall.h	62
+HOOK_EXPLOSIVETIMER		(33)	sfall/artifacts/scripting/headers/sfall.h	63
+HOOK_DESCRIPTIONOBJ		(34)	sfall/artifacts/scripting/headers/sfall.h	64
+HOOK_USESKILLON		(35)	sfall/artifacts/scripting/headers/sfall.h	65
+HOOK_ONEXPLOSION		(36)	sfall/artifacts/scripting/headers/sfall.h	66
+HOOK_SUBCOMBATDAMAGE		(37)	sfall/artifacts/scripting/headers/sfall.h	67
+HOOK_SETLIGHTING		(38)	sfall/artifacts/scripting/headers/sfall.h	68
+HOOK_SNEAK		(39)	sfall/artifacts/scripting/headers/sfall.h	69
+HOOK_STDPROCEDURE		(40)	sfall/artifacts/scripting/headers/sfall.h	70
+HOOK_STDPROCEDURE_END		(41)	sfall/artifacts/scripting/headers/sfall.h	71
+HOOK_TARGETOBJECT		(42)	sfall/artifacts/scripting/headers/sfall.h	72
+HOOK_ENCOUNTER		(43)	sfall/artifacts/scripting/headers/sfall.h	73
+HOOK_ADJUSTPOISON		(44)	sfall/artifacts/scripting/headers/sfall.h	74
+HOOK_ADJUSTRADS		(45)	sfall/artifacts/scripting/headers/sfall.h	75
+HOOK_ROLLCHECK		(46)	sfall/artifacts/scripting/headers/sfall.h	76
+HOOK_BESTWEAPON		(47)	sfall/artifacts/scripting/headers/sfall.h	77
+HOOK_CANUSEWEAPON		(48)	sfall/artifacts/scripting/headers/sfall.h	78
+HOOK_BUILDSFXWEAPON		(61)	sfall/artifacts/scripting/headers/sfall.h	80
+LIST_CRITTERS		(0)	sfall/artifacts/scripting/headers/sfall.h	83
+LIST_GROUNDITEMS		(1)	sfall/artifacts/scripting/headers/sfall.h	84
+LIST_SCENERY		(2)	sfall/artifacts/scripting/headers/sfall.h	85
+LIST_WALLS		(3)	sfall/artifacts/scripting/headers/sfall.h	86
+LIST_MISC		(5)	sfall/artifacts/scripting/headers/sfall.h	88
+LIST_SPATIAL		(6)	sfall/artifacts/scripting/headers/sfall.h	89
+LIST_ALL		(9)	sfall/artifacts/scripting/headers/sfall.h	90
+WINTYPE_INVENTORY		(0)	sfall/artifacts/scripting/headers/sfall.h	93
+WINTYPE_DIALOG		(1)	sfall/artifacts/scripting/headers/sfall.h	94
+WINTYPE_PIPBOY		(2)	sfall/artifacts/scripting/headers/sfall.h	95
+WINTYPE_WORLDMAP		(3)	sfall/artifacts/scripting/headers/sfall.h	96
+WINTYPE_IFACEBAR		(4)	sfall/artifacts/scripting/headers/sfall.h	97
+WINTYPE_CHARACTER		(5)	sfall/artifacts/scripting/headers/sfall.h	98
+WINTYPE_SKILLDEX		(6)	sfall/artifacts/scripting/headers/sfall.h	99
+WINTYPE_ESCMENU		(7)	sfall/artifacts/scripting/headers/sfall.h	100
+WINTYPE_AUTOMAP		(8)	sfall/artifacts/scripting/headers/sfall.h	101
+ENCOUNTER_FLAG_NO_CAR		(0x1)	sfall/artifacts/scripting/headers/sfall.h	104
+ENCOUNTER_FLAG_LOCK		(0x2)	sfall/artifacts/scripting/headers/sfall.h	105
+ENCOUNTER_FLAG_NO_ICON		(0x4)	sfall/artifacts/scripting/headers/sfall.h	106
+ENCOUNTER_FLAG_ICON_SP		(0x8)	sfall/artifacts/scripting/headers/sfall.h	107
+ENCOUNTER_FLAG_FADEOUT		(0x10)	sfall/artifacts/scripting/headers/sfall.h	108
+VALTYPE_NONE		(0)	sfall/artifacts/scripting/headers/sfall.h	111
+VALTYPE_INT		(1)	sfall/artifacts/scripting/headers/sfall.h	112
+VALTYPE_FLOAT		(2)	sfall/artifacts/scripting/headers/sfall.h	113
+VALTYPE_STR		(3)	sfall/artifacts/scripting/headers/sfall.h	114
+create_array_list	size	(create_array(size, 0))	sfall/artifacts/scripting/headers/sfall.h	119
+temp_array_list	size	(temp_array(size, 0))	sfall/artifacts/scripting/headers/sfall.h	121
+create_array_map		(create_array(-1, 0))	sfall/artifacts/scripting/headers/sfall.h	123
+temp_array_map		(temp_array(-1, 0))	sfall/artifacts/scripting/headers/sfall.h	125
+create_lookup_map		(create_array(-1, 2))	sfall/artifacts/scripting/headers/sfall.h	127
+temp_lookup_map		(temp_array(-1, 2))	sfall/artifacts/scripting/headers/sfall.h	129
+array_is_map	x	(array_key(x, -1) == 1)	sfall/artifacts/scripting/headers/sfall.h	131
+list_saved_arrays		(load_array("...all_arrays..."))	sfall/artifacts/scripting/headers/sfall.h	133
+unsave_array	x	save_array(0, x)	sfall/artifacts/scripting/headers/sfall.h	135
+is_in_array	item, array	(scan_array(array, item) != -1)	sfall/artifacts/scripting/headers/sfall.h	137
+array_exists	array	(len_array(array) != -1)	sfall/artifacts/scripting/headers/sfall.h	139
+clear_array	array	resize_array(array, 0)	sfall/artifacts/scripting/headers/sfall.h	141
+sort_array	array	resize_array(array, -2)	sfall/artifacts/scripting/headers/sfall.h	143
+sort_array_reverse	array	resize_array(array, -3)	sfall/artifacts/scripting/headers/sfall.h	145
+reverse_array	array	resize_array(array, -4)	sfall/artifacts/scripting/headers/sfall.h	147
+shuffle_array	array	resize_array(array, -5)	sfall/artifacts/scripting/headers/sfall.h	149
+sort_map_value	array	resize_array(array, -6)	sfall/artifacts/scripting/headers/sfall.h	151
+sort_map_reverse	array	resize_array(array, -7)	sfall/artifacts/scripting/headers/sfall.h	153
+unset_array	array, key	set_array(array, key, 0)	sfall/artifacts/scripting/headers/sfall.h	155
+key_pressed_vk	key	(key_pressed(key bwor 0x80000000))	sfall/artifacts/scripting/headers/sfall.h	158
+set_attack_explosion_pattern	x, y	metarule2_explosions(1, x, y)	sfall/artifacts/scripting/headers/sfall.h	160
+set_attack_explosion_art	x, y	metarule2_explosions(2, x, y)	sfall/artifacts/scripting/headers/sfall.h	161
+set_attack_explosion_radius	x	metarule2_explosions(3, x, 0)	sfall/artifacts/scripting/headers/sfall.h	162
+set_attack_is_explosion	x	metarule2_explosions(4, x, 0)	sfall/artifacts/scripting/headers/sfall.h	163
+set_attack_is_explosion_fire		set_attack_is_explosion(DMG_fire)	sfall/artifacts/scripting/headers/sfall.h	164
+set_explosion_radius	grenade, rocket	metarule2_explosions(5, grenade, rocket)	sfall/artifacts/scripting/headers/sfall.h	165
+get_explosion_damage	itemPid	metarule2_explosions(6, itemPid, 0)	sfall/artifacts/scripting/headers/sfall.h	166
+set_dynamite_damage	minDmg, maxDmg	metarule2_explosions(7, minDmg, maxDmg)	sfall/artifacts/scripting/headers/sfall.h	167
+set_plastic_damage	minDmg, maxDmg	metarule2_explosions(8, minDmg, maxDmg)	sfall/artifacts/scripting/headers/sfall.h	168
+set_explosion_max_targets	x	metarule2_explosions(9, x, 0)	sfall/artifacts/scripting/headers/sfall.h	169
+GAME_MSG_COMBAT		(0)	sfall/artifacts/scripting/headers/sfall.h	172
+GAME_MSG_AI		(1)	sfall/artifacts/scripting/headers/sfall.h	173
+GAME_MSG_SCRNAME		(2)	sfall/artifacts/scripting/headers/sfall.h	174
+GAME_MSG_MISC		(3)	sfall/artifacts/scripting/headers/sfall.h	175
+GAME_MSG_CUSTOM		(4)	sfall/artifacts/scripting/headers/sfall.h	176
+GAME_MSG_INVENTRY		(5)	sfall/artifacts/scripting/headers/sfall.h	177
+GAME_MSG_ITEM		(6)	sfall/artifacts/scripting/headers/sfall.h	178
+GAME_MSG_LSGAME		(7)	sfall/artifacts/scripting/headers/sfall.h	179
+GAME_MSG_MAP		(8)	sfall/artifacts/scripting/headers/sfall.h	180
+GAME_MSG_OPTIONS		(9)	sfall/artifacts/scripting/headers/sfall.h	181
+GAME_MSG_PERK		(10)	sfall/artifacts/scripting/headers/sfall.h	182
+GAME_MSG_PIPBOY		(11)	sfall/artifacts/scripting/headers/sfall.h	183
+GAME_MSG_QUESTS		(12)	sfall/artifacts/scripting/headers/sfall.h	184
+GAME_MSG_PROTO		(13)	sfall/artifacts/scripting/headers/sfall.h	185
+GAME_MSG_SCRIPT		(14)	sfall/artifacts/scripting/headers/sfall.h	186
+GAME_MSG_SKILL		(15)	sfall/artifacts/scripting/headers/sfall.h	187
+GAME_MSG_SKILLDEX		(16)	sfall/artifacts/scripting/headers/sfall.h	188
+GAME_MSG_STAT		(17)	sfall/artifacts/scripting/headers/sfall.h	189
+GAME_MSG_TRAIT		(18)	sfall/artifacts/scripting/headers/sfall.h	190
+GAME_MSG_WORLDMAP		(19)	sfall/artifacts/scripting/headers/sfall.h	191
+GAME_MSG_EDITOR		(20)	sfall/artifacts/scripting/headers/sfall.h	192
+GAME_MSG_PRO_ITEM		(0x1000)	sfall/artifacts/scripting/headers/sfall.h	193
+GAME_MSG_PRO_CRIT		(0x1001)	sfall/artifacts/scripting/headers/sfall.h	194
+GAME_MSG_PRO_SCEN		(0x1002)	sfall/artifacts/scripting/headers/sfall.h	195
+GAME_MSG_PRO_WALL		(0x1003)	sfall/artifacts/scripting/headers/sfall.h	196
+GAME_MSG_PRO_TILE		(0x1004)	sfall/artifacts/scripting/headers/sfall.h	197
+GAME_MSG_PRO_MISC		(0x1005)	sfall/artifacts/scripting/headers/sfall.h	198
+OUTLINE_NONE		(0)	sfall/artifacts/scripting/headers/sfall.h	200
+OUTLINE_RED_GLOW		(0x01)	sfall/artifacts/scripting/headers/sfall.h	201
+OUTLINE_RED		(0x02)	sfall/artifacts/scripting/headers/sfall.h	202
+OUTLINE_GREY		(0x04)	sfall/artifacts/scripting/headers/sfall.h	203
+OUTLINE_GREEN_GLOW		(0x08)	sfall/artifacts/scripting/headers/sfall.h	204
+OUTLINE_YELLOW		(0x10)	sfall/artifacts/scripting/headers/sfall.h	205
+OUTLINE_DARK_YELLOW		(0x20)	sfall/artifacts/scripting/headers/sfall.h	206
+OUTLINE_PURPLE		(0x40)	sfall/artifacts/scripting/headers/sfall.h	207
+CURSOR_MOVEMENT		(0)	sfall/artifacts/scripting/headers/sfall.h	209
+CURSOR_COMMAND		(1)	sfall/artifacts/scripting/headers/sfall.h	210
+CURSOR_TARGETING		(2)	sfall/artifacts/scripting/headers/sfall.h	211
+RESTMODE_DISABLED		(1)	sfall/artifacts/scripting/headers/sfall.h	214
+RESTMODE_STRICT		(2)	sfall/artifacts/scripting/headers/sfall.h	215
+RESTMODE_NO_HEALING		(4)	sfall/artifacts/scripting/headers/sfall.h	216
+mstr_combat	x	(message_str_game(GAME_MSG_COMBAT, x))	sfall/artifacts/scripting/headers/sfall.h	218
+mstr_ai	x	(message_str_game(GAME_MSG_AI, x))	sfall/artifacts/scripting/headers/sfall.h	219
+mstr_scrname	x	(message_str_game(GAME_MSG_SCRNAME, x))	sfall/artifacts/scripting/headers/sfall.h	220
+mstr_misc	x	(message_str_game(GAME_MSG_MISC, x))	sfall/artifacts/scripting/headers/sfall.h	221
+mstr_custom	x	(message_str_game(GAME_MSG_CUSTOM, x))	sfall/artifacts/scripting/headers/sfall.h	222
+mstr_inventry	x	(message_str_game(GAME_MSG_INVENTRY, x))	sfall/artifacts/scripting/headers/sfall.h	223
+mstr_item	x	(message_str_game(GAME_MSG_ITEM, x))	sfall/artifacts/scripting/headers/sfall.h	224
+mstr_lsgame	x	(message_str_game(GAME_MSG_LSGAME, x))	sfall/artifacts/scripting/headers/sfall.h	225
+mstr_map	x	(message_str_game(GAME_MSG_MAP, x))	sfall/artifacts/scripting/headers/sfall.h	226
+mstr_options	x	(message_str_game(GAME_MSG_OPTIONS, x))	sfall/artifacts/scripting/headers/sfall.h	227
+mstr_perk	x	(message_str_game(GAME_MSG_PERK, x))	sfall/artifacts/scripting/headers/sfall.h	228
+mstr_pipboy	x	(message_str_game(GAME_MSG_PIPBOY, x))	sfall/artifacts/scripting/headers/sfall.h	229
+mstr_quests	x	(message_str_game(GAME_MSG_QUESTS, x))	sfall/artifacts/scripting/headers/sfall.h	230
+mstr_proto	x	(message_str_game(GAME_MSG_PROTO, x))	sfall/artifacts/scripting/headers/sfall.h	231
+mstr_script	x	(message_str_game(GAME_MSG_SCRIPT, x))	sfall/artifacts/scripting/headers/sfall.h	232
+mstr_skill	x	(message_str_game(GAME_MSG_SKILL, x))	sfall/artifacts/scripting/headers/sfall.h	233
+mstr_skilldex	x	(message_str_game(GAME_MSG_SKILLDEX, x))	sfall/artifacts/scripting/headers/sfall.h	234
+mstr_stat	x	(message_str_game(GAME_MSG_STAT, x))	sfall/artifacts/scripting/headers/sfall.h	235
+mstr_trait	x	(message_str_game(GAME_MSG_TRAIT, x))	sfall/artifacts/scripting/headers/sfall.h	236
+mstr_worldmap	x	(message_str_game(GAME_MSG_WORLDMAP, x))	sfall/artifacts/scripting/headers/sfall.h	237
+mstr_character	x	(message_str_game(GAME_MSG_EDITOR, x))	sfall/artifacts/scripting/headers/sfall.h	238
+BLOCKING_TYPE_BLOCK		(0)	sfall/artifacts/scripting/headers/sfall.h	241
+BLOCKING_TYPE_SHOOT		(1)	sfall/artifacts/scripting/headers/sfall.h	242
+BLOCKING_TYPE_AI		(2)	sfall/artifacts/scripting/headers/sfall.h	243
+BLOCKING_TYPE_SIGHT		(3)	sfall/artifacts/scripting/headers/sfall.h	244
+party_member_list_critters		party_member_list(0)	sfall/artifacts/scripting/headers/sfall.h	246
+party_member_list_all		party_member_list(1)	sfall/artifacts/scripting/headers/sfall.h	247
+ADD_PERK_MODE_TRAIT		(1)	sfall/artifacts/scripting/headers/sfall.h	250
+ADD_PERK_MODE_PERK		(2)	sfall/artifacts/scripting/headers/sfall.h	251
+ADD_PERK_MODE_REMOVE		(4)	sfall/artifacts/scripting/headers/sfall.h	252
+use_item_on_dude	item	set_self(dude_obj); set_self(dude_obj); use_obj_on_obj(item, dude_obj); set_self(0)	sfall/artifacts/scripting/headers/sfall.h	258
+distance_objs	distance, obj1, obj2	distance := tile_distance_objs(obj1, obj2) - 1; if (get_flags(obj1) bwand FLAG_MULTIHEX) then distance--; if (get_flags(obj2) bwand FLAG_MULTIHEX) then distance--	sfall/artifacts/scripting/headers/sfall.h	264
+check_pid	pid	(get_proto_data(pid, 0) != -1)	sfall/artifacts/scripting/headers/sfall.h	269
+set_weapon_unusable	item	set_object_data(item, OBJ_DATA_MISC_FLAGS, get_object_data(item, OBJ_DATA_MISC_FLAGS) bwor 0x00000010)	sfall/artifacts/scripting/headers/sfall.h	273
+set_weapon_usable	item	set_object_data(item, OBJ_DATA_MISC_FLAGS, get_object_data(item, OBJ_DATA_MISC_FLAGS) bwand 0xFFFFFFEF)	sfall/artifacts/scripting/headers/sfall.h	274
+weapon_is_unusable	item	(get_object_data(item, OBJ_DATA_MISC_FLAGS) bwand 0x00000010)	sfall/artifacts/scripting/headers/sfall.h	275
+weapon_attack_mode1	pid	(get_proto_data(pid, PROTO_FLAG_EXT) bwand 0x0000000F)	sfall/artifacts/scripting/headers/sfall.h	277
+weapon_attack_mode2	pid	((get_proto_data(pid, PROTO_FLAG_EXT) bwand 0x000000F0) / 0x10)	sfall/artifacts/scripting/headers/sfall.h	278
+weapon_attack_mode	pid, attackType	(weapon_attack_mode1(pid) if (attackType == ATKTYPE_LWEP1 or attackType == ATKTYPE_RWEP1) else weapon_attack_mode2(pid))	sfall/artifacts/scripting/headers/sfall.h	279
+get_tile_fid_ext	tile, elev, mode	get_tile_fid(((mode bwand 0xF) * 0x10000000) bwor ((elev bwand 0xF) * 0x1000000) bwor (tile bwand 0xFFFFFF))	sfall/artifacts/scripting/headers/sfall.h	281
+get_tile_ground_fid	tile, elev	get_tile_fid_ext(tile, elev, 0)	sfall/artifacts/scripting/headers/sfall.h	282
+get_tile_roof_fid	tile, elev	get_tile_fid_ext(tile, elev, 1)	sfall/artifacts/scripting/headers/sfall.h	283
+FUNC_SELECTOR_4	_1,_2,_3,_4,FUNC,...	FUNC	sfall/artifacts/scripting/headers/sfall.h	288
+FUNC_SELECTOR_7	_1,_2,_3,_4,_5,_6,_7,FUNC,...	FUNC	sfall/artifacts/scripting/headers/sfall.h	289
+add_extra_msg_file	name	sfall_func1("add_extra_msg_file", name)	sfall/artifacts/scripting/headers/sfall.h	291
+add_global_timer_event	time, fixedParam	sfall_func2("add_g_timer_event", time, fixedParam)	sfall/artifacts/scripting/headers/sfall.h	292
+add_iface_tag		sfall_func0("add_iface_tag")	sfall/artifacts/scripting/headers/sfall.h	293
+add_trait	traitID	sfall_func1("add_trait", traitID)	sfall/artifacts/scripting/headers/sfall.h	294
+art_cache_clear		sfall_func0("art_cache_clear")	sfall/artifacts/scripting/headers/sfall.h	295
+art_frame_data	art, frame, rot	sfall_func3("art_frame_data", art, frame, rot)	sfall/artifacts/scripting/headers/sfall.h	296
+attack_is_aimed		sfall_func0("attack_is_aimed")	sfall/artifacts/scripting/headers/sfall.h	297
+car_gas_amount		sfall_func0("car_gas_amount")	sfall/artifacts/scripting/headers/sfall.h	298
+clear_window		sfall_func0("win_fill_color")	sfall/artifacts/scripting/headers/sfall.h	299
+combat_data		sfall_func0("combat_data")	sfall/artifacts/scripting/headers/sfall.h	300
+create_win	winName, x, y, w, h	sfall_func5("create_win", winName, x, y, w, h)	sfall/artifacts/scripting/headers/sfall.h	301
+create_win_flag	winName, x, y, w, h, flag	sfall_func6("create_win", winName, x, y, w, h, flag)	sfall/artifacts/scripting/headers/sfall.h	302
+critter_inven_obj2	obj, type	sfall_func2("critter_inven_obj2", obj, type)	sfall/artifacts/scripting/headers/sfall.h	303
+dialog_message	text	sfall_func1("dialog_message", text)	sfall/artifacts/scripting/headers/sfall.h	304
+dialog_obj		sfall_func0("dialog_obj")	sfall/artifacts/scripting/headers/sfall.h	305
+display_stats		sfall_func0("display_stats")	sfall/artifacts/scripting/headers/sfall.h	306
+draw_image	artFile, frame, x, y, noTrans	sfall_func5("draw_image", artFile, frame, x, y, noTrans)	sfall/artifacts/scripting/headers/sfall.h	307
+draw_image_scaled	artFile, frame, x, y, w, h	sfall_func6("draw_image_scaled", artFile, frame, x, y, w, h)	sfall/artifacts/scripting/headers/sfall.h	308
+encounter_detection	toggle	sfall_func1("encounter_detection", toggle)	sfall/artifacts/scripting/headers/sfall.h	309
+exec_map_update_scripts		sfall_func0("exec_map_update_scripts")	sfall/artifacts/scripting/headers/sfall.h	310
+floor2	value	sfall_func1("floor2", value)	sfall/artifacts/scripting/headers/sfall.h	311
+get_can_rest_on_map	map, elev	sfall_func2("get_can_rest_on_map", map, elev)	sfall/artifacts/scripting/headers/sfall.h	312
+get_combat_free_move		sfall_func0("get_combat_free_move")	sfall/artifacts/scripting/headers/sfall.h	313
+get_current_inven_size	obj	sfall_func1("get_current_inven_size", obj)	sfall/artifacts/scripting/headers/sfall.h	314
+get_current_terrain_name		sfall_func0("get_terrain_name")	sfall/artifacts/scripting/headers/sfall.h	315
+get_cursor_mode		sfall_func0("get_cursor_mode")	sfall/artifacts/scripting/headers/sfall.h	316
+get_flags	obj	sfall_func1("get_flags", obj)	sfall/artifacts/scripting/headers/sfall.h	317
+get_ini_config	file	sfall_func2("get_ini_config", file, 0)	sfall/artifacts/scripting/headers/sfall.h	318
+get_ini_config_db	file	sfall_func2("get_ini_config", file, 1)	sfall/artifacts/scripting/headers/sfall.h	319
+get_ini_section	file, sect	sfall_func2("get_ini_section", file, sect)	sfall/artifacts/scripting/headers/sfall.h	320
+get_ini_sections	file	sfall_func1("get_ini_sections", file)	sfall/artifacts/scripting/headers/sfall.h	321
+get_interface_rect	winType	sfall_func2("get_window_attribute", winType, -1)	sfall/artifacts/scripting/headers/sfall.h	322
+get_interface_x	winType	sfall_func2("get_window_attribute", winType, 1)	sfall/artifacts/scripting/headers/sfall.h	323
+get_interface_y	winType	sfall_func2("get_window_attribute", winType, 2)	sfall/artifacts/scripting/headers/sfall.h	324
+get_interface_width	winType	sfall_func2("get_window_attribute", winType, 3)	sfall/artifacts/scripting/headers/sfall.h	325
+get_interface_height	winType	sfall_func2("get_window_attribute", winType, 4)	sfall/artifacts/scripting/headers/sfall.h	326
+get_interface_id	winType	sfall_func2("get_window_attribute", winType, 5)	sfall/artifacts/scripting/headers/sfall.h	327
+get_inven_ap_cost		sfall_func0("get_inven_ap_cost")	sfall/artifacts/scripting/headers/sfall.h	328
+get_map_enter_position		sfall_func0("get_map_enter_position")	sfall/artifacts/scripting/headers/sfall.h	329
+get_metarule_table		sfall_func0("get_metarule_table")	sfall/artifacts/scripting/headers/sfall.h	330
+get_object_ai_data	obj, aiParam	sfall_func2("get_object_ai_data", obj, aiParam)	sfall/artifacts/scripting/headers/sfall.h	331
+get_object_data	obj, offset	sfall_func2("get_object_data", obj, offset)	sfall/artifacts/scripting/headers/sfall.h	332
+get_outline	obj	sfall_func1("get_outline", obj)	sfall/artifacts/scripting/headers/sfall.h	333
+get_pc_stat_max	stat	sfall_func1("get_stat_max", stat)	sfall/artifacts/scripting/headers/sfall.h	334
+get_pc_stat_min	stat	sfall_func1("get_stat_min", stat)	sfall/artifacts/scripting/headers/sfall.h	335
+get_npc_stat_max	stat	sfall_func2("get_stat_max", stat, 1)	sfall/artifacts/scripting/headers/sfall.h	336
+get_npc_stat_min	stat	sfall_func2("get_stat_min", stat, 1)	sfall/artifacts/scripting/headers/sfall.h	337
+get_sfall_arg_at	argNum	sfall_func1("get_sfall_arg_at", argNum)	sfall/artifacts/scripting/headers/sfall.h	338
+get_terrain_name	x, y	sfall_func2("get_terrain_name", x, y)	sfall/artifacts/scripting/headers/sfall.h	339
+get_text_width	text	sfall_func1("get_text_width", text)	sfall/artifacts/scripting/headers/sfall.h	340
+has_fake_perk_npc	npc, perk	sfall_func2("has_fake_perk_npc", npc, perk)	sfall/artifacts/scripting/headers/sfall.h	341
+has_fake_trait_npc	npc, trait	sfall_func2("has_fake_trait_npc", npc, trait)	sfall/artifacts/scripting/headers/sfall.h	342
+hide_win		sfall_func0("hide_window")	sfall/artifacts/scripting/headers/sfall.h	343
+hide_window	winName	sfall_func1("hide_window", winName)	sfall/artifacts/scripting/headers/sfall.h	344
+interface_art_draw	winID, artFile, x, y	sfall_func4("interface_art_draw", winID, artFile, x, y)	sfall/artifacts/scripting/headers/sfall.h	345
+interface_art_draw_frame	winID, artID, x, y, frame	sfall_func5("interface_art_draw", winID, artID, x, y, frame)	sfall/artifacts/scripting/headers/sfall.h	346
+interface_art_draw_ex	winID, artID, x, y, frame, param	sfall_func6("interface_art_draw", winID, artID, x, y, frame, param)	sfall/artifacts/scripting/headers/sfall.h	347
+interface_print	text, winType, x, y, color	sfall_func5("interface_print", text, winType, x, y, color)	sfall/artifacts/scripting/headers/sfall.h	348
+interface_print_width	text, winType, x, y, color, w	sfall_func6("interface_print", text, winType, x, y, color, w)	sfall/artifacts/scripting/headers/sfall.h	349
+interface_redraw_all		sfall_func1("intface_redraw", -1)	sfall/artifacts/scripting/headers/sfall.h	350
+interface_redraw_win	winType	sfall_func1("intface_redraw", winType)	sfall/artifacts/scripting/headers/sfall.h	351
+intface_hide		sfall_func0("intface_hide")	sfall/artifacts/scripting/headers/sfall.h	352
+intface_is_hidden		sfall_func0("intface_is_hidden")	sfall/artifacts/scripting/headers/sfall.h	353
+intface_is_shown	winType	sfall_func1("get_window_attribute", winType)	sfall/artifacts/scripting/headers/sfall.h	354
+intface_redraw		sfall_func0("intface_redraw")	sfall/artifacts/scripting/headers/sfall.h	355
+intface_show		sfall_func0("intface_show")	sfall/artifacts/scripting/headers/sfall.h	356
+inventory_redraw	invSide	sfall_func1("inventory_redraw", invSide)	sfall/artifacts/scripting/headers/sfall.h	357
+item_make_explosive	pid, activePid, min, max	sfall_func4("item_make_explosive", pid, activePid, min, max)	sfall/artifacts/scripting/headers/sfall.h	358
+item_weight	obj	sfall_func1("item_weight", obj)	sfall/artifacts/scripting/headers/sfall.h	359
+lock_is_jammed	obj	sfall_func1("lock_is_jammed", obj)	sfall/artifacts/scripting/headers/sfall.h	360
+loot_obj		sfall_func0("loot_obj")	sfall/artifacts/scripting/headers/sfall.h	361
+message_box1	text	sfall_func1("message_box", text)	sfall/artifacts/scripting/headers/sfall.h	362
+message_box2	text, flags	sfall_func2("message_box", text, flags)	sfall/artifacts/scripting/headers/sfall.h	363
+message_box3	text, flags, color1	sfall_func3("message_box", text, flags, color1)	sfall/artifacts/scripting/headers/sfall.h	364
+message_box4	text, flags, color1, color2	sfall_func4("message_box", text, flags, color1, color2)	sfall/artifacts/scripting/headers/sfall.h	365
+message_box	...	FUNC_SELECTOR_4(__VA_ARGS__,message_box4,message_box3,message_box2,message_box1)(__VA_ARGS__)	sfall/artifacts/scripting/headers/sfall.h	366
+metarule_exist	metaruleName	sfall_func1("metarule_exist", metaruleName)	sfall/artifacts/scripting/headers/sfall.h	367
+npc_engine_level_up	toggle	sfall_func1("npc_engine_level_up", toggle)	sfall/artifacts/scripting/headers/sfall.h	368
+obj_is_openable	obj	sfall_func1("obj_is_openable", obj)	sfall/artifacts/scripting/headers/sfall.h	369
+obj_under_cursor	onlyCritter, includeDude	sfall_func2("obj_under_cursor", onlyCritter, includeDude)	sfall/artifacts/scripting/headers/sfall.h	370
+objects_in_radius	tile, radius, elev, type	sfall_func4("objects_in_radius", tile, radius, elev, type)	sfall/artifacts/scripting/headers/sfall.h	371
+opcode_exists	opcodeNum	sfall_func1("opcode_exists", opcodeNum)	sfall/artifacts/scripting/headers/sfall.h	372
+outlined_object		sfall_func0("outlined_object")	sfall/artifacts/scripting/headers/sfall.h	373
+overlay_create	winType	sfall_func2("interface_overlay", winType, 1)	sfall/artifacts/scripting/headers/sfall.h	374
+overlay_clear	winType	sfall_func2("interface_overlay", winType, 2)	sfall/artifacts/scripting/headers/sfall.h	375
+overlay_clear_rectangle	winType, x, y, w, h	sfall_func6("interface_overlay", winType, 2, x, y, w, h)	sfall/artifacts/scripting/headers/sfall.h	376
+overlay_destroy	winType	sfall_func2("interface_overlay", winType, 0)	sfall/artifacts/scripting/headers/sfall.h	377
+real_dude_obj		sfall_func0("real_dude_obj")	sfall/artifacts/scripting/headers/sfall.h	378
+reg_anim_animate_and_move	obj, tile, animID, delay	sfall_func4("reg_anim_animate_and_move", obj, tile, animID, delay)	sfall/artifacts/scripting/headers/sfall.h	379
+remove_all_timer_events		sfall_func0("remove_timer_event")	sfall/artifacts/scripting/headers/sfall.h	380
+remove_timer_event	fixedParam	sfall_func1("remove_timer_event", fixedParam)	sfall/artifacts/scripting/headers/sfall.h	381
+remove_wm_town_names	toggle	sfall_func1("remove_wm_town_names", toggle)	sfall/artifacts/scripting/headers/sfall.h	382
+set_can_rest_on_map	map, elev, value	sfall_func3("set_can_rest_on_map", map, elev, value)	sfall/artifacts/scripting/headers/sfall.h	383
+set_car_intface_art	artIndex	sfall_func1("set_car_intface_art", artIndex)	sfall/artifacts/scripting/headers/sfall.h	384
+set_combat_free_move	value	sfall_func1("set_combat_free_move", value)	sfall/artifacts/scripting/headers/sfall.h	385
+set_cursor_mode	mode	sfall_func1("set_cursor_mode", mode)	sfall/artifacts/scripting/headers/sfall.h	386
+set_drugs_data	type, pid, value	sfall_func3("set_drugs_data", type, pid, value)	sfall/artifacts/scripting/headers/sfall.h	387
+set_dude_obj	critter	sfall_func1("set_dude_obj", critter)	sfall/artifacts/scripting/headers/sfall.h	388
+set_flags	obj, flags	sfall_func2("set_flags", obj, flags)	sfall/artifacts/scripting/headers/sfall.h	389
+set_fo1_hit_chance	toggle	sfall_func1("set_fo1_hit_chance", toggle)	sfall/artifacts/scripting/headers/sfall.h	390
+set_iface_tag_text	tag, text, color	sfall_func3("set_iface_tag_text", tag, text, color)	sfall/artifacts/scripting/headers/sfall.h	391
+set_ini_setting	setting, value	sfall_func2("set_ini_setting", setting, value)	sfall/artifacts/scripting/headers/sfall.h	392
+set_map_enter_position	tile, elev, rot	sfall_func3("set_map_enter_position", tile, elev, rot)	sfall/artifacts/scripting/headers/sfall.h	393
+set_object_data	obj, offset, value	sfall_func3("set_object_data", obj, offset, value)	sfall/artifacts/scripting/headers/sfall.h	394
+set_outline	obj, color	sfall_func2("set_outline", obj, color)	sfall/artifacts/scripting/headers/sfall.h	395
+set_quest_failure_value	gvar, threshold	sfall_func2("set_quest_failure_value", gvar, threshold)	sfall/artifacts/scripting/headers/sfall.h	396
+set_reaction_thresholds	neutral, good	sfall_func2("set_reaction_thresholds", neutral, good)	sfall/artifacts/scripting/headers/sfall.h	397
+set_rest_heal_time	time	sfall_func1("set_rest_heal_time", time)	sfall/artifacts/scripting/headers/sfall.h	398
+set_rest_mode	mode	sfall_func1("set_rest_mode", mode)	sfall/artifacts/scripting/headers/sfall.h	399
+set_scr_name	name	sfall_func1("set_scr_name", name)	sfall/artifacts/scripting/headers/sfall.h	400
+set_spray_settings	ctrMult, ctrDiv, tgtMult, tgtDiv	sfall_func4("set_spray_settings", ctrMult, ctrDiv, tgtMult, tgtDiv)	sfall/artifacts/scripting/headers/sfall.h	401
+set_terrain_name	x, y, name	sfall_func3("set_terrain_name", x, y, name)	sfall/artifacts/scripting/headers/sfall.h	402
+set_town_title	areaID, title	sfall_func2("set_town_title", areaID, title)	sfall/artifacts/scripting/headers/sfall.h	403
+set_unique_id	obj	sfall_func1("set_unique_id", obj)	sfall/artifacts/scripting/headers/sfall.h	404
+set_unjam_locks_time	time	sfall_func1("set_unjam_locks_time", time)	sfall/artifacts/scripting/headers/sfall.h	405
+set_window_flag	winID, flag, value	sfall_func3("set_window_flag", winID, flag, value)	sfall/artifacts/scripting/headers/sfall.h	406
+set_worldmap_heal_time	time	sfall_func1("set_worldmap_heal_time", time)	sfall/artifacts/scripting/headers/sfall.h	407
+show_win		sfall_func0("show_window")	sfall/artifacts/scripting/headers/sfall.h	408
+show_window	winName	sfall_func1("show_window", winName)	sfall/artifacts/scripting/headers/sfall.h	409
+signal_close_game		sfall_func0("signal_close_game")	sfall/artifacts/scripting/headers/sfall.h	410
+spatial_radius	obj	sfall_func1("spatial_radius", obj)	sfall/artifacts/scripting/headers/sfall.h	411
+string_compare	str1, str2	sfall_func2("string_compare", str1, str2)	sfall/artifacts/scripting/headers/sfall.h	412
+string_compare_locale	str1, str2, codePage	sfall_func3("string_compare", str1, str2, codePage)	sfall/artifacts/scripting/headers/sfall.h	413
+string_find	haystack, needle	sfall_func2("string_find", haystack, needle)	sfall/artifacts/scripting/headers/sfall.h	414
+string_find_from	haystack, needle, pos	sfall_func3("string_find", haystack, needle, pos)	sfall/artifacts/scripting/headers/sfall.h	415
+string_format1	format, a1	sfall_func2("string_format", format, a1)	sfall/artifacts/scripting/headers/sfall.h	416
+string_format2	format, a1, a2	sfall_func3("string_format", format, a1, a2)	sfall/artifacts/scripting/headers/sfall.h	417
+string_format3	format, a1, a2, a3	sfall_func4("string_format", format, a1, a2, a3)	sfall/artifacts/scripting/headers/sfall.h	418
+string_format4	format, a1, a2, a3, a4	sfall_func5("string_format", format, a1, a2, a3, a4)	sfall/artifacts/scripting/headers/sfall.h	419
+string_format5	format, a1, a2, a3, a4, a5	sfall_func6("string_format", format, a1, a2, a3, a4, a5)	sfall/artifacts/scripting/headers/sfall.h	420
+string_format6	format, a1, a2, a3, a4, a5, a6	sfall_func7("string_format", format, a1, a2, a3, a4, a5, a6)	sfall/artifacts/scripting/headers/sfall.h	421
+string_format7	format, a1, a2, a3, a4, a5, a6, a7	sfall_func8("string_format", format, a1, a2, a3, a4, a5, a6, a7)	sfall/artifacts/scripting/headers/sfall.h	422
+string_format	format, ...	FUNC_SELECTOR_7(__VA_ARGS__,string_format7,string_format6,string_format5,string_format4,string_format3,string_format2,string_format1)(format, __VA_ARGS__)	sfall/artifacts/scripting/headers/sfall.h	423
+string_tolower	text	sfall_func2("string_to_case", text, 0)	sfall/artifacts/scripting/headers/sfall.h	424
+string_toupper	text	sfall_func2("string_to_case", text, 1)	sfall/artifacts/scripting/headers/sfall.h	425
+tile_by_position	x, y	sfall_func2("tile_by_position", x, y)	sfall/artifacts/scripting/headers/sfall.h	426
+tile_refresh_display		sfall_func0("tile_refresh_display")	sfall/artifacts/scripting/headers/sfall.h	427
+unjam_lock	obj	sfall_func1("unjam_lock", obj)	sfall/artifacts/scripting/headers/sfall.h	428
+unset_scr_name		sfall_func0("set_scr_name")	sfall/artifacts/scripting/headers/sfall.h	429
+unset_unique_id	obj	sfall_func2("set_unique_id", obj, -1)	sfall/artifacts/scripting/headers/sfall.h	430
+unwield_slot	critter, slot	sfall_func2("unwield_slot", critter, slot)	sfall/artifacts/scripting/headers/sfall.h	431
+win_fill_color	x, y, width, height, color	sfall_func5("win_fill_color", x, y, width, height, color)	sfall/artifacts/scripting/headers/sfall.h	432
+set_fake_perk_npc	npc, perk, level, image, desc	sfall_func5("set_fake_perk_npc", npc, perk, level, image, desc)	sfall/artifacts/scripting/headers/sfall.h	434
+set_fake_trait_npc	npc, trait, active, image, desc	sfall_func5("set_fake_trait_npc", npc, trait, active, image, desc)	sfall/artifacts/scripting/headers/sfall.h	435
+set_selectable_perk_npc	npc, perk, active, image, desc	sfall_func5("set_selectable_perk_npc", npc, perk, active, image, desc)	sfall/artifacts/scripting/headers/sfall.h	436
+set_horrigan_days	day	metarule3(200, day, 0, 0)	sfall/artifacts/scripting/headers/sfall.h	442
+clear_keyboard_buffer		metarule3(201, 0, 0, 0)	sfall/artifacts/scripting/headers/sfall.h	444
+get_current_save_slot		metarule3(210, 0, 0, 0)	sfall/artifacts/scripting/headers/sfall.h	448
+set_current_save_slot	page, slot	metarule3(211, page, slot, 0)	sfall/artifacts/scripting/headers/sfall.h	449
+get_current_quick_save_page		metarule3(212, 0, 0, 0)	sfall/artifacts/scripting/headers/sfall.h	450
+get_current_quick_save_slot		metarule3(213, 0, 0, 0)	sfall/artifacts/scripting/headers/sfall.h	451
+set_current_quick_save_slot	page, slot, check	metarule3(214, page, slot, check)	sfall/artifacts/scripting/headers/sfall.h	452

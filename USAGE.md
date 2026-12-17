@@ -1,0 +1,306 @@
+# Using the test runner
+
+For people and AI agents. State as of 2026-12-17. Meant to become a skill later, so keep it current with every change to the tool or agent.
+
+## Setup (once)
+
+Needs Node 24, Windows, and the engine fork `../jookoi-fallout2-ce-forked` on branch `test-agent`.
+
+1. Build the engine, from the fork folder, with the CMake that ships with Visual Studio Build Tools:
+   `cmake --preset windows-x64`, then `cmake --build --preset windows-x64-release`.
+2. Make a run folder: a copy of a game install (never use the install itself). `.dat` archives may be hard links, everything else must be real copies. It needs `ce.dat` from the build. Set `windowed=1` in `fallout2.cfg` and `WINDOWED=1` in `f2_res.ini`. Clicks do not work in fullscreen.
+3. Create `f2.local.json` in this repo (gitignored), paths relative to the repo:
+
+```json
+{ "gameDir": "../_runs/spike",
+  "engineExe": "../jookoi-fallout2-ce-forked/out/build/windows-x64/RelWithDebInfo/fallout2-ce.exe",
+  "compiler": "../_research/sslc-bin/compile.exe" }
+```
+
+`compiler` is only needed for `setup`.
+
+### Profiles
+
+A profile names a game folder and an engine build, so one flag switches the whole setup. Add to `f2.local.json`:
+
+```json
+{ "profiles": { "vanilla": { "gameDir": "../_runs/vanilla", "engineExe": "../my-fork/out/build/windows-x64/RelWithDebInfo/fallout2-ce.exe" },
+                "mymod": { "gameDir": "../_runs/mymod" } },
+  "profile": "vanilla" }
+```
+
+Pick with `--profile NAME`, `F2_PROFILE=NAME`, or the `profile` key. `--game-dir`, `--engine`, `F2_GAME_DIR` and `F2_ENGINE_EXE` still win. A profile with an `engineExe` overrides a pin in the run folder's `f2-defaults.json`.
+ Optional `"speed"`: 100 to 1000, default 1000.
+
+For the processed MegaMod working copy, select `--profile megamod-fe-aligned`. It uses `../_runs/megamod` with the current `jookoi-fallout2-ce-forked` build. This runs the mod on the aligned CE fork; it is not the original sfall 4 runtime. Keep those results distinct when a behavior depends on sfall-specific runtime details.
+
+## Start anywhere
+
+```text
+node tools/f2.ts start --map DAYtown.map
+node tools/f2.ts start --map DAYtown.map --tile 16651 --elevation 0 --character 1
+```
+
+`--checkpoint NAME` starts from a saved checkpoint instead. Without `--map` the player stays where a new game begins. With `--map` it is a jump (teleport), for checking one thing: story routes must not use it.
+
+Starts the game, makes a new character (`--character` = how many times to press "next" among the premade ones), jumps to the map and prints what is around. The session stays up until `stop`. `start` prints the address of a live panel that shows the session record in a browser.
+
+- Speed is the maximum by default. Watching: `--speed 100`, or change it any time with `speed 100`. Clicks themselves run at normal speed.
+- `--setup FILE.json` prepares the character, see below.
+- A test run can start while another game is open.
+- The game window opens behind your other windows and cannot take focus while loading. After that, click it to bring it forward. `--window hidden` (or `"window": "hidden"` in `f2.local.json`) keeps it off the desktop and mutes it. Choose at start: a running window is never shown, hidden or focused by the tool.
+
+- Map names are the file names in the mod's `maps` folder.
+- Without `--tile` you land on the map's own entry point. Get tile numbers from `observe`.
+- A jump is test setup, not play. It is recorded as `patched`.
+- A place the character has not earned (rank, affection) reacts wrongly to a jump. Prefer a save with that state earned. A forced variable checks one script handler, not that play reaches it. Set the variable first, jump after: guards read it as the map loads.
+- A fresh character can be attacked at once in a hostile area (`CEDbase.map` does).
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `observe [--radius N]` | player status and nearby objects |
+| `click X Y [--right]` | left click, or right click to switch the cursor. Returns the engine's action result (`reason`, start tile and end tile) |
+| `drag X1 Y1 X2 Y2` | hold the left button from one point to another: inventory, loot and steal screens. Read the points from a `screenshot` |
+| `key K` | one character, or `space`, `enter`, `esc`, `up`, `down`, `left`, `right` |
+| `goto --map NAME.map [--tile N] [--elevation E]` | jump again |
+| `center TILE` | scroll the view |
+| `screenshot FILE.png` | saved in the game folder |
+| `speed PERCENT` | change the game speed |
+| `save NAME`, `load NAME` | checkpoint, and back to it. Saving requires walking around; a load can restore the checkpoint during an unexpected fight. `load` warns when the mod or engine changed since the save |
+| `saves [--all yes]` | milestones with date, map, whether jumps were used (`patched`) and why one is stale |
+| `point TILE [--beside yes]` | screen point of a hex, or of the hex next to it |
+| `toward TILE` | farthest on-screen hex on the way, for places the view cannot scroll to |
+| `setup FILE.json` | change the character or world, see below |
+| `run SPEC.json [--keep yes]` | run a test spec, `--keep` leaves the game up afterwards |
+| `sweep [--minutes N] [--targets N] [--fight no]` | try everything reachable on this map |
+| `wait SECONDS` | collect what the game says |
+| `status` | current screen, heartbeat age, last action and latest meaningful engine event |
+| `monitor [--seconds N]` | watch heartbeat and meaningful progress during a long run; reports changes without reading the raw record |
+| `stop` | end the game and session |
+
+## Reading the output
+
+Every command prints the lines the game produced, then its result.
+
+| Line `type` | Source |
+|---|---|
+| `monitor` | message window: the main feedback. "You cannot get there" means refused |
+| `dialog` | NPC reply and options. Choose with `key 1` to `key 9` |
+| `float` | text over someone's head |
+| `popup` | a message box |
+| `event` | what the engine did, not what it printed, see below |
+| `issue` | a debug log line that looks like an error |
+| `crash`, `error` | the game exited or refused a command |
+| `heartbeat` | current screen and that the CE agent is still responsive; samples are recorded every five seconds and at screen changes |
+
+`observe` gives the map, the player (`tile`, `hp`, `ap`, `cursor`, `hand`, `ammo`) and objects, nearest by walking first:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `critter`, `corpse`, `door`, `container`, `item`, `scenery`, `exit` |
+| `dist`, `steps` | hexes in a straight line, hexes to walk to stand next to it. `steps: -1` = no way there |
+| `at` | screen point to `click`. Missing = off screen or covered: `center` on its tile and observe again |
+| `talk`, `open`, `walkAp` | can talk, door open, AP to walk there (combat) |
+| `side`, `hostile` | `ally` (your team), `hostile` (targeting your team), `neutral`. `hostile: true` in combat only. `fight` attacks hostiles only |
+
+Ambient shouting is printed once per speaker per command. The session record has all of it.
+
+`event` lines are the reliable proof that something happened. Text can come before or after the action finishes, or not at all.
+
+| `name` | Fields | When |
+|---|---|---|
+| `script` | `proc` (`talk_p_proc`, `use_p_proc`, `pickup_p_proc`, `use_obj_on_p_proc`, `use_skill_on_p_proc`, `spatial_p_proc`, `damage_p_proc`, `destroy_p_proc`, ...), `script`, `tile`, `target` | the engine starts that script procedure |
+| `door-opened`, `door-closed` | `tile` | the door changed |
+| `variable` | `id`, `from`, `to` | a game (global) variable changed: quest and world state |
+| `combat-start`, `combat-end` | `combatants` (only on end) | a fight began or finished. The end list has everyone on the level with `side`, `hp`, `dead`, `knockedOut`, `fled` |
+| `attack` | `by`, `at` (name, `side`, `team`, `hp` after, `tile`), `hit`, `damage` | every attack, also between others |
+| `flee` | `who` | a critter starts running away |
+
+To learn why a fight ended or went wrong, read the `event` and `monitor` lines of the session record in order. A failed spec step keeps its events in the report.
+
+`action-done` also reports `from` and `tile`, the player's position before and after.
+
+`cursor`: 0 walk, 1 pointer (talk, use, look), 2 attack.
+
+## How to play through it
+
+- Decide from text. Screenshots cost many tokens: only when text is not enough, and as evidence.
+- Loop: `observe`, pick one action, state what you expect, act, read the lines, compare. For a long action sequence, run `node tools/f2.ts monitor --seconds 60` in another terminal. It reports screen, heartbeat age, last action and the latest meaningful engine event; `digest.txt` and the panel's `errors only`/`engine log` filters are the review path.
+- Talking or using needs the pointer cursor: `key m` switches. Walking needs the walk cursor.
+- Refused: try something else, never the same thing unchanged. Two surprises: stop and report.
+
+Talk to someone:
+
+```text
+node tools/f2.ts observe          # find {"name":"Pete", ... "at":[352,49]}
+node tools/f2.ts key m            # pointer cursor
+node tools/f2.ts click 352 49     # walks there, dialog lines appear
+node tools/f2.ts key 1            # pick option 1
+```
+
+More on how actions map to the engine: `_architecture/docs/gameinteraction-engine-map.md`.
+
+## Setup: a prepared character
+
+Test setup, not play. Recorded as `patched`.
+
+```json
+{ "experience": 5000, "items": [[41, 100], [40, 3]], "globals": { "961": 1 }, "heal": true, "script": ["critter_heal(dude_obj, 10);"] }
+```
+
+`items` are `[pid, count]`, `globals` are variable number to value, `script` is raw SSL lines.
+
+## Test specs
+
+What kind of test to write and when: `SPEC-GUIDE.md`.
+
+Dialog options have consequences: offending someone, starting a fight, locking out a quest result. A route with a goal picks each option on purpose, from the dependency graph, and asserts the reply. Random picking is for `sweep` only.
+
+A spec is play by default: it starts at a new game or a checkpoint and walks. `start.map`, `tile`, `elevation`, `setup` and `goto` are refused unless the spec says `"isolated": true`, for testing one spot on its own. Isolated results say nothing about whether a player can get there.
+
+A spec is a JSON file with a start and steps. The run stops at the first failed step, takes a screenshot and writes `<spec>.report.json`. Combat that no step asked for also fails it. Examples: `specs/`.
+
+```json
+{ "name": "Talk to Pete",
+  "start": { "map": "DAYtown.map", "tile": 16651, "setup": { "heal": true } },
+  "steps": [
+    { "do": "talk", "who": "Pete", "expect": { "dialog": "Name's Pete", "event": { "name": "script", "script": "DGC18.int" } } },
+    { "do": "choose", "option": "I want information" }
+  ] }
+```
+
+| `do` | Fields |
+|---|---|
+| `talk` | `who` or `tile` |
+| `choose` | `option`: text pattern or number |
+| `use` | `name`, `tile`, `kind` |
+| `walk` | `tile` |
+| `exit` | `to`: a map name from `observe`, or `world map`. Walks onto the exit grid |
+| `travel` | `to`: a known town, on the world map |
+| `save`, `load` | `name` |
+| `goto` | `map`, `tile`, `elevation` (a jump, not play) |
+| `key`, `wait`, `fight` | `key`; `seconds`; `sturdy` (heal every turn, default true) |
+
+A `fight` step gives up and fails on a fight not worth testing: more than 15 turns, more than 6 combatants, more than 200 damage taken, or 3 turns without an attack or a step. `limits` overrides: `{ "do": "fight", "limits": { "maxCombatants": 10 } }` (`maxTurns`, `maxDamage`, `maxIdleTurns`). The player dying always fails the step.
+
+Before each step the runner saves a checkpoint when the game allows it (`"checkpoints": false` turns it off). A failure prints the command that restarts from there.
+
+### Crawl (chaos monkey)
+
+`node tools/f2.ts crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--stay yes] [--targets N] [--walks N] [--seed N]`. An optimistic script on each map: talks to everyone and tries every dialog option, uses every object, uses every inventory item on every person, uses skills through the skilldex, and walks to reachable places once. It records blocked targets and does not repeat those interactions. At the first safe map, it makes a recovery checkpoint. If an unexpected fight interrupts a standalone crawl, it records the target action and door state when relevant, reloads that checkpoint, and stops the crawl. By default it moves to another map while under the map limit. `--stay yes` keeps exploring the current map until the time limit, then waits in bounded intervals after unique reachable places have been visited. The digest prints at the end; `crawl.report.json` contains the seed, verbs, map results, and actions.
+
+Verbs say what it may do. `--allow talk,use` is exactly those. `--deny walk` removes from the default. A config file `{ "allow": [...], "deny": [...], "seed": 5, "minutes": 10 }` does the same. Default: `talk use items walk maps`.
+
+- `talk` every NPC and option. `use` every object (doors, containers, scenery). `items` every inventory item on every person (script call, a patch). `heal` drugs on everyone and self. `walk` to random things. `maps` leave for another map or town afterwards. `fight` fight when combat starts, otherwise a hostile ends the map and is reported.
+- Skills, one verb each: `sneak lockpick steal traps firstaid doctor science repair`. Each opens the skilldex (`s`), picks the skill, then clicks a fitting thing: doors and containers for lockpick, people for steal and first aid. The target is brought on screen first, because the skilldex cursor cannot scroll.
+- Not built yet: look, plant (reverse steal), shoot, throw, level-up, companions. See the backlog item `ek04 Test runner: later improvements list`.
+
+The flags go to the digest (engine errors) and to the findings list (unreachable things, doors that stay shut, stuck screens). The same seed picks the same things.
+
+### Watch a planned route
+
+`node tools/watch.ts <route.json> --mod <staged game mod> --game-dir <run copy> [--source <editable scripts>]` builds available script sources into a temporary folder, extracts the CE dependency graph and conditions, plans the route, stages its current `.int` and `.msg` dependencies into the run copy, runs it once, then watches only the route's script, header, message-file and `scripts.lst` inputs. A change to one of those files rebuilds the graph and route before rerunning. `--mod` is read-only; generated `.int` files and graph/spec data stay in temporary storage. Use `--source` when editable SSL files live outside the staged mod. Game launches use the CE fork build configured for that run folder. `--plan-only` prints the route and watched files without starting the game.
+
+### Digest
+
+The raw record of a session is about 1000 lines a minute. `node tools/digest.ts [latest|FOLDER]` boils it to about 15 lines: verdict, failed step and screenshot, red flags (crash, error, warn, deduplicated with counts and what the runner was doing before), script-error call sites and counts, maps, dialogs, engine events, milestones. The panel groups repeated script errors by call site and updates the row as the engine sends cumulative counts. `run` prints the digest at the end, and game exit writes `digest.json` and `digest.txt` into the session folder. Names, folders and severities: `TELEMETRY.md`. An AI reads the digest first, never the whole record.
+
+### Milestones
+
+The game has ten save slots. Checkpoints are copies of a slot kept in `<run folder>/f2-checkpoints/NAME/`, so there is no limit. A spec step `{ "do": "save", "name": "elko-after-corben" }` or a route node `{ "save": "elko-after-corben" }` makes a milestone: the checkpoint plus `NAME.json` with the spec and step that made it, the mod fingerprint (scripts, maps, protos), the engine size and `patched` (a jump or setup was used on the way, inherited from the save it started from). Later specs start from it with `start.checkpoint`. Loading a milestone prints `WARNING` when the mod or engine changed, because a save keeps its own copy of every map it visited. Fix: rerun the spec in the warning to make it again. Milestones stay in the run folder, never in the repository.
+
+`expect`: `dialog` and `heard` (text patterns), `screen`, `map`, `tile`, `open` (the used door), `event` (every given field must equal one engine event).
+
+## Routes from goal nodes
+
+Pick the points to pass, the planner writes the spec between them from the dependency graph:
+
+```text
+node tools/plan.ts specs/planned/corben-to-feng.route.json --graph <graph.json> --out specs/planned/corben-to-feng.json
+node tools/f2.ts run specs/planned/corben-to-feng.json
+```
+
+A route file has `start` (as in a spec, plus `town` and `state` for what is already true, such as `"state": {"696": 0}`), optional `character` (`intelligence`) and `nodes`:
+
+| Node | Does |
+|---|---|
+| `variable:696=1` | talks to whoever sets that variable to that value, choosing the cheapest options, then leaves. `by elkoc3` limits it to one script |
+| `talk:elkoc6` | opens the conversation with whoever runs that script |
+| `town:Elko` | world map, then travel there |
+
+The planner reads each dialog's options with their conditions, skips options that cannot be true from what is known, avoids options that offend, and prints what it had to assume (conditions it cannot judge). A `talk` step can use `"script": <line in scripts.lst>`: the game says who runs that script, so the name in the graph does not have to match the name on screen. `{ "do": "leave" }` finishes a conversation that only has its last option left.
+
+Not yet: moving between maps inside a town (`map:`), `quest:` nodes, goals that are not a dialog (items, fights). Planner results mark every assumed condition, read them.
+
+## Choosing dialog options
+
+A route with a goal picks options from the dialog tree, not by trying.
+
+```text
+node .agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js ../fo2-mutantsrising --export <temp>/graph.json
+node tools/dialog.ts <temp>/graph.json elkoc3
+```
+
+Per procedure: lines said, procedures called, effects (variables, locks, items, map marks, fights) and options with `good`/`neutral`/`bad`, intelligence limit and target, each with the conditions under which it happens. Script names: `script` nodes in the graph carry the NPC name as `title`. Limits: early `return` is not followed, so a condition can be missing after one. The graph holds mod text, keep it out of the repository.
+
+## CE fork compatibility probes
+
+The list of differences is the ledger `docs/SFALL_SYNC.md` in the engine fork. One test per item (`parity-tests/gl_test_s1_NN_*.ssl`, own folder, no clash with the fork). Existing scripts in `sfall_testing/` only guard against regressions.
+
+`node tools/parity.ts --label ce [--engine EXE]` runs the CE probes from `sfall_testing/` and `parity-tests/` together in ONE CE fork game start (about 10 s for 60 scripts), dismisses message boxes, scores each script from its `DONE` lines and writes `parity/<label>.json` (names and counts only). It stages upstream test fixtures in the run copy, not the supplied install. A script is measured once per CE build: the result key is the source hash plus the exe size, a second call runs nothing. `--force` measures again, `--only a,b` limits, `--from-session FOLDER` scores a record without starting the game. A real crash (nonzero exit, hang) searches by halves over the scripts without a result and writes the culprit to `parity/known-quitters.json`. `node tools/parity.ts --compare ce ce-aligned` compares two CE fork builds. This runner does not launch sfall.
+
+Outcomes: `pass`, `fail` (assertions), `aborted` (started, engine error stopped it), `no-result` (loaded, said nothing: hook scripts), `crash`, `does-not-compile`, `manual`. Hook scripts only register hooks, so `no-result` there says it loaded without error, not that the hook works.
+
+Engine labels `ce` and `ce-aligned` both refer to CE fork builds. The recorded builds are historical and named in `parity/RESULTS.md`. Pin a run folder with `engineExe` in `<run folder>/f2-defaults.json`, or pass a CE fork executable with `--engine`.
+
+## Engine probes
+
+`node tools/probe-messages.ts` shows how the engine reads broken or oddly encoded `.msg` files. It writes synthetic files into the run folder and removes them. Text in monitor lines loses non-ASCII bytes, so check rendering on the screenshot it takes.
+
+The other probes run scripts and report what printed: `probe-scripts.ts`, `probe-facts.ts`, `probe-events.ts`, `probe-hooks.ts`, `probe-critters.ts`, `probe-combat.ts`, and `probe-data-*.ts` for checks that change data files (they back up and restore). New ones use `tools/probe-lib.ts`. A global test script that returns a hook value needs a name sorting after the mod's own (`glzz...`). Results go to `../jookoi-fallout2-modder/findings/`.
+
+## More than one game folder
+
+Set `F2_GAME_DIR` to the run folder for every command. Each folder gets its own session, so two agents do not take over each other's game. `<run folder>/f2-defaults.json` (`{"speed": 100}`) overrides the speed for that folder.
+
+## Sweep
+
+Talks to every reachable critter, trying options it has not tried, and uses every reachable door, container, item and scenery. This is a stress pass, not a quest-coverage measure; it can spend many minutes on repeated-looking background dialogue without proving useful branches. Prefer a guided route for dependency-graph coverage. It reports findings, what had no way to it (`unreachable`) and doors that did not open (`stayedShut`, with what the game said). It stops if the map changes.
+
+## Findings
+
+`FINDINGS.md` keeps every distinct engine error, crash and hang with the steps before it. Seen in a second session it becomes `confirmed`. After a fix set `fixed`, rerun the steps, then set `verified`. A later sighting turns it `reopened`.
+
+## Session records
+
+Each session writes `f2-sessions/<time>/session.jsonl` inside the game folder: what was about to be done (`intent`), every command sent, every line received (including the engine's debug log), jumps, exit code and hangs. A crash also leaves `test-agent-crash.dmp` in the game folder.
+
+If an action or screen timeout fires, the runner requests a screenshot before terminating the CE process and records the action, timeout reason and screenshot path. A timeout ends that session; do not keep sending actions into an uncertain state.
+
+## Done
+
+- Engine agent: background window that ignores the real mouse and keyboard, driver-set mouse, map view, screenshots, teleport, speed, text and event feeds, crash dump.
+- Tool: the commands above.
+- Shown working in game: hidden window (run, setup, screenshot), a fight giving up on a combatant limit and failing on death, walk, look, open a door, talk and choose, jump between maps, setup by experience (HP rose), a passing and a deliberately failing spec, engine events, sweep of 16 targets in East Side, maximum speed (walk and talk 3.2 s to 1.3 s; a short run is mostly start-up).
+
+## Not yet proven
+
+- `exit` to West Side from East Side: the exit grid lies past where the view scrolls, no click reaches it.
+- Combat: winning a fight, a hit by the player, fleeing, `walkAp`, several turns. `CEDbase.map` with a fresh character ends in death.
+- Live panel in a browser.
+- Setup `items` and `globals` arriving.
+- `toward` as the only way to a target. In the last sweep two targets stayed "covered or cannot be shown".
+- The tool's hang detection and its report of a crash.
+- Two test runs side by side.
+- That real mouse and keyboard stay ignored while someone uses the PC.
+
+## Still to build
+
+1. Crawl verbs still missing: look, plant, shoot, throw, level-up, companions (list in `ek04`).
+2. Planner: `map:` and `quest:` nodes, `use` and item goals, replanning on interruption.
+3. Faster dialog (engine switch to skip fades and head animation).
+4. Parity: tests for the other ledger items (tier 1 S1-02, 03, 05, 06, 07, 10 to 14, tier 2 S2-01 to S2-07 need runner actions or mod files for some).
+
+Plan and order: `_architecture/plans/2026-12-16-in-game-test-runner.md`.

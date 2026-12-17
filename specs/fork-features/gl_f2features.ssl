@@ -1,0 +1,159 @@
+// In-game checks of sfall functions the fork added. Prints "TEST ok NAME" or "TEST FAIL NAME: detail" per check,
+// and "TEST done N checks, M failed" at the end. Runs once when a game is loaded.
+#include "sfall.h"
+#include "define_lite.h"
+
+variable checks := 0;
+variable errors := 0;
+variable hook_calls := 0;
+
+procedure ok(variable name, variable condition) begin
+   checks++;
+   if (condition) then display_msg("TEST ok " + name);
+   else begin errors++; display_msg("TEST FAIL " + name); end
+end
+
+procedure eq(variable name, variable got, variable want) begin
+   checks++;
+   if (got == want) then display_msg("TEST ok " + name);
+   else begin errors++; display_msg("TEST FAIL " + name + ": got " + got + " want " + want); end
+end
+
+procedure counting_hook begin
+   hook_calls++;
+end
+
+procedure run_checks begin
+   variable id; variable id2; variable before; variable xp; variable pos; variable t; variable item; variable i;
+
+   // Virtual file system. Writes advance the position: byte 1, short 2, int 4, float 4.
+   id := fs_create("probe_a", 16);
+   call ok("fs_create returns an id (0 is the first file, as in sfall)", id >= 0);
+   call eq("fs_size after create", fs_size(id), 16);
+   fs_write_byte(id, 7);
+   fs_write_short(id, 300);
+   fs_write_int(id, 70000);
+   fs_write_float(id, 1.5);
+   call eq("fs_pos after four writes", fs_pos(id), 11);
+   fs_seek(id, 0);
+   call eq("fs_seek resets pos", fs_pos(id), 0);
+   call eq("fs_read_byte", fs_read_byte(id), 7);
+   call eq("fs_read_short", fs_read_short(id), 300);
+   call eq("fs_read_int", fs_read_int(id), 70000);
+   call eq("fs_read_float", fs_read_float(id), 1.5);
+   fs_resize(id, 32);
+   call eq("fs_resize", fs_size(id), 32);
+   call eq("fs_find finds the file", fs_find("probe_a"), id);
+   id2 := fs_copy("probe_b", "probe_a");
+   call ok("fs_copy returns a new id", id2 >= 0 and id2 != id);
+   call eq("fs_find finds the copy", fs_find("probe_b"), id2);
+   fs_delete(id);
+   call eq("fs_find after delete", fs_find("probe_a"), -1);
+   fs_delete(id2);
+
+   // Kill counters.
+   before := get_kill_counter(0);
+   mod_kill_counter(0, 3);
+   call eq("kill counter changes", get_kill_counter(0), before + 3);
+   mod_kill_counter(0, -3);
+   call eq("kill counter changes back", get_kill_counter(0), before);
+
+   // Traits: clear them, add, ignore a duplicate, ignore a third.
+   for (i := 0; i < 16; i++) begin
+      remove_trait(i);
+   end
+   call eq("remove_trait clears traits", has_trait(2, dude_obj, 3), 0);
+   sfall_func1("add_trait", 3);
+   call eq("add_trait adds the first", has_trait(2, dude_obj, 3), 1);
+   sfall_func1("add_trait", 3);
+   sfall_func1("add_trait", 5);
+   call eq("add_trait adds the second", has_trait(2, dude_obj, 5), 1);
+   sfall_func1("add_trait", 7);
+   call eq("add_trait ignores a third", has_trait(2, dude_obj, 7), 0);
+
+   // Fake traits.
+   set_fake_trait("probe trait", 1, 0, "probe description");
+   call eq("has_fake_trait", has_fake_trait("probe trait"), 1);
+   call eq("has_fake_trait unknown", has_fake_trait("no such trait"), 0);
+
+   // Perk box helpers: must not crash, values are read back where there is a getter.
+   clear_selectable_perks;
+   set_perkbox_title("probe title");
+   hide_real_perks;
+   show_real_perks;
+   call ok("get_perk_available returns an int", get_perk_available(0) >= 0);
+
+   // Experience modifiers.
+   set_xp_mod(200);
+   xp := get_pc_stat(2);
+   give_exp_points(100);
+   call eq("set_xp_mod doubles experience", get_pc_stat(2) - xp, 200);
+   set_xp_mod(100);
+   xp := get_pc_stat(2);
+   give_exp_points(100);
+   call eq("set_xp_mod 100 is normal", get_pc_stat(2) - xp, 100);
+   set_swiftlearner_mod(5);
+   set_hp_per_level_mod(2);
+   set_pyromaniac_mod(5);
+   set_hit_chance_max(95);
+   set_base_hit_chance_mod(95, 0);
+   apply_heaveho_fix;
+
+   // Viewport.
+   set_viewport_x(40);
+   set_viewport_y(30);
+   call eq("viewport x", get_viewport_x, 40);
+   call eq("viewport y", get_viewport_y, 30);
+
+   // Map enter position.
+   sfall_func3("set_map_enter_position", 20100, 0, 2);
+   pos := sfall_func0("get_map_enter_position");
+   call eq("map enter tile", pos[0], 20100);
+   call eq("map enter elevation", pos[1], 0);
+   call eq("map enter rotation", pos[2], 2);
+
+   // Inventory size grows with an item.
+   before := sfall_func1("get_current_inven_size", dude_obj);
+   item := create_object_sid(236, 0, 0, -1);
+   add_obj_to_inven(dude_obj, item);
+   call ok("get_current_inven_size grows with an item", sfall_func1("get_current_inven_size", dude_obj) > before);
+
+   // Interface bar.
+   sfall_func0("intface_hide");
+   call eq("intface_is_hidden after hide", sfall_func0("intface_is_hidden"), 1);
+   sfall_func0("intface_show");
+   call eq("intface_is_hidden after show", sfall_func0("intface_is_hidden"), 0);
+   sfall_func1("intface_redraw", -1);
+   show_iface_tag(1);
+   hide_iface_tag(1);
+
+   // Misc values and calls that must not fail.
+   call eq("init_hook returns 0", init_hook, 0);
+   call ok("available_global_script_types is an int", available_global_script_types >= 0);
+   call ok("graphics_funcs_available is 0 or 1", graphics_funcs_available == 0 or graphics_funcs_available == 1);
+   force_graphics_refresh(0);
+   sfall_func0("exec_map_update_scripts");
+   sfall_func2("set_quest_failure_value", 700, 1);
+   sfall_func1("set_unjam_locks_time", 12);
+   block_combat(0);
+
+   // Hook registration: registering twice is one registration, proc 0 unregisters.
+   hook_calls := 0;
+   register_hook_proc(29, counting_hook);
+   register_hook_proc(29, counting_hook);
+   set_global_var(601, 1);
+   call eq("register twice runs the hook once", hook_calls, 1);
+   hook_calls := 0;
+   register_hook_proc(29, 0);
+   set_global_var(601, 2);
+   call eq("proc 0 unregisters", hook_calls, 0);
+   register_hook_proc(29, 0);
+   set_global_var(601, 3);
+   call eq("unregister of an unregistered hook is harmless", hook_calls, 0);
+
+   display_msg("TEST done " + checks + " checks, " + errors + " failed");
+end
+
+procedure start begin
+   if game_loaded then call run_checks;
+end

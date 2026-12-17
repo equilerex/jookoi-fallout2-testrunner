@@ -1,0 +1,91 @@
+{
+  "name": "Story 02: Corben's job, take it to Doctor Feng",
+  "start": {
+    "checkpoint": "01-elko-cassidy-corben-step-9"
+  },
+  "steps": [
+    {
+      "do": "talk",
+      "who": "Councilor Corben",
+      "expect": {
+        "dialog": "brings you to my office"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "Cass told me to stop by",
+      "note": "good (301). 'Cut the crap' is the neutral one"
+    },
+    {
+      "do": "choose",
+      "option": "help anyway I can",
+      "note": "good (331). 333 is marked bad and can end the talk"
+    },
+    {
+      "do": "choose",
+      "option": "Yeah\\.",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 696,
+          "to": 1
+        }
+      },
+      "note": "GVAR_ELKO_SICK_JONAS_QUEST"
+    },
+    {
+      "do": "choose",
+      "option": "how do I fit in",
+      "expect": {
+        "dialog": "."
+      }
+    },
+    {
+      "do": "choose",
+      "option": 1,
+      "note": "leave the briefing (411)",
+      "expect": {
+        "screen": "field"
+      }
+    },
+    {
+      "do": "talk",
+      "who": "Daniel Feng",
+      "note": "first visit, quest at 1: node001"
+    },
+    {
+      "do": "choose",
+      "option": "Councilor Corben sent me",
+      "note": "node010"
+    },
+    {
+      "do": "choose",
+      "option": "Only the Arroyans",
+      "note": "node011"
+    },
+    {
+      "do": "choose",
+      "option": "is still sick",
+      "note": "node012"
+    },
+    {
+      "do": "choose",
+      "option": "So what should I do",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 696,
+          "to": 2
+        }
+      },
+      "note": "node013"
+    },
+    {
+      "do": "choose",
+      "option": "A blood sample",
+      "expect": {
+        "screen": "field"
+      }
+    }
+  ]
+}
