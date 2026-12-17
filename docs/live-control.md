@@ -15,6 +15,7 @@ node tools/f2.ts status --session quick-demo
 ## Movement and interaction
 
 - `observe` provides nearby objects, screen coordinates, player tile, cursor and combat state.
+- The world map is for physical travel, not teleportation. Click a location marker to travel there; after arrival, click the small green triangle at its marker to enter the local map. `goto --map ...` is a test teleport and only works from a field map. Confirm `observe` reports the intended local map before proceeding.
 - Cursor `0` walks; cursor `1` is pointer; cursor `2` attacks in combat. Press `m` or right-click to cycle modes.
 - `click X Y` uses an observed screen point. Double-click a destination hex to run.
 - `center TILE` recenters the camera; `toward TILE` finds an on-screen step toward a distant target.

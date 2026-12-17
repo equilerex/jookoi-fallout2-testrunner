@@ -2,6 +2,12 @@
 
 Standalone Fallout 2 test runner and CE behavior-probe workspace.
 
+## Required preflight for agents
+
+Before controlling the game, read `USAGE.md`, `docs/live-control.md`, and the applicable repository skill in `.agents/skills/`. These are required references for runner commands, movement, setup, and scenario limits. Use the programmatic runner first; do not guess at controls or use screenshots as a substitute for its APIs.
+
+Available game controls include `node tools/f2.ts observe` (structured map, nearby actors, tiles, hostility, distance, and click points), `click`, `point`, `toward`, `center`, `goto`, `key`, `wait`, `setup`, `run` (including the scripted `fight` step), `status`, and `monitor`. Use `observe` to identify a target, then its reported screen point or tile tools to interact. Screenshots are optional visual debugging or evidence. If combat is active, continue taking turns with the runner's fight workflow and advancing combat until combat ends or an explicit runner limit blocks further automation; report any such blocker clearly and do not imply the fight is over.
+
 ## First references
 
 - Runner commands, profiles and setup: `USAGE.md`.
