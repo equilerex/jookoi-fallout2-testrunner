@@ -307,11 +307,19 @@ export class Player {
       await this.send('wait', [1]);
     }
     if (view.party.walking || !view.party.at) throw new StepFailed(`did not arrive at ${to}`);
-    // Click where the party stands to go in, then take the first entrance of a town map.
-    await this.send('click', [view.party.at[0], view.party.at[1]]);
-    await this.send('wait', [3]);
-    if (this.screen === 'worldmap') await this.send('key', ['1']);
-    await this.send('wait', [3]);
+    // Prefer keyboard 't' (Town map) to enter a visited location regardless of UI layout;
+    // fall back to clicking the party triangle for unvisited/wilderness destinations.
+    await this.send('key', ['t']);
+    await this.send('wait', [1]);
+    if (this.screen === 'worldmap') {
+      await this.send('click', [view.party.at[0], view.party.at[1]]);
+      await this.send('wait', [2]);
+    }
+    // If a town-map sub-menu opened (still reported under worldmap), pick entrance 1.
+    if (this.screen === 'worldmap') {
+      await this.send('key', ['1']);
+      await this.send('wait', [2]);
+    }
     if (this.screen === 'dialog' && onEncounter === 'pass') {
       await this.walkThroughDialog();
     }

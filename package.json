@@ -25,6 +25,7 @@
     "test:fork:gear": "node tools/run-fork-probes.ts --no-build --only gear",
     "test:fork:world": "node tools/run-fork-probes.ts --no-build --only world-interact",
     "test:fork:combat": "node tools/run-fork-probes.ts --no-build --only combat",
+    "test:matrix": "node tools/probe-combat-matrix.ts",
     "test:fork:worldmap": "node tools/run-fork-probes.ts --no-build --only worldmap",
     "route:index": "node tools/route.ts index",
     "route:goals": "node tools/route.ts goals",

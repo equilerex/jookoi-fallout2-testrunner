@@ -252,9 +252,10 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 ## F022 ERROR: attempt to reference map var out of range: 9999
 
 - status: confirmed
-- sessions: 2026-12-17T03-36-00-596Z, 2026-12-17T03-38-34-600Z, 2026-12-17T03-46-28-399Z, 2026-12-17T03-47-13-046Z, 2026-12-17T03-47-34-718Z, 2026-12-17T04-46-27-670Z, 2026-12-17T05-14-28-359Z
+- sessions: 2026-12-17T03-36-00-596Z, 2026-12-17T03-38-34-600Z, 2026-12-17T03-46-28-399Z, 2026-12-17T03-47-13-046Z, 2026-12-17T03-47-34-718Z, 2026-12-17T04-46-27-670Z, 2026-12-17T05-14-28-359Z, 2026-12-18T20-42-40-542Z
 - first: 2026-12-17
-- last: 2026-12-17
+- last: 2026-12-18
+- source: matrix-smoke | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\matrix-smoke | profile:vanilla
 - map: start
 - steps:
 
@@ -780,3 +781,63 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
   - click (walk) screen 1216,46
   - click (walk) screen 816,322
   - click (pointer) critter Kyle at tile 19852
+
+## F060 add_trait() - invalid trait id. [scripts\gl_f2features.int.run_checks+0x7c8 (bytecode 0x15da, opcode 33399)]
+
+- status: seen
+- sessions: 2026-12-18T20-42-40-542Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: matrix-smoke | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\matrix-smoke | profile:vanilla
+- map: start
+- steps:
+
+## F061 Error during execution: add_trait() - invalid trait id. Current script: scripts\gl_f2features.int, procedure run_checks
+
+- status: seen
+- sessions: 2026-12-18T20-42-40-542Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: matrix-smoke | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\matrix-smoke | profile:vanilla
+- map: start
+- steps:
+
+## F062 interface_print() - the game interface window is not created or invalid window type number. [scripts\gl_f2features.int.run_checks+0x10c2 (bytecode 0x1ed4, opcode 33403)]
+
+- status: seen
+- sessions: 2026-12-18T20-42-40-542Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: matrix-smoke | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\matrix-smoke | profile:vanilla
+- map: start
+- steps:
+
+## F063 Error during execution: interface_print() - the game interface window is not created or invalid window type number. Current script: scripts\gl_f2features.int, procedure run_checks
+
+- status: seen
+- sessions: 2026-12-18T20-42-40-542Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: matrix-smoke | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\matrix-smoke | profile:vanilla
+- map: start
+- steps:
+
+## F064 Script Error: scripts\gl_f2nullprobe.int: op_obj_pid: obj is NULL
+
+- status: seen
+- sessions: 2026-12-18T20-42-40-542Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: matrix-smoke | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\matrix-smoke | profile:vanilla
+- map: start
+- steps:
+
+## F065 op_obj_pid: obj is NULL [scripts\gl_f2nullprobe.int.null_probe_target+0xa (bytecode 0xe6, opcode 33024)]
+
+- status: seen
+- sessions: 2026-12-18T20-42-40-542Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: matrix-smoke | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\matrix-smoke | profile:vanilla
+- map: start
+- steps:

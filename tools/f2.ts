@@ -235,6 +235,8 @@ function gameSettings(options: Record<string, string>) {
 
 async function serve(request: Request) {
   const { gameDir, engineExe, compiler, speed, windowMode } = gameSettings(request.options);
+  let currentSpeed = speed;
+  let speedModified = false;
   const gameExe = path.join(gameDir, 'fallout2-ce.exe');
   if (engineExe && fs.existsSync(engineExe)) {
     const sameExe =
@@ -579,8 +581,9 @@ async function serve(request: Request) {
     record({ warning: on ? 'manual mode: a person is playing' : 'observation mode: tests may drive the game again' });
     runnerLog(on ? 'manual mode on' : 'manual mode off');
     for (let i = inbox.length - 1; i >= 0; i--) if (inbox[i].type === 'action-done' || inbox[i].type === 'control') inbox.splice(i, 1);
+    const manualSpeed = speedModified ? currentSpeed : Math.min(currentSpeed, 400);
     send({ cmd: 'control', manual: on ? 1 : 0 });
-    send({ cmd: 'speed', percent: on ? 100 : speed });
+    send({ cmd: 'speed', percent: on ? manualSpeed : currentSpeed });
     writeSession('ready', { manual });
     const startedAt = Date.now();
     while (!inbox.some((message) => message.type === 'control')) {
@@ -609,7 +612,7 @@ async function serve(request: Request) {
         intend(`drag ${fromX},${fromY} to ${toX},${toY}`);
         for (const [x, y, left] of [[fromX, fromY, 0], [fromX, fromY, 1], [toX, toY, 1], [toX, toY, 0]]) {
           send({ cmd: 'mouse', x, y, left, right: 0 });
-          await sleep(300);
+          await sleep(60);
         }
         return { screen };
       }
@@ -663,7 +666,9 @@ async function serve(request: Request) {
           .map(({ manifest, file }) => ({ name: manifest.name, saved: manifest.saved, map: manifest.map, patched: manifest.patched, spec: manifest.spec, stale: staleness(gameDir, path.join(folder, file)) }));
       }
       case 'speed':
-        send({ cmd: 'speed', percent: Number(values[0]) });
+        currentSpeed = Number(values[0]);
+        speedModified = true;
+        send({ cmd: 'speed', percent: currentSpeed });
         return reply('speed');
       case 'trace':
         send({ cmd: 'trace_branch', enabled: values[0] !== 'off' && values[0] !== '0', reset: options.reset === 'yes' });

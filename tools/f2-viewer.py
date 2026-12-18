@@ -240,8 +240,8 @@ class TypeFilter:
 class SearchableSelect:
     """Single-select drop-down with a live search filter, matching the Wasteland bunker palette."""
 
-    def __init__(self, root: tk.Tk, parent: tk.Widget, variable: tk.StringVar, px) -> None:
-        self.root, self.variable, self.px = root, variable, px
+    def __init__(self, root: tk.Tk, parent: tk.Widget, variable: tk.StringVar, px, max_chars: int = 28) -> None:
+        self.root, self.variable, self.px, self.max_chars = root, variable, px, max_chars
         self.values: list[str] = []
         self.filtered: list[str] = []
         self.button = ttk.Button(parent, text="▾", command=self.toggle)
@@ -291,6 +291,8 @@ class SearchableSelect:
 
     def _sync_label(self) -> None:
         text = self.variable.get() or "(none)"
+        if len(text) > self.max_chars:
+            text = text[: self.max_chars - 1].rstrip() + "…"
         self.button.configure(text=f"{text}  ▾")
 
     def _refilter(self) -> None:
@@ -337,7 +339,7 @@ class SearchableSelect:
         self.root.update_idletasks()
         bx = self.button.winfo_rootx() - self.root.winfo_rootx()
         by = self.button.winfo_rooty() - self.root.winfo_rooty()
-        bw = max(self.button.winfo_width(), self.px(320))
+        bw = min(max(self.button.winfo_width(), self.px(280)), self.px(400))
         bh = self.button.winfo_height()
         root_h = self.root.winfo_height()
         space_above = by - self.px(12)
@@ -451,14 +453,20 @@ class F2Viewer:
         self._test_run = 0
         self.runner_offset = 0
         self._test_process: subprocess.Popen | None = None
+        self._replacing_records: set[str] = set()
         self.mode = tk.StringVar(value="observe")
+        self.speed_choice = tk.StringVar(value="1000%")
+        self._speed_modified = False
         self.test_choice = tk.StringVar()
-        self.spawn_kind = tk.StringVar(value="Item")
-        self.spawn_name = tk.StringVar()
-        self.spawn_count = tk.StringVar(value="1")
+        self.item_name = tk.StringVar()
+        self.item_count = tk.StringVar(value="1")
+        self.enemy_name = tk.StringVar()
+        self.enemy_count = tk.StringVar(value="1")
         self.xp_amount = tk.StringVar(value="1000")
         self.caps_amount = tk.StringVar(value="1000")
-        self.spawnable: dict[str, int] = {}
+        self.spawnable_items: dict[str, int] = {}
+        self.spawnable_enemies: dict[str, int] = {}
+        self._enemy_spawn_slot = 0
 
         self._apply_theme()
         self._build_ui()
@@ -546,6 +554,25 @@ class F2Viewer:
         ttk.Button(header, text="Browse…", command=self.choose_workspace).grid(row=1, column=2, padx=(px(6), 0), pady=(px(6), 0))
         ttk.Button(header, text="Refresh", command=self.refresh_sessions).grid(row=1, column=3, padx=(px(6), 0), pady=(px(6), 0))
 
+        run_bar = ttk.Frame(self.root, style="Plate.TFrame", padding=(px(10), 0, px(10), px(6)))
+        run_bar.pack(fill="x")
+        launch_row = ttk.Frame(run_bar, style="Plate.TFrame")
+        launch_row.pack(fill="x")
+        ttk.Label(launch_row, text="Game", width=7, style="Plate.TLabel").pack(side="left")
+        self.launch_box = ttk.Combobox(launch_row, textvariable=self.launch_choice, state="readonly", width=26, font=UI_FONT, postcommand=self._load_targets)
+        self.launch_box.pack(side="left")
+        ttk.Button(launch_row, text="Start game", command=self.start_requested).pack(side="left", padx=(px(6), 0))
+        ttk.Button(launch_row, text="Stop game", command=self.stop_game).pack(side="left", padx=(px(6), 0))
+        ttk.Button(launch_row, text="Set up folders…", command=self.open_setup).pack(side="left", padx=(px(6), 0))
+
+        test_row = ttk.Frame(run_bar, style="Plate.TFrame")
+        test_row.pack(fill="x", pady=(px(6), 0))
+        ttk.Label(test_row, text="Test", width=7, style="Plate.TLabel").pack(side="left")
+        self.test_box = ttk.Combobox(test_row, textvariable=self.test_choice, state="readonly", width=36, font=UI_FONT, postcommand=self._load_tests)
+        self.test_box.pack(side="left")
+        ttk.Button(test_row, text="Run test", command=self.run_test).pack(side="left", padx=(px(6), 0))
+        self._load_tests()
+
         mode_row = ttk.Frame(self.root, style="Plate.TFrame", padding=(px(10), 0, px(10), px(8)))
         mode_row.pack(fill="x")
         self.manual_button = tk.Button(
@@ -558,6 +585,12 @@ class F2Viewer:
         self.manual_button.pack(side="left")
         self.mode_label = ttk.Label(mode_row, style="Plate.TLabel")
         self.mode_label.pack(side="left", padx=(px(12), 0))
+        ttk.Button(mode_row, text="Set", command=self.apply_speed).pack(side="right", padx=(px(6), 0))
+        self.speed_box = ttk.Combobox(mode_row, textvariable=self.speed_choice, width=7, values=("100%", "200%", "400%", "600%", "1000%"), font=UI_FONT)
+        self.speed_box.pack(side="right", padx=(px(6), 0))
+        self.speed_box.bind("<<ComboboxSelected>>", lambda _event: self.apply_speed())
+        self.speed_box.bind("<Return>", lambda _event: self.apply_speed())
+        ttk.Label(mode_row, text="Speed", style="Plate.TLabel").pack(side="right")
         self._show_mode("observe")
 
         # Bottom parts are packed before the feed so a small window shrinks the feed only.
@@ -691,39 +724,28 @@ class F2Viewer:
         target_row = ttk.Frame(body)
         target_row.pack(fill="x", pady=(px(6), 0))
         ttk.Label(target_row, text="Target", width=7).pack(side="left")
-        ttk.Button(target_row, text="Use / move to target", command=self.click_selected_target).pack(side="right", padx=(px(6), 0))
-        self.target_box = ttk.Combobox(target_row, textvariable=self.target_choice, state="readonly", values=[], font=UI_FONT)
-        self.target_box.pack(side="left", fill="x", expand=True)
+        self.target_box = ttk.Combobox(target_row, textvariable=self.target_choice, state="readonly", width=34, values=[], font=UI_FONT)
+        self.target_box.pack(side="left")
+        ttk.Button(target_row, text="Use / move to target", command=self.click_selected_target).pack(side="left", padx=(px(6), 0))
         self.target_choice.set("Press Observe to list targets")
 
-        launch_row = ttk.Frame(body)
-        launch_row.pack(fill="x", pady=(px(6), 0))
-        ttk.Label(launch_row, text="Game", width=7).pack(side="left")
-        self.launch_box = ttk.Combobox(launch_row, textvariable=self.launch_choice, state="readonly", width=26, font=UI_FONT, postcommand=self._load_targets)
-        self.launch_box.pack(side="left")
-        ttk.Button(launch_row, text="Start game", command=self.start_requested).pack(side="left", padx=(px(6), 0))
-        ttk.Button(launch_row, text="Stop game", command=self.stop_game).pack(side="left", padx=(px(6), 0))
-        ttk.Button(launch_row, text="Set up folders…", command=self.open_setup).pack(side="left", padx=(px(6), 0))
+        item_row = ttk.Frame(body)
+        item_row.pack(fill="x", pady=(px(6), 0))
+        ttk.Label(item_row, text="Item", width=7).pack(side="left")
+        self.item_box = SearchableSelect(self.root, item_row, self.item_name, self.px, max_chars=28)
+        self.item_box.button.pack(side="left")
+        ttk.Label(item_row, text="Count").pack(side="left", padx=(px(10), 0))
+        ttk.Entry(item_row, textvariable=self.item_count, width=5, font=UI_FONT).pack(side="left", padx=(px(6), 0))
+        ttk.Button(item_row, text="Spawn item", command=self.spawn_item).pack(side="left", padx=(px(6), 0))
 
-        test_row = ttk.Frame(body)
-        test_row.pack(fill="x", pady=(px(6), 0))
-        ttk.Label(test_row, text="Test", width=7).pack(side="left")
-        ttk.Button(test_row, text="Run test", command=self.run_test).pack(side="right", padx=(px(6), 0))
-        self.test_box = ttk.Combobox(test_row, textvariable=self.test_choice, state="readonly", font=UI_FONT, postcommand=self._load_tests)
-        self.test_box.pack(side="left", fill="x", expand=True)
-        self._load_tests()
-
-        spawn_row = ttk.Frame(body)
-        spawn_row.pack(fill="x", pady=(px(6), 0))
-        ttk.Label(spawn_row, text="Spawn", width=7).pack(side="left")
-        kind_box = ttk.Combobox(spawn_row, textvariable=self.spawn_kind, state="readonly", width=8, values=("Item", "Enemy"), font=UI_FONT)
-        kind_box.pack(side="left")
-        kind_box.bind("<<ComboboxSelected>>", lambda _event: self._load_spawnable())
-        ttk.Button(spawn_row, text="Spawn", command=self.spawn).pack(side="right", padx=(px(6), 0))
-        ttk.Entry(spawn_row, textvariable=self.spawn_count, width=5, font=UI_FONT).pack(side="right", padx=(px(6), 0))
-        ttk.Label(spawn_row, text="Count").pack(side="right", padx=(px(6), 0))
-        self.spawn_box = SearchableSelect(self.root, spawn_row, self.spawn_name, self.px)
-        self.spawn_box.button.pack(side="left", fill="x", expand=True, padx=(px(6), 0))
+        enemy_row = ttk.Frame(body)
+        enemy_row.pack(fill="x", pady=(px(6), 0))
+        ttk.Label(enemy_row, text="Enemy", width=7).pack(side="left")
+        self.enemy_box = SearchableSelect(self.root, enemy_row, self.enemy_name, self.px, max_chars=28)
+        self.enemy_box.button.pack(side="left")
+        ttk.Label(enemy_row, text="Count").pack(side="left", padx=(px(10), 0))
+        ttk.Entry(enemy_row, textvariable=self.enemy_count, width=5, font=UI_FONT).pack(side="left", padx=(px(6), 0))
+        ttk.Button(enemy_row, text="Spawn enemy", command=self.spawn_enemy).pack(side="left", padx=(px(6), 0))
         self._load_spawnable()
 
         player_row = ttk.Frame(body)
@@ -740,7 +762,7 @@ class F2Viewer:
 
         key_row = ttk.Frame(body)
         key_row.pack(fill="x", pady=(px(6), 0))
-        key_options = ("Toggle cursor (m)", "Open inventory (i)", "Open skilldex (s)", "Switch hands (b)", "Change attack mode (n)", "End turn (space)", "Enter", "Escape", "Up", "Down", "Left", "Right", "Dialog choice 1", "Dialog choice 2", "Dialog choice 3", "Dialog choice 4", "Dialog choice 5", "Dialog choice 6", "Dialog choice 7", "Dialog choice 8", "Dialog choice 9")
+        key_options = ("Toggle cursor (m)", "Open inventory (i)", "Take all (a)", "Open skilldex (s)", "Switch hands (b)", "Change attack mode (n)", "End turn (space)", "Town map (t)", "Enter", "Escape", "Up", "Down", "Left", "Right", "Dialog choice 1", "Dialog choice 2", "Dialog choice 3", "Dialog choice 4", "Dialog choice 5", "Dialog choice 6", "Dialog choice 7", "Dialog choice 8", "Dialog choice 9")
         ttk.Label(key_row, text="Key", width=7).pack(side="left")
         ttk.Combobox(key_row, textvariable=self.key_choice, state="readonly", width=26, values=key_options, font=UI_FONT).pack(side="left")
         ttk.Button(key_row, text="Press key", command=self.send_selected_key).pack(side="left", padx=(px(6), px(24)))
@@ -770,7 +792,20 @@ class F2Viewer:
 
     def set_manual(self, on: bool) -> None:
         self._show_mode("manual" if on else "observe")
+        if on and not self._speed_modified:
+            self.speed_choice.set("400%")
         self.send_request({"command": "manual", "arguments": ["on" if on else "off"], "options": {}})
+
+    def apply_speed(self) -> None:
+        raw = self.speed_choice.get().strip().rstrip("%").strip()
+        if not raw.isdigit() or not 100 <= int(raw) <= 1000:
+            messagebox.showinfo("Speed", "Enter a speed from 100 to 1000 (%).")
+            return
+        percent = int(raw)
+        self._speed_modified = True
+        self.speed_choice.set(f"{percent}%")
+        if self._use_live_session():
+            self.send_request({"command": "speed", "arguments": [str(percent)], "options": {}})
 
     def stop_game(self) -> None:
         if self._use_live_session():
@@ -956,10 +991,14 @@ class F2Viewer:
         self._test_run += 1
         this_run = self._test_run
         replaced = self._sessions_to_replace()
+        self._replacing_records = {str(Path(s["record"]).resolve()) for s in replaced if s.get("record")}
         self._log_runner("run test", f"{test}; replacing {len(replaced)} running session(s)")
         previous = self._test_process
+        self.session = None
         self._show_mode("observe")
-        self._set_output("Running " + test + "… press MANUAL to take over, or Run test to replace it.")
+        self._speed_modified = False
+        self.speed_choice.set("1000%")
+        self._set_output("Running " + test + "… press MANUAL OVERRIDE to take over, or Run test to replace it.")
 
         def work() -> None:
             try:
@@ -985,7 +1024,7 @@ class F2Viewer:
                 if this_run != self._test_run:
                     return
                 if "manual takeover" in output:
-                    self.worker_results.put((True, f"{test}: interrupted, you have the game.", "test"))
+                    self.worker_results.put((True, f"{test}: interrupted, you have the game.", "test-manual"))
                 else:
                     lines = output.splitlines()
                     verdict = next((line for line in lines if re.match(r"(PASSED|FAILED) |Fork flows summary", line)), None)
@@ -1001,7 +1040,8 @@ class F2Viewer:
     def _post_if_running(self, session: dict, command: str) -> None:
         """The game may close on its own meanwhile, that is as good as stopping it."""
         try:
-            self._post(session, {"command": command, "arguments": [], "options": {"manual": "yes"}})
+            options = {"manual": "yes", **({"force": "yes"} if command == "stop" else {})}
+            self._post(session, {"command": command, "arguments": [], "options": options})
         except (OSError, URLError, ValueError):
             if self._is_reachable(session):
                 raise
@@ -1030,31 +1070,41 @@ class F2Viewer:
         catalog_file = Path(self.workspace.get()).expanduser() / "tools" / "f2-vanilla-catalog.json"
         try:
             catalog = json.loads(catalog_file.read_text(encoding="utf-8"))
-            if self.spawn_kind.get() == "Item":
-                self.spawnable = {f"{item['name']} ({item['pid']})": int(item["pid"]) for item in catalog["items"]}
-            else:
-                self.spawnable = {f"{critter['name']} ({critter['proto']})": 16777216 + int(critter["proto"]) for critter in catalog["critters"]}
+            self.spawnable_items = {f"{item['name']} ({item['pid']})": int(item["pid"]) for item in catalog["items"]}
+            self.spawnable_enemies = {f"{critter['name']} ({critter['proto']})": 16777216 + int(critter["proto"]) for critter in catalog["critters"]}
         except (OSError, ValueError, KeyError, TypeError):
-            self.spawnable = {}
-        names = sorted(self.spawnable)
-        self.spawn_box.set_values(names)
+            self.spawnable_items = {}
+            self.spawnable_enemies = {}
+        self.item_box.set_values(sorted(self.spawnable_items))
+        self.enemy_box.set_values(sorted(self.spawnable_enemies))
 
-    def spawn(self) -> None:
-        pid = self.spawnable.get(self.spawn_name.get())
-        count = self.spawn_count.get().strip()
+    def spawn_item(self) -> None:
+        pid = self.spawnable_items.get(self.item_name.get())
+        count = self.item_count.get().strip()
         if pid is None or not count.isdigit() or not 0 < int(count) <= 999:
-            messagebox.showinfo("Spawn", "Pick a name and a count from 1 to 999.")
+            messagebox.showinfo("Spawn item", "Pick an item and a count from 1 to 999.")
             return
-        if self.spawn_kind.get() == "Item":
-            setup = {"items": [[pid, int(count)]]}
-        else:
-            # A few hexes away, on another team than the player.
-            script = []
-            for index in range(min(int(count), 6)):
-                script += [f"item := create_object_sid({pid}, tile_num_in_direction(tile_num(dude_obj), {index}, 4), elevation(dude_obj), -1);",
-                           "critter_add_trait(item, 1, 6, 1);"]
-            setup = {"script": script}
-        self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps(setup)}})
+        self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps({"items": [[pid, int(count)]]})}})
+
+    def spawn_enemy(self) -> None:
+        pid = self.spawnable_enemies.get(self.enemy_name.get())
+        count = self.enemy_count.get().strip()
+        if pid is None or not count.isdigit() or not 0 < int(count) <= 999:
+            messagebox.showinfo("Spawn enemy", "Pick an enemy and a count from 1 to 999.")
+            return
+        # Spread enemies in a circle around the player; critter_attempt_placement guarantees clear ground and no overlap.
+        script = []
+        for _ in range(min(int(count), 6)):
+            slot = self._enemy_spawn_slot
+            self._enemy_spawn_slot = (self._enemy_spawn_slot + 1) % 18
+            direction = slot % 6
+            distance = 4 + (slot // 6) * 2
+            script += [
+                f"item := create_object_sid({pid}, 0, elevation(dude_obj), -1);",
+                f"critter_attempt_placement(item, tile_num_in_direction(tile_num(dude_obj), {direction}, {distance}), elevation(dude_obj));",
+                "critter_add_trait(item, 1, 6, 1);",
+            ]
+        self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps({"script": script})}})
 
     def refill_ap(self) -> None:
         setup = {"script": ["set_critter_current_ap(dude_obj, get_critter_stat(dude_obj, 8));"]}
@@ -1206,7 +1256,9 @@ class F2Viewer:
         live = not entry.get("offline")
         self.session = entry["session"] if live else None
         self.session_metadata_path = entry["metadata"]
-        self._show_mode("manual" if self.session and self.session.get("manual") and self.session.get("status") != "ended" else "observe")
+        replacing = str(record.resolve()) in self._replacing_records
+        is_manual = bool(self.session and self.session.get("manual") and self.session.get("status") != "ended" and not replacing)
+        self._show_mode("manual" if is_manual else "observe")
         if not self.record_path or self.record_path.resolve() != record.resolve():
             self.set_record(record)
 
@@ -2037,6 +2089,9 @@ class F2Viewer:
         if self._use_live_session():
             messagebox.showinfo("Game running", "A game session is already running and selected. Stop it before starting another.")
             return
+        self._show_mode("observe")
+        self._speed_modified = False
+        self.speed_choice.set("1000%")
         self.start_game(lambda: self.send_request({"command": "hold", "arguments": ["on"], "options": {}}))
 
     def start_game(self, then) -> None:
@@ -2177,6 +2232,8 @@ class F2Viewer:
                 if command == "test":
                     self.status_text.set(rendered.splitlines()[0])
                     self._show_verdict(ok, rendered.splitlines()[0])
+                elif command == "test-manual":
+                    self.status_text.set(rendered.splitlines()[0])
                 self._set_output(rendered)
                 if command == "start":
                     self._finish_start(ok)

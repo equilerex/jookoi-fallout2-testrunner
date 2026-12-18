@@ -250,6 +250,7 @@ procedure keypress_hook begin
    pressed := get_sfall_arg; dx := get_sfall_arg; vk := get_sfall_arg;
    if pressed == 1 then begin
       display_msg("Test: S1-05 HOOK_KEYPRESS dx=" + dx + " vk=" + vk);
+      float_msg(dude_obj, "Test: HOOK_KEYPRESS", 0);
       // S1-05: returning 0 must be ignored and must NOT swallow the key.
       set_sfall_return(0);
    end
@@ -258,6 +259,7 @@ procedure poison_hook begin
    variable who; variable amount; variable damage;
    who := get_sfall_arg; amount := get_sfall_arg; damage := get_sfall_arg;
    display_msg("Test: HOOK_ADJUSTPOISON player=" + (who == dude_obj) + " amt=" + amount + " dmg=" + damage);
+   float_msg(dude_obj, "Test: HOOK_ADJUSTPOISON", 0);
 end
 procedure light_hook begin
    variable obj; variable intensity; variable radius;
@@ -265,9 +267,11 @@ procedure light_hook begin
    if (obj == -1 and light_map_seen == 0) then begin
       light_map_seen := 1;
       display_msg("Test: HOOK_SETLIGHTING map=1 int=" + intensity + " rad=" + radius);
+      float_msg(dude_obj, "Test: HOOK_SETLIGHTING map", 0);
    end else if (obj != -1 and intensity == 32768 and radius == 4 and light_obj_seen == 0) then begin
       light_obj_seen := 1;
       display_msg("Test: HOOK_SETLIGHTING map=0 int=" + intensity + " rad=" + radius);
+      float_msg(dude_obj, "Test: HOOK_SETLIGHTING obj", 0);
    end
 end
 procedure explosion_hook begin
@@ -276,30 +280,36 @@ procedure explosion_hook begin
    if (obj and exp_seen == 0) then begin
       exp_seen := 1;
       display_msg("Test: HOOK_ONEXPLOSION ev=" + event + " tile=" + tile + " checked=" + checked + " obj=" + obj_name(obj));
+      float_msg(dude_obj, "Test: HOOK_ONEXPLOSION", 0);
    end
 end
 procedure sneak_hook begin
    variable res; variable dur;
    res := get_sfall_arg; dur := get_sfall_arg;
    display_msg("Test: HOOK_SNEAK res=" + res + " dur=" + dur);
+   float_msg(dude_obj, "Test: HOOK_SNEAK", 0);
 end
 procedure deathanim_hook begin
    variable pid; variable attacker; variable target; variable damage; variable unused;
    pid := get_sfall_arg; attacker := get_sfall_arg; target := get_sfall_arg; damage := get_sfall_arg; unused := get_sfall_arg;
    display_msg("Test: HOOK_DEATHANIM1 pid=" + pid + " dmg=" + damage + " arg4=" + unused);
+   float_msg(dude_obj, "Test: HOOK_DEATHANIM1", 0);
 end
 procedure hex_hook begin
    // Lightweight observer registered only briefly during Stage 3 to avoid flooding map load.
    display_msg("Test: HOOK_HEX_BLOCKING fired");
+   float_msg(dude_obj, "Test: HOOK_HEX_BLOCKING", 0);
 end
 procedure combat_ref_hook begin
    if (attacker_seen == 0 and get_last_attacker(dude_obj) != 0) then begin
       attacker_seen := 1;
       display_msg("Test: get_last_attacker ok=1");
+      float_msg(dude_obj, "Test: get_last_attacker", 0);
    end
    if (target_seen == 0 and get_last_target(dude_obj) != 0) then begin
       target_seen := 1;
       display_msg("Test: get_last_target ok=1");
+      float_msg(dude_obj, "Test: get_last_target", 0);
    end
 end
 ` : ''}
@@ -604,6 +614,7 @@ try {
   // =========================================================================
   if (hasStage('features')) {
     beginStage('features');
+    banner('Features: Load-time SSL feature checks & script_error telemetry');
     for (let waited = 0; waited < 20; waited++) {
       const text = fs.readFileSync(activeRecordPath(), 'utf8');
       if (text.includes('TEST done')) break;
