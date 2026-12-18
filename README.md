@@ -1,5 +1,6 @@
 # jookoi-fallout2-testrunner
 
+[Demo](https://youtu.be/i5HbrLMcAiE)
 Unattended Fallout 2 mod test runner and automated route discovery driver. Runs a mod inside a background windowed Community Edition (CE) instance (no fullscreen, no focus stealing, clickable to monitor or record), discovers objectives and feasible routes from a dependency graph, verifies in-game outcomes, records findings with source provenance, and replays verified walkthroughs from a clean start.
 
 The runner is mod-agnostic. The tracked examples and automated checks target the original Fallout 2 game or the CE test interface; campaign routes, game installs, saves, and mod-specific findings belong in the separate mod workspace.
