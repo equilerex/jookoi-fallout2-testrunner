@@ -864,7 +864,8 @@ async function serve(request: Request) {
     }
   }
 
-  game = spawn(gameExe, [`--test-agent=${(agentServer.address() as net.AddressInfo).port}`, '--test-window=shown'], {
+  const premadeIndex = Number(request.options.character ?? 0);
+  game = spawn(gameExe, [`--test-agent=${(agentServer.address() as net.AddressInfo).port}`, '--test-window=shown', `--dev-new-game=${premadeIndex}`], {
     cwd: gameDir,
     env: process.env,
   });
@@ -893,15 +894,10 @@ async function serve(request: Request) {
   }, 5000);
 
   try {
-    await reach('main-menu', 15);
-    await sleep(1500);
-    await press('n'.charCodeAt(0), 3000);
-    for (let step = 0; step < Number(request.options.character ?? 0); step++) await press(keyCodes.right, 800);
-    await press('t'.charCodeAt(0), 1000);
     await reach('field', 15);
     send({ cmd: 'speed', percent: speed });
     await reply('speed');
-    await sleep(1500);
+    await sleep(400);
     let view = request.options.map ? await teleport(request.options) : await observe();
     if (request.options.checkpoint) view = await load(request.options.checkpoint);
     if (request.options.setup) {
