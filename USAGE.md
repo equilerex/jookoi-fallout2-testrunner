@@ -41,7 +41,9 @@ node tools/f2.ts start --map <map-name.map> --tile <tile> --elevation 0 --charac
 
 `--checkpoint NAME` starts from a saved checkpoint instead. Without `--map` the player stays where a new game begins. With `--map` it is a jump (teleport), for checking one thing: story routes must not use it.
 
-Starts the game, makes a new character (`--character` = how many times to press "next" among the premade ones), jumps to the map and prints what is around. The session stays up until `stop`. `start` prints the address of a live panel that shows the session record in a browser.
+Starts the game, makes a new character (`--character` = how many times to press "next" among the premade ones), jumps to the map and prints what is around. The session stays up until `stop`. `start` prints the address of a live panel that shows the session record in a browser, and opens the Python desktop helper by default (including when that session is already running). Later starts reuse its existing window and select the new session. The session dropdown refreshes and retains ended sessions for browsing; the window stays open until closed manually. Pass `--viewer no` to skip the launch notification. The helper stays above other windows by default; move it by dragging its title bar, toggle **Always on top** as needed, and its window position is restored next time. Set `F2_VIEWER_PYTHON` to override the Python executable (`pythonw`/`python` on Windows, `python3` on macOS/Linux by default).
+
+The helper needs Python 3 and Tkinter. It browses records on Linux, macOS and Windows; live controls require it to run on the same host as the runner session.
 
 - Speed is the maximum by default. Watching: `--speed 100`, or change it any time with `speed 100`. Clicks themselves run at normal speed.
 - `--setup FILE.json` prepares the character, see below.
@@ -75,6 +77,7 @@ Starts the game, makes a new character (`--character` = how many times to press 
 | `point TILE [--beside yes]` | screen point of a hex, or of the hex next to it |
 | `toward TILE` | farthest on-screen hex on the way, for places the view cannot scroll to |
 | `setup FILE.json` | change the character or world, see below |
+| `raw --json '<cmd>' [--expect TYPE]` | send a raw test-agent protocol JSON command (v2/v3 direct state/action/branch/path) and wait for reply `TYPE` |
 | `run SPEC.json [--keep yes]` | run a test spec, `--keep` leaves the game up afterwards |
 | `sweep [--minutes N] [--targets N] [--fight no]` | try everything reachable on this map |
 | `wait SECONDS` | collect what the game says |
@@ -170,7 +173,7 @@ Dialog options have consequences: offending someone, starting a fight, locking o
 
 A spec is play by default: it starts at a new game or a checkpoint and walks. `start.map`, `tile`, `elevation`, `setup` and `goto` are refused unless the spec says `"isolated": true`, for testing one spot on its own. Isolated results say nothing about whether a player can get there.
 
-A spec is a JSON file with a start and steps. The run stops at the first failed step, takes a screenshot and writes `<spec>.report.json`. Combat that no step asked for also fails it. Examples: `specs/`.
+A spec is a JSON file with a start and steps. The run stops at the first failed step, takes a screenshot and writes `<spec>.report.json`. By default, combat that no step asked for fails the spec; a root `interruptions` policy can recover incidental dialogue/combat on route steps. Examples: `specs/`.
 
 ```json
 { "name": "Talk to an NPC",
@@ -193,7 +196,7 @@ A spec is a JSON file with a start and steps. The run stops at the first failed 
 | `goto` | `map`, `tile`, `elevation` (a jump, not play) |
 | `key`, `wait`, `fight` | `key`; `seconds`; `sturdy` (heal every turn, default true) |
 
-A `fight` step gives up and fails on a fight not worth testing: more than 15 turns, more than 6 combatants, more than 200 damage taken, or 3 turns without an attack or a step. `limits` overrides: `{ "do": "fight", "limits": { "maxCombatants": 10 } }` (`maxTurns`, `maxDamage`, `maxIdleTurns`). The player dying always fails the step.
+A `fight` step advances every opponent turn and ends the player's turn with `space` when no action is available, preserving unused AP carryover. It does not have a default total-turn, combatant-count, or damage cap. The default stall guard is 8 consecutive **player turns** with no successful hit, movement, flee, or hostile position/count change. Enemy turns do not count as player turns or trigger this guard while still underway. Optional `limits` can impose scenario-specific caps: `{ "do": "fight", "limits": { "maxTurns": 30, "maxIdleTurns": 8 } }`; `maxTurns` counts player turns. The player dying always fails the step.
 
 Before each step the runner saves a checkpoint when the game allows it (`"checkpoints": false` turns it off). A failure prints the command that restarts from there.
 
@@ -265,9 +268,21 @@ The game has ten save slots. Checkpoints are copies of a slot kept in `<run fold
 
 `expect`: `dialog` and `heard` (text patterns), `screen`, `map`, `tile`, `open` (the used door), `event` (every given field must equal one engine event).
 
+### Route-wide interruption recovery
+
+Walkthrough specs may set one root-level `interruptions` policy for incidental dialog and combat instead of scripting recovery into each waypoint:
+
+```json
+"interruptions": { "dialog": "advance", "combat": "fight", "seed": 7, "maxStepResumes": 2 }
+```
+
+Dialog modes are `advance` (recognized leave option, otherwise option 1) and seeded `random`. `combat: "fight"` uses the shipped fight driver and its limits. If dialogue/combat interrupts `walk`, `exit`, or `travel`, the runner settles it and resumes that movement step within the retry budget. It does not blindly replay a `talk`, `use`, or other target action. No policy means strict current behavior: an unexpected interruption fails the spec. Graph-planned `talk`/`choose` steps remain the right way to control consequential dialogue; use route-wide fallback for incidental branches.
+
 ## Routes from goal nodes
 
 Pick the points to pass, the planner writes the spec between them from the dependency graph:
+
+`tools/plan.ts` and `tools/route.ts` are goal/dialog planners, not a full campaign autopilot. The generated steps still need review for starting state, combat readiness, local map movement, hazards, and proof. `travel` automates town marker travel, arrival-marker entry, and the first town entrance; `talk`/`use` approach local targets. During travel/exit, incidental dialog is advanced by the helper and encounters are bounded. A root `interruptions` policy extends recovery to incidental dialog/combat on route steps. See `SPEC-GUIDE.md` for the operator walkthrough and automation boundaries.
 
 ```text
 node tools/plan.ts <route.json> --graph <graph.json> --mod <mod-folder> --out <spec.json>
@@ -283,6 +298,8 @@ A route file has `start` (as in a spec, plus `town` and `state` for what is alre
 | `town:<town-name>` | world map, then travel there |
 
 The planner reads each dialog's options with their conditions, skips options that cannot be true from what is known, avoids options that offend, and prints what it had to assume (conditions it cannot judge). A `talk` step can use `"script": <line in scripts.lst>`: the game says who runs that script, so the name in the graph does not have to match the name on screen. `{ "do": "leave" }` finishes a conversation that only has its last option left.
+
+Generated specs default to route-wide incidental-dialog and combat recovery (`dialog: "advance"`, `combat: "fight"`, up to three movement-step resumes). Override it with `route.interruptions` in the input JSON. Consequential graph-planned conversations still use their explicit selected options. See [Route-wide interruption recovery](#route-wide-interruption-recovery) for policy and resume behavior.
 
 Not yet: moving between maps inside a town (`map:`), `quest:` nodes, goals that are not a dialog (items, fights). Planner results mark every assumed condition, read them.
 

@@ -15,7 +15,13 @@ export const refusal = /cannot get there|can't get there|can not get there|out o
 
 export class StepFailed extends Error {}
 
-export const FIGHT_LIMITS = { maxTurns: 15, maxCombatants: 6, maxDamage: 200, maxIdleTurns: 3 };
+export const FIGHT_LIMITS = { maxIdleTurns: 8 };
+export type FightLimits = {
+  maxTurns?: number;
+  maxCombatants?: number;
+  maxDamage?: number;
+  maxIdleTurns?: number;
+};
 
 export class Player {
   // Everything the game said since `clearSaid`, and the dialog now on screen.
@@ -193,8 +199,13 @@ export class Player {
     return this.clickTile(tile);
   }
 
-  // Walks through a forced/encounter dialogue by preferring explicit leave options, else option 1.
-  async walkThroughDialog(maxTurns = 12) {
+  // Advances incidental dialogue: prefer a recognized exit, option 1, or a seeded random choice.
+  async walkThroughDialog(maxTurns = 12, strategy: 'exit-first' | 'first' | 'random' = 'exit-first', seed = 1) {
+    let randomState = seed >>> 0;
+    const nextRandom = (length: number) => {
+      randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
+      return randomState % length;
+    };
     for (let turn = 0; turn < maxTurns && this.screen === 'dialog'; turn++) {
       const options: string[] = this.dialog?.options ?? [];
       if (!options.length) {
@@ -202,10 +213,15 @@ export class Player {
         continue;
       }
       const exitIdx = options.findIndex((text) => /\[leave\]|\b(bye|goodbye|later|done|see ya|leave)\b/i.test(text));
-      const pick = exitIdx >= 0 ? exitIdx + 1 : 1;
+      const pick = strategy === 'random'
+        ? nextRandom(options.length) + 1
+        : strategy === 'first'
+          ? 1
+          : exitIdx >= 0 ? exitIdx + 1 : 1;
       await this.send('key', [String(pick)]);
       await this.send('wait', [1]);
     }
+    if (this.screen === 'dialog') throw new StepFailed(`dialog did not end after ${maxTurns} automatic choices`);
   }
 
   // Walks onto the exit grid that leads to a map, or to the world map.
@@ -343,29 +359,41 @@ export class Player {
     if (this.screen === 'dialog' && !this.dialog) await this.send('wait', [2]);
   }
 
-  // Plays turns until combat ends. Attacks the nearest hostile, walks up when out of range.
-  // Gives up on fights that are not worth testing, such as a whole town against the player.
-  async fight(sturdy: boolean, limits: Partial<typeof FIGHT_LIMITS> = {}) {
-    const { maxTurns, maxCombatants, maxDamage, maxIdleTurns } = { ...FIGHT_LIMITS, ...limits };
-    let turns = 0;
-    let idle = 0;
+  // Plays until combat ends. It advances every opponent turn and ends the player's
+  // turn when no attack or movement is available, preserving the game's AP carryover.
+  async fight(sturdy: boolean, limits: FightLimits = {}) {
+    const maxIdleTurns = Math.max(1, limits.maxIdleTurns ?? FIGHT_LIMITS.maxIdleTurns);
+    let playerTurns = 0;
+    let stalledTurns = 0;
     let damage = 0;
-    const giveUp = (reason: string) => new StepFailed(`gave up on the fight after ${turns} turns: ${reason}`);
-    for (; this.screen.startsWith('combat'); turns++) {
-      if (turns >= maxTurns) throw giveUp(`combat not over after ${maxTurns} turns`);
-      const { combatants } = (await this.observe(1)).player;
-      if (combatants > maxCombatants) throw giveUp(`${combatants} combatants, limit ${maxCombatants}`);
-      if (damage > maxDamage) throw giveUp(`${damage} damage taken, limit ${maxDamage}`);
-      if (idle >= maxIdleTurns) throw giveUp(`${idle} turns without an attack or a step`);
+    const giveUp = (reason: string) => new StepFailed(`gave up on the fight after ${playerTurns} player turns: ${reason}`);
+    const hostileState = (view: any) => view.objects
+      .filter((object: any) => object.kind === 'critter' && object.hostile)
+      .map((object: any) => `${object.name}|${object.tile}`)
+      .sort()
+      .join(';');
+
+    while (this.screen.startsWith('combat')) {
       if (this.screen !== 'combat-player-turn') {
+        // Enemy turns can be long. They do not consume the player's-turn budget.
         await this.send('wait', [2]);
         continue;
+      }
+
+      if (limits.maxTurns !== undefined && playerTurns >= limits.maxTurns) {
+        throw giveUp(`explicit player-turn limit ${limits.maxTurns} reached`);
+      }
+      const beforeTurn = await this.observe();
+      if (limits.maxCombatants !== undefined && beforeTurn.player.combatants > limits.maxCombatants) {
+        throw giveUp(`${beforeTurn.player.combatants} combatants, explicit limit ${limits.maxCombatants}`);
+      }
+      if (limits.maxDamage !== undefined && damage > limits.maxDamage) {
+        throw giveUp(`${damage} damage taken, explicit limit ${limits.maxDamage}`);
       }
       if (sturdy) await this.send('setup', [], { json: JSON.stringify({ heal: true }) });
 
       let walked = false;
-      let acted = false;
-      const before = this.said.length;
+      const eventStart = this.said.length;
       for (let action = 0; action < 8 && this.screen === 'combat-player-turn'; action++) {
         const view = await this.observe();
         const enemy = view.objects.find((object: any) => object.kind === 'critter' && object.hostile);
@@ -380,44 +408,60 @@ export class Player {
         }
         if (!this.screen.startsWith('combat')) break;
         const ap = (await this.observe(1)).player.ap[0];
-        if (ap < apBefore) {
-          acted = true;
-          continue;
-        }
+        if (ap < apBefore) continue;
 
-        // The attack did not happen. Close in once, then give the turn away.
+        // The attack did not happen. Close in once; if movement is not available,
+        // the turn-ending key below passes the remaining AP to the next turn.
         if (walked) break;
         walked = true;
+        const tileBeforeMove = (await this.observe(1)).player.tile;
         try {
           await this.cursor(CURSOR.walk);
-          const at = (await this.observe(1)).player.tile;
-          // Next to the enemy if that can be shown, otherwise part of the way.
           await this.clickTile(enemy.tile, true).catch(async (error) => {
             const point = await this.send('toward', [enemy.tile]);
-          if (!safeMapPoint(point.at)) throw error;
+            if (!safeMapPoint(point.at)) throw error;
             await this.send('click', [point.at[0], point.at[1]]);
           });
-          if ((await this.observe(1)).player.tile !== at) acted = true;
         } catch (error) {
           if (!(error instanceof StepFailed)) throw error;
-          break;
         }
+        if ((await this.observe(1)).player.tile === tileBeforeMove) break;
       }
 
-      idle = acted ? 0 : idle + 1;
       if (this.screen !== 'combat-player-turn') continue;
       const enemies = (await this.observe()).objects.filter((object: any) => object.hostile);
-      // Return asks to end combat, the game allows it once nobody is after the player.
+      // Enter asks to end combat when nobody is hostile; space ends this turn otherwise.
       await this.send('key', [enemies.length === 0 ? 'enter' : 'space']);
       if (enemies.length === 0 && this.screen === 'combat-player-turn') await this.send('key', ['space']);
-      await this.send('wait', [2]);
-      for (const text of this.said.slice(before).filter((message) => message.type === 'monitor').map((message) => message.text)) {
+
+      // Keep advancing the opposing side until the player gets another turn or combat ends.
+      while (this.screen.startsWith('combat') && this.screen !== 'combat-player-turn') {
+        await this.send('wait', [2]);
+      }
+
+      const turnEvents = this.said.slice(eventStart);
+      const afterTurn = this.screen.startsWith('combat') ? await this.observe() : undefined;
+      const madeDamage = turnEvents.some((message: any) => message.type === 'event' && message.name === 'attack' && message.hit && message.damage > 0);
+      const fled = turnEvents.some((message: any) => message.type === 'event' && message.name === 'flee');
+      const targetStateChanged = afterTurn ? hostileState(beforeTurn) !== hostileState(afterTurn) : true;
+      const playerMoved = afterTurn ? afterTurn.player.tile !== beforeTurn.player.tile : true;
+      if (madeDamage || fled || targetStateChanged || playerMoved) stalledTurns = 0;
+      else stalledTurns++;
+
+      for (const text of turnEvents.filter((message) => message.type === 'monitor').map((message) => message.text)) {
         damage += Number(text.match(/^You (?:were (?:critically )?hit|suffer) (?:for )?(\d+)/)?.[1] ?? 0);
+      }
+      playerTurns++;
+      if (limits.maxDamage !== undefined && damage > limits.maxDamage) {
+        throw giveUp(`${damage} damage taken, explicit limit ${limits.maxDamage}`);
+      }
+      if (this.screen.startsWith('combat') && stalledTurns >= maxIdleTurns) {
+        throw giveUp(`no hit, movement, flee, or target-state change for ${stalledTurns} consecutive player turns`);
       }
     }
     // Some clicks above tolerate failure, death must still come through.
     if (this.died) throw new StepFailed('the player died');
-    return turns;
+    return playerTurns;
   }
 }
 

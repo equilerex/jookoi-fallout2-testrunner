@@ -1,0 +1,15 @@
+{
+  "isolated": true,
+  "name": "Fork suite: in-session combat step",
+  "start": {},
+  "checkpoints": false,
+  "steps": [
+    {
+      "do": "fight",
+      "sturdy": true,
+      "limits": {
+        "maxTurns": 6
+      }
+    }
+  ]
+}

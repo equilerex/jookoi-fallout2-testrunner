@@ -45,6 +45,7 @@ const help = `node tools/f2.ts <command>
 start also takes --setup FILE.json and --speed PERCENT (100 to 1000, default
 1000 or "speed" in f2.local.json; 100 for watching). The game always runs
 windowed in the background (windowed=1, --test-window=shown, never hidden or fullscreen).
+The desktop telemetry viewer opens by default after a session starts; use --viewer no to skip it.
   speed PERCENT        change it while running
   trace on|off         toggle live opIf bytecode branch edge tracing (recorded in session.jsonl & digest.json)
   save NAME            checkpoint. Only while walking around: not in combat or dialog
@@ -589,6 +590,16 @@ async function serve(request: Request) {
       case 'note':
         record(JSON.parse(options.json ?? '{}'));
         return { noted: true };
+      case 'raw': {
+        const payload = JSON.parse(options.json ?? '{}');
+        if (options.expect) {
+          for (let i = inbox.length - 1; i >= 0; i--) {
+            if (inbox[i].type === options.expect) inbox.splice(i, 1);
+          }
+        }
+        send(payload);
+        return options.expect ? reply(String(options.expect)) : { sent: true };
+      }
       case 'stop':
         return { stopped: true };
       default:
@@ -826,6 +837,7 @@ function isRunning(pid: number) {
 async function start(argv: string[], quiet = false) {
   const existing = readSession();
   if (existing && isRunning(existing.pid)) {
+    if (parse(argv).options.viewer !== 'no') launchViewer();
     throw new Error(
       `session "${existing.sessionId ?? 'default'}" is already running (pid ${existing.pid}); use "stop" or pass --session <new-id>`,
     );
@@ -844,12 +856,44 @@ async function start(argv: string[], quiet = false) {
       console.log(`session record: ${session.record}`);
       if (!quiet) print(session.start);
       console.log(`live panel: http://127.0.0.1:${session.port}/panel?token=${session.token}`);
+      if (parse(argv).options.viewer !== 'no') launchViewer();
       return;
     }
     if (session?.status === 'failed') throw new Error(session.error);
     if (child.exitCode !== null) break;
   }
   throw new Error('session did not start');
+}
+
+function launchViewer() {
+  const viewer = path.join(root, 'tools', 'f2-viewer.py');
+  const interpreters = process.env.F2_VIEWER_PYTHON
+    ? [process.env.F2_VIEWER_PYTHON]
+    : process.platform === 'win32'
+      ? ['pythonw', 'python']
+      : ['python3'];
+  const launch = (index: number) => {
+    const python = interpreters[index];
+    const child = spawn(python, [viewer, '--workspace', root, '--session-file', sessionFile], {
+      cwd: root,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    let fallbackTried = false;
+    const fallback = () => {
+      if (fallbackTried) return;
+      fallbackTried = true;
+      if (index + 1 < interpreters.length) launch(index + 1);
+      else console.warn(`could not open desktop viewer; launch it manually with python tools/f2-viewer.py`);
+    };
+    child.once('error', fallback);
+    child.once('exit', (code) => {
+      if (code && code !== 0) fallback();
+    });
+    child.unref();
+  };
+  launch(0);
 }
 
 function listSessions(prune = false) {

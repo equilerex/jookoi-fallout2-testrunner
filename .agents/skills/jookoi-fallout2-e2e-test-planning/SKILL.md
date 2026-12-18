@@ -9,8 +9,8 @@ Plan campaign routes as actions over changing game state. Quest titles and scrip
 
 ## Read first
 
-1. Read `SPEC-GUIDE.md` for test types and action evidence.
-2. Read `USAGE.md` for route commands, starting states, saves, and checkpoint behavior.
+1. Read `SPEC-GUIDE.md` for test types, field movement, world-map travel, combat, and action evidence.
+2. Read `USAGE.md` for runner commands, route commands, starting states, saves, and checkpoint behavior; read `docs/live-control.md` for cursor and inventory controls.
 3. Read the active architecture plan for current scope and deliverable order.
 4. Read the game's/mod's route, character, and engine references only as needed. If inspecting scripts, dialogue, maps, or engine behavior, read the matching `jookoi-fallout2-modder` reference and obey the repository's copy/source rule.
 5. Inspect existing route specs, findings, and session digests before planning a new attempt.
@@ -45,6 +45,20 @@ Record evidence provenance and verification independently. A claim can have stat
 - Rank candidates against explicit objectives such as travel/action count, time pressure, resource budget, skill reliability, and combat risk. Preserve different resulting states when a choice affects future NPCs, hostility, inventory, or route options.
 - Give the AI a compact dossier: the candidate paths, relevant dialogue text, state transitions, unresolved conditions, evidence provenance, and graph coverage gaps. Keep the full graph and raw script data in local files for queries rather than placing them in the prompt.
 - Use the AI for narrative interpretation, ambiguity review, choice rationale, and route explanation. Use static search for candidate reachability and a live CE run to verify actual behavior. A static path is only a hypothesis until its gates and effects are checked.
+
+## Turn the route into actions the runner can drive
+
+Before writing steps, state the current screen and map, player location, route objective, and whether this is earned play or isolated setup. A world-map location, its arrival marker, and its local map are three distinct states. For normal walkthrough travel, leave via an observed exit and use the spec's `travel` step; assert the resulting local map. Do not use `goto` as a substitute for reaching a town.
+
+Write a route at the level of quest goals, town transitions, and meaningful local destinations. Do not make the agent hand-script each cursor toggle, hex click, combat turn, or incidental dialogue option when a runner action already handles it. Use `tools/route.ts auto` when the request is a goal and graph-supported outcomes can find the path; use `tools/plan.ts` when the desired graph nodes are already known; hand-author a spec only for actions or assertions those planners cannot express. Review and verify the resulting route, but do not replace the runner's movement/action helpers with a second layer of manually scripted clicks.
+
+For every local interaction, include a resolvable target (`who`, script, kind, or tile) and expected evidence afterward. The runner's `talk`/`use` helpers find and approach targets, then select the interaction cursor. Low-level commands must do those checks themselves. Use fresh `observe` output for target tiles, `steps`, and screen points. If the target is off-screen, `center` then observe; use `toward` for a visible intermediate movement when the view cannot reach its tile. Walk only in cursor 0 and verify the player tile changed. Interact in cursor 1 outside combat, then assert the dialog, state change, inventory delta, refusal, or screen/map transition. Never infer success from a command returning or a generic script dispatch.
+
+Use the graph for known, consequential dialogue paths: it records options, conditions, and effects, including successful and unsuccessful branches. `tools/plan.ts` generates dialog and town-travel steps from selected goal nodes; `tools/route.ts auto` searches feasible alternatives, executes, verifies, and repairs against live state. Prefer the branch that reaches the requested outcome while preserving required NPC/world state; include a bad or unsuccessful branch only when the scenario is testing it. Review generated steps for character readiness, hazards, local movement, entry/exit transitions, and exact proof. A graph candidate is not a live result. For incidental dialogue, the runner already has a simple advance policy during travel/exit; it prefers an exit phrase and otherwise picks option 1. The crawl tries distinct options, but it is exploratory, not a goal route. Do not manually map every incidental conversation into a quest plan.
+
+For intended combat, declare the encounter and readiness in the route, but do not hand-author every attack. Use the `fight` step to drive turns, then verify player attack and `combat-end` events. Its default sturdy mode heals the player each turn. The driver advances every opponent turn, ends the player's turn when actions are unavailable so unused AP carries over, and has no default total-turn/combatant/damage cap. It stops only after 8 consecutive player turns with no successful hit or other combat state progress (unless the scenario adds explicit limits). If that stall guard fires while combat remains active, record it as incomplete and preserve the report; do not describe the fight as completed.
+
+For routes that should pass through incidental interruptions, set the root `interruptions` policy in the spec (`dialog: "advance"` or seeded `"random"`, `combat: "fight"`). The runner settles these interruptions and resumes `walk`, `exit`, and `travel` within the configured retry budget; it avoids blind retries of target actions. Leave consequential conversation choices to the graph-generated `talk`/`choose` steps. Without an interruption policy, specs stay strict and report unplanned combat/dialogue. This is a route-level switch, not per-click agent micromanagement.
 
 ## Make progression executable
 

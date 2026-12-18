@@ -25,31 +25,62 @@ end
 
 procedure run_checks begin
    variable id; variable id2; variable before; variable xp; variable pos; variable t; variable item; variable i;
+   variable npc; variable text; variable back; variable arr; variable mtable; variable wpn;
 
-   // Virtual file system. Writes advance the position: byte 1, short 2, int 4, float 4.
-   id := fs_create("probe_a", 16);
+   // Virtual file system. Writes advance the position: byte 1, short 2, int 4, float 4, string len+1, bstring len.
+   id := fs_create("probe_a", 32);
    call ok("fs_create returns an id (0 is the first file, as in sfall)", id >= 0);
-   call eq("fs_size after create", fs_size(id), 16);
+   call eq("fs_size after create", fs_size(id), 32);
    fs_write_byte(id, 7);
    fs_write_short(id, 300);
    fs_write_int(id, 70000);
    fs_write_float(id, 1.5);
-   call eq("fs_pos after four writes", fs_pos(id), 11);
+   fs_write_string(id, "AB");
+   fs_write_bstring(id, "CD");
+   call eq("fs_pos after six writes", fs_pos(id), 16);
    fs_seek(id, 0);
    call eq("fs_seek resets pos", fs_pos(id), 0);
    call eq("fs_read_byte", fs_read_byte(id), 7);
    call eq("fs_read_short", fs_read_short(id), 300);
    call eq("fs_read_int", fs_read_int(id), 70000);
    call eq("fs_read_float", fs_read_float(id), 1.5);
-   fs_resize(id, 32);
-   call eq("fs_resize", fs_size(id), 32);
-   call eq("fs_find finds the file", fs_find("probe_a"), id);
+   call eq("fs_write_string byte 0", fs_read_byte(id), 65);
+   call eq("fs_write_string byte 1", fs_read_byte(id), 66);
+   call eq("fs_write_string null terminator", fs_read_byte(id), 0);
+   call eq("fs_write_bstring byte 0", fs_read_byte(id), 67);
+   call eq("fs_write_bstring byte 1", fs_read_byte(id), 68);
+   fs_resize(id, 40);
+   call eq("fs_resize", fs_size(id), 40);
+   call eq("fs_resize resets pos", fs_pos(id), 0);
+   fs_resize(id, -1);
+   call eq("fs_resize(-1) keeps file alive (marks persistent)", fs_find("probe_a"), id);
+   call eq("fs_resize(-1) preserves size", fs_size(id), 40);
    id2 := fs_copy("probe_b", "probe_a");
    call ok("fs_copy returns a new id", id2 >= 0 and id2 != id);
    call eq("fs_find finds the copy", fs_find("probe_b"), id2);
    fs_delete(id);
    call eq("fs_find after delete", fs_find("probe_a"), -1);
    fs_delete(id2);
+
+   // S1-04: out-of-range map_var and local_var return 0 in global/detached context.
+   call eq("map_var out-of-range returns 0", map_var(9999), 0);
+   call eq("local_var negative returns 0", local_var(-1), 0);
+   call eq("local_var out-of-range returns 0", local_var(9999), 0);
+
+   // S1-09: get_ini_string supports up to 1023 characters (stock CE truncated at 255).
+   text := "";
+   for (i := 0; i < 60; i++) text := text + "0123456789";
+   sfall_func2("set_ini_setting", "f2_probe_tmp.ini|S19|Long", text);
+   back := get_ini_string("f2_probe_tmp.ini|S19|Long");
+   call eq("get_ini_string reads 600-char value", strlen(back), 600);
+
+   // S1-10 & S1-12: set_global_script_repeat(-1) toggle and temp array creation in global pass.
+   arr := temp_array(4, 0);
+   arr[0] := 42;
+   call eq("temp_array usable in global script", arr[0], 42);
+   set_global_script_repeat(0);
+   set_global_script_repeat(-1);
+   set_global_script_repeat(-1);
 
    // Kill counters.
    before := get_kill_counter(0);
@@ -58,11 +89,12 @@ procedure run_checks begin
    mod_kill_counter(0, -3);
    call eq("kill counter changes back", get_kill_counter(0), before);
 
-   // Traits: clear them, add, ignore a duplicate, ignore a third.
+   // Traits: clear them, add, ignore a duplicate, ignore a third, reject invalid id.
    for (i := 0; i < 16; i++) begin
       remove_trait(i);
    end
    call eq("remove_trait clears traits", has_trait(2, dude_obj, 3), 0);
+   call eq("add_trait invalid id returns -1", sfall_func1("add_trait", 99), -1);
    sfall_func1("add_trait", 3);
    call eq("add_trait adds the first", has_trait(2, dude_obj, 3), 1);
    sfall_func1("add_trait", 3);
@@ -71,23 +103,41 @@ procedure run_checks begin
    sfall_func1("add_trait", 7);
    call eq("add_trait ignores a third", has_trait(2, dude_obj, 7), 0);
 
-   // Fake traits.
+   // Fake traits & NPC fake perks/traits (S2-07).
    set_fake_trait("probe trait", 1, 0, "probe description");
    call eq("has_fake_trait", has_fake_trait("probe trait"), 1);
    call eq("has_fake_trait unknown", has_fake_trait("no such trait"), 0);
+   npc := create_object_sid(16777224, tile_num(dude_obj) + 4, elevation(dude_obj), -1);
+   party_add(npc);
+   sfall_func5("set_fake_perk_npc", npc, "npc probe perk", 2, 0, "npc perk desc");
+   call eq("has_fake_perk_npc returns set rank", sfall_func2("has_fake_perk_npc", npc, "npc probe perk"), 2);
+   sfall_func5("set_fake_trait_npc", npc, "npc probe trait", 1, 0, "npc trait desc");
+   call eq("has_fake_trait_npc returns 1", sfall_func2("has_fake_trait_npc", npc, "npc probe trait"), 1);
+   sfall_func5("set_selectable_perk_npc", npc, "npc sel perk", 1, 0, "npc sel desc");
+   party_remove(npc);
+   destroy_object(npc);
 
-   // Perk box helpers: must not crash, values are read back where there is a getter.
+   // Perk box helpers & perk_add_mode (1/2/4) & set_perk_level_mod.
    clear_selectable_perks;
    set_perkbox_title("probe title");
    hide_real_perks;
    show_real_perks;
+   perk_add_mode(1);
+   perk_add_mode(4);
+   perk_add_mode(2);
+   set_perk_level_mod(0);
    call ok("get_perk_available returns an int", get_perk_available(0) >= 0);
+   call ok("has_fake_perk with integer id returns an int", has_fake_perk(0) >= 0);
 
-   // Experience modifiers.
+   // Experience & combat modifiers (including rounding check for set_xp_mod).
    set_xp_mod(200);
    xp := get_pc_stat(2);
    give_exp_points(100);
    call eq("set_xp_mod doubles experience", get_pc_stat(2) - xp, 200);
+   set_xp_mod(150);
+   xp := get_pc_stat(2);
+   give_exp_points(13);
+   call eq("set_xp_mod rounds 13 * 1.5 to 20", get_pc_stat(2) - xp, 20);
    set_xp_mod(100);
    xp := get_pc_stat(2);
    give_exp_points(100);
@@ -97,7 +147,21 @@ procedure run_checks begin
    set_pyromaniac_mod(5);
    set_hit_chance_max(95);
    set_base_hit_chance_mod(95, 0);
+   set_critter_hit_chance_mod(dude_obj, 95, 0);
    apply_heaveho_fix;
+   sfall_func4("set_spray_settings", 1, 2, 1, 2);
+   sfall_func3("set_drugs_data", 0, 53, 10);
+   sfall_func4("item_make_explosive", 51, 51, 10, 20);
+
+   // Knockback modifiers (weapon, target, attacker) + remove.
+   wpn := create_object_sid(236, 0, 0, -1);
+   set_weapon_knockback(wpn, 1, 2);
+   remove_weapon_knockback(wpn);
+   destroy_object(wpn);
+   set_target_knockback(dude_obj, 1, 1);
+   remove_target_knockback(dude_obj);
+   set_attacker_knockback(dude_obj, 1, 1);
+   remove_attacker_knockback(dude_obj);
 
    // Viewport.
    set_viewport_x(40);
@@ -118,7 +182,7 @@ procedure run_checks begin
    add_obj_to_inven(dude_obj, item);
    call ok("get_current_inven_size grows with an item", sfall_func1("get_current_inven_size", dude_obj) > before);
 
-   // Interface bar.
+   // Interface bar, tags 1 & 2 (S2-06), overlay, print, palette.
    sfall_func0("intface_hide");
    call eq("intface_is_hidden after hide", sfall_func0("intface_is_hidden"), 1);
    sfall_func0("intface_show");
@@ -126,6 +190,33 @@ procedure run_checks begin
    sfall_func1("intface_redraw", -1);
    show_iface_tag(1);
    hide_iface_tag(1);
+   show_iface_tag(2);
+   hide_iface_tag(2);
+   t := sfall_func0("add_iface_tag");
+   if (t >= 5) then begin
+      show_iface_tag(t);
+      call eq("is_iface_tag_active(custom) after show", is_iface_tag_active(t), 1);
+      hide_iface_tag(t);
+      call eq("is_iface_tag_active(custom) after hide", is_iface_tag_active(t), 0);
+   end
+   sfall_func2("interface_overlay", 16, 1);
+   sfall_func5("interface_print", "probe", 16, 10, 10, 215);
+   sfall_func2("interface_overlay", 16, 2);
+   sfall_func2("interface_overlay", 16, 0);
+   set_palette("color.pal");
+
+   // Locks, hero appearance, metarule table, multi-quest failure value.
+   call eq("lock_is_jammed on non-jammed object is 0", sfall_func1("lock_is_jammed", dude_obj), 0);
+   sfall_func1("unjam_lock", dude_obj);
+   sfall_func1("set_unjam_locks_time", 12);
+   set_dm_model("hmjmps");
+   set_df_model("hfjmps");
+   set_hero_race(0);
+   set_hero_style(0);
+   mtable := sfall_func0("get_metarule_table");
+   call ok("get_metarule_table returns non-empty array", len_array(mtable) > 10);
+   sfall_func2("set_quest_failure_value", 700, 1);
+   sfall_func2("set_quest_failure_value", 701, 2);
 
    // Misc values and calls that must not fail.
    call eq("init_hook returns 0", init_hook, 0);
@@ -133,8 +224,6 @@ procedure run_checks begin
    call ok("graphics_funcs_available is 0 or 1", graphics_funcs_available == 0 or graphics_funcs_available == 1);
    force_graphics_refresh(0);
    sfall_func0("exec_map_update_scripts");
-   sfall_func2("set_quest_failure_value", 700, 1);
-   sfall_func1("set_unjam_locks_time", 12);
    block_combat(0);
 
    // Hook registration: registering twice is one registration, proc 0 unregisters.

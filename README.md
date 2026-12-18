@@ -90,6 +90,14 @@ npm run f2 -- stop --profile my-mod --session agent-a
 npm run digest -- latest --run ..\my-mod-runtime --json yes
 ```
 
+Open the cross-platform desktop telemetry viewer and manual controller (Python 3 + Tkinter):
+
+```text
+python tools/f2-viewer.py
+```
+
+See [the desktop helper guide](docs/desktop-helper.md) for session browsing and manual control details.
+
 > Parallel agents should pass distinct `--session <id>` flags (or set `F2_SESSION=<id>`) so each agent gets its own `.f2-session-id-<id>.json` and ephemeral TCP/HTTP ports without colliding. All CE sessions are hardcoded to background windowed mode (`--test-window=shown`, `windowed=1` in `fallout2.cfg` and `f2_res.ini`; never fullscreen, never hidden).
 
 ## Machine-Readable Outputs (for AI Agents)

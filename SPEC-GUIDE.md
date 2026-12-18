@@ -4,6 +4,68 @@ Commands and step fields are in `USAGE.md`. This is how to decide what to write.
 
 For a campaign-length route, use the [campaign route planning skill](.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md).
 
+## Choose the right tool
+
+| Need | Use | What it does not prove |
+|---|---|---|
+| Check one script/map behavior from a prepared state | `f2.ts setup` + `goto`, or an isolated spec | That normal play reaches the state or location |
+| Verify a player can complete a route | A walkthrough spec with a new game or earned checkpoint, `exit`, `travel`, `walk`, `talk`, `choose`, and explicit expectations | Anything outside the steps and assertions |
+| Turn dependency-graph quest goals into a first draft | `tools/plan.ts` with a route JSON | Full campaign planning, gear/readiness, local navigation design, or proof; review and run the generated spec |
+| Search alternate quest paths from graph data | `tools/route.ts` | Live behavior until the candidate is played and verified |
+| Explore many interactions without a quest goal | `f2.ts crawl` | A guided walkthrough or quest/branch coverage |
+| Rerun a planned route when its scripts change | `tools/watch.ts` | Whether the route is correct beyond its assertions |
+
+Do not treat these as interchangeable. `plan.ts` generates dialog and town-travel steps from named goals; a route author still needs to check the start state, preparations, local map actions, hazards, and evidence. A crawl is exploratory stress work, not the next step when the task asks for an intended story route.
+
+### What the scripts already automate
+
+- `talk` and `use` resolve targets from observations, walk closer when needed, select the interaction cursor, and check the resulting state.
+- `travel` clicks a known world-map area, waits for arrival, clicks the party marker/triangle, enters the first town exit, and verifies the local map. It also handles a bounded number of travel encounters.
+- `exit` walks to an observed exit and confirms the destination map or world map.
+- `fight` chooses a nearby hostile, tries an attack, and moves closer if needed. It heals each player turn by default and has explicit limits.
+- For an incidental dialogue during travel or exit, the helper selects a leave option when recognized, otherwise option 1, for a bounded number of turns. `tools/plan.ts` uses graph-derived choices for the planned conversations it generates.
+- `crawl` systematically tries distinct dialogue options in exploration mode; it is not the goal-directed route driver.
+
+The base `run` remains strict unless a route supplies a root interruption policy. Do not paper over an interruption by writing a manual click/attack sequence for every route. Keep intended conversation branches explicit when they affect the quest goal, and let the route driver settle incidental conversations.
+
+For route specs that should handle incidental interruptions, set one root policy instead of adding recovery actions at every step:
+
+```json
+"interruptions": {
+  "dialog": "random",
+  "combat": "fight",
+  "seed": 7,
+  "maxStepResumes": 2
+}
+```
+
+`dialog` may be `advance` (prefer a recognized exit option, otherwise choose option 1) or seeded `random`. `combat: "fight"` calls the runner's fight driver. After a combat or dialogue interrupts a `walk`, `exit`, or `travel`, the route driver settles it and resumes that movement step up to `maxStepResumes`. It does not repeat `talk`, `use`, or other target actions automatically, because they may have already changed state. Keep graph-planned choices explicit for consequential dialogue; use the fallback only for incidental conversation. Fight limits still apply, and a fight-limit failure remains an incomplete route.
+
+Leaving this policy out keeps strict spec behavior: an unrequested combat or unexpected dialogue stops the spec for diagnosis.
+
+## Operator walkthrough: where the character is and what a click means
+
+Start each action by reading `observe`. Check `screen` first: `worldmap`, `field`, `dialog`, inventory/other modal screens, and combat screens accept different actions. On `field`, check the `map`, player `tile`, `cursor`, and the target's `tile`, `steps`, `at`, and `hostile` fields. `dist` is straight-line distance; `steps` estimates the walk needed to stand beside the target.
+
+### Move around a field map
+
+1. Use `observe` to pick a reachable target and record the current player tile. If the target has no `at` point, use `center <target tile>` and observe again. If it is too far for the view, use `toward <target tile>` to find a visible step toward it.
+2. Walk with cursor `0`. `m` toggles between walk (`0`) and pointer (`1`) outside combat. Click a visible floor hex or a point from `point <tile>`; then `observe` again. A click may move only part way. Repeat from fresh coordinates until the player reaches the intended area. Never assume a click moved to its destination: compare the player tile.
+3. For an interaction, switch to pointer (`1`), then click the target's current `at` point. Re-observe after approaching or changing cursor: old points can be stale after the camera or character moves. The click may still walk toward a distant target rather than finish the interaction; confirm the expected dialog, object state, inventory change, script event, or refusal.
+4. If the action is refused, classify why before retrying. Change position, cursor, screen state, or prerequisite as needed; do not resend the identical click unchanged.
+
+The spec runner's `talk` and `use` helpers find the target, approach it when needed, select the interaction cursor, click, and inspect the resulting state. In a hand-written command sequence, the author must do those checks explicitly. A `walk` step targets a tile; it does not assert that a later conversation or use action succeeded.
+
+### Travel between a town and its local map
+
+The world map is a travel screen, not a teleport or a town's local map. In a walkthrough spec, use `exit` to reach the world map and `travel` to reach a known town. The travel helper clicks the town marker, waits for the party to arrive, clicks the party's arrival marker (the small triangle), then enters the first town entrance and verifies the local field. For manual control: observe the world map, click the town's `areas[].at`, wait/observe until `party.walking` is false at the destination, click the party arrival marker, and follow the entrance prompt if the screen remains `worldmap`. Verify `observe` reports `field` and the intended local `map` before continuing.
+
+Use `goto --map ...` only for isolated diagnostics after the character is already on a field map. A map jump is patched setup, not travel, and cannot support a walkthrough claim.
+
+### Combat in a walkthrough
+
+Prepare the character on the field before the encounter and verify the actual equipped `hand` and ammo. A granted item is not automatically equipped. Only treat combat as intended when the route asks for it; then use `fight` and inspect player `attack` and `combat-end` events. The default fight helper uses `sturdy: true` (heals each player turn), advances opponents until the player's next turn, and ends the player's turn when no action is available so unused AP carries over. It has no default total-turn, combatant-count, or damage cap; its stall guard is 8 player turns without a hit or other combat state progress. If that stall guard fires while combat remains active, record the run as blocked/incomplete; it is not a completed fight. Do not silently skip a still-active fight in a walkthrough.
+
 ## Pick the kind of test
 
 - **Walkthrough spec** (play, `start` is a new game or a checkpoint, no jumps): the real test. A player can do it, so a pass means a player can.

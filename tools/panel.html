@@ -7,6 +7,16 @@
   #lines div { padding: 0 10px; white-space: pre-wrap; border-left: 3px solid transparent; }
   .monitor { color: #7c7; } .dialog { color: #9cf; } .float { color: #cc9; } .sent { color: #888; } .intent { color: #fff; } .warn { color: #fc6; } .event { color: #9bd; } .heartbeat { color: #667; }
   #lines .bad { color: #f88; border-left-color: #f66; } .patched { color: #c9f; }
+  #suiteBar { position: sticky; top: 30px; background: #181a1f; border-bottom: 1px solid #2c313c; padding: 6px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; z-index: 2; }
+  #suiteBar[hidden] { display: none; }
+  .pill { padding: 1px 7px; border-radius: 10px; font-weight: bold; }
+  .pill.pass { background: #1d3b24; color: #7ee787; }
+  .pill.fail { background: #441c1f; color: #ff7b72; }
+  .pill.unseen { background: #3b2f16; color: #e3b341; }
+  .pill.todo { background: #222938; color: #8b949e; }
+  #suiteProgress { width: 120px; height: 8px; background: #262b34; border-radius: 4px; overflow: hidden; }
+  #suiteProgress > div { height: 100%; background: #3fb950; width: 0%; transition: width .2s; }
+  #suiteDetails { margin: 0; padding: 8px 10px; background: #14171c; color: #ccc; border-bottom: 1px solid #2c313c; white-space: pre-wrap; max-height: 260px; overflow: auto; }
 </style>
 <header>
   <span id="status">loading</span>
@@ -16,6 +26,17 @@
   <label><input type="checkbox" id="follow" checked> follow</label>
   <label><input type="checkbox" id="engine"> engine log</label>
 </header>
+<div id="suiteBar" hidden>
+  <strong id="suiteStage">suite</strong>
+  <div id="suiteProgress"><div id="suiteFill"></div></div>
+  <span class="pill pass" id="suitePass">0 passed</span>
+  <span class="pill fail" id="suiteFail">0 failed</span>
+  <span class="pill unseen" id="suiteUnseen">0 unseen</span>
+  <span class="pill todo" id="suiteTodo">0 to go</span>
+  <span id="suiteRemaining" style="color:#8b949e"></span>
+  <button id="suiteToggle">details</button>
+</div>
+<pre id="suiteDetails" hidden></pre>
 <pre id="digest" hidden style="margin:0;padding:8px 10px;background:#181818;color:#ddd;border-bottom:1px solid #333;white-space:pre-wrap"></pre>
 <div id="lines"></div>
 <script>
@@ -24,9 +45,38 @@
   const issue = /error|fatal|exception|can't find|cannot|could not|unable|invalid/i;
   let from = 0, errors = 0, viewing = new URLSearchParams(location.search).get('session') || '', current = '', timer;
   const scriptErrors = new Map();
+  let lastSuite = null;
+  function updateSuite(suite) {
+    lastSuite = suite;
+    const bar = document.getElementById('suiteBar');
+    bar.hidden = false;
+    const done = Number(suite.doneStages || 0);
+    const total = Number(suite.totalStages || 1);
+    const remaining = Array.isArray(suite.remaining) ? suite.remaining : [];
+    document.getElementById('suiteStage').textContent = suite.stage ? `Stage ${Math.min(done + (suite.state === 'running' ? 1 : 0), total)}/${total}: ${suite.stage}` : `Suite ${done}/${total}`;
+    document.getElementById('suiteFill').style.width = `${Math.round((done / Math.max(total, 1)) * 100)}%`;
+    document.getElementById('suiteFill').style.background = suite.failed > 0 ? '#f85149' : '#3fb950';
+    document.getElementById('suitePass').textContent = `${suite.passed || 0} passed`;
+    document.getElementById('suiteFail').textContent = `${suite.failed || 0} failed`;
+    document.getElementById('suiteUnseen').textContent = `${suite.unseen || 0} unseen`;
+    document.getElementById('suiteTodo').textContent = `${remaining.length} stage${remaining.length === 1 ? '' : 's'} to go`;
+    document.getElementById('suiteRemaining').textContent = remaining.length ? 'next: ' + remaining.join(', ') : 'complete';
+    const details = document.getElementById('suiteDetails');
+    if (Array.isArray(suite.checks)) {
+      const fails = suite.checks.filter((c) => c[1] === 'fail').map((c) => `FAIL   ${c[0]} (${c[2]})`);
+      const unseens = suite.checks.filter((c) => c[1] === 'unseen').map((c) => `UNSEEN ${c[0]} (${c[2]})`);
+      const passes = suite.checks.filter((c) => c[1] === 'pass').map((c) => `PASS   ${c[0]} (${c[2]})`);
+      details.textContent = [...fails, ...unseens, ...(remaining.length ? [`TO GO  ${remaining.join(', ')}`] : []), ...passes].join('\n');
+    }
+  }
+  document.getElementById('suiteToggle').onclick = () => {
+    const box = document.getElementById('suiteDetails');
+    box.hidden = !box.hidden;
+  };
   const withSession = (path) => path + '?token=' + token + (viewing ? '&session=' + encodeURIComponent(viewing) : '');
   function describe(entry) {
     const message = entry.received;
+    if (entry.suite) return ['intent', `[suite] ${entry.suite.stage || 'done'}: ${entry.suite.passed || 0} passed, ${entry.suite.failed || 0} failed, ${entry.suite.unseen || 0} unseen, ${(entry.suite.remaining || []).length} stages to go`];
     if (entry.sent) return ['sent', '> ' + JSON.stringify(entry.sent)];
     if (entry.patched) return ['patched', 'patched ' + JSON.stringify(entry.patched)];
     if (entry.intent) return ['intent', '# ' + entry.intent];
@@ -81,6 +131,7 @@
       from += batch.length;
       for (const text of batch) {
         const entry = JSON.parse(text);
+        if (entry.suite) updateSuite(entry.suite);
         const message = entry.received;
         if (message?.type === 'event' && (message.name === 'script_error' || message.name === 'script_error_summary')) {
           showScriptError(message, entry.time);
@@ -125,6 +176,9 @@
     from = 0;
     errors = 0;
     scriptErrors.clear();
+    lastSuite = null;
+    document.getElementById('suiteBar').hidden = true;
+    document.getElementById('suiteDetails').hidden = true;
     lines.replaceChildren();
     document.getElementById('digest').hidden = true;
     poll();

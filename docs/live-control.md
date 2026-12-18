@@ -2,6 +2,8 @@
 
 All commands use the runner's CE test-agent session. Read `USAGE.md` for complete CLI behavior and `.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md` for scenario workflow.
 
+For higher-level route authoring, planner selection, and the limits of automatic recovery, see `SPEC-GUIDE.md` and `.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md`.
+
 ## Session loop
 
 ```powershell

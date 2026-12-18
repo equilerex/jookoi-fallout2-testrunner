@@ -42,6 +42,15 @@ export type Spec = {
   leveling?: Leveling;
   // Read after the steps. A wait step cannot see skills or perks.
   prove?: LevelProof;
+  // Optional route-wide recovery for incidental dialogs and encounters. Target actions are not blindly repeated.
+  interruptions?: {
+    dialog?: 'advance' | 'random';
+    combat?: 'fight';
+    seed?: number;
+    maxStepResumes?: number;
+    sturdy?: boolean;
+    fightLimits?: Step['limits'];
+  };
   start: { map?: string; tile?: number; elevation?: number; character?: number; checkpoint?: string; setup?: object };
   steps: Step[];
 };
@@ -137,6 +146,59 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
   }
 }
 
+async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, context: Context) {
+  const policy = spec.interruptions;
+  const intentionalDialog = ['talk', 'choose', 'leave'].includes(step.do) || !!step.expect?.dialog;
+  const resumable = ['walk', 'exit', 'travel'].includes(step.do);
+  const maxResumes = Math.max(0, policy?.maxStepResumes ?? 3);
+  let resumes = 0;
+  const settleDialog = async () => {
+    if (policy?.dialog) await player.walkThroughDialog(12, policy.dialog === 'random' ? 'random' : 'exit-first', (policy.seed ?? 1) + context.index);
+  };
+  const settleCombat = async () => {
+    if (policy?.combat === 'fight') await player.fight(policy.sturdy ?? true, policy.fightLimits);
+  };
+
+  for (;;) {
+    if (!intentionalDialog && player.screen === 'dialog') {
+      if (!policy?.dialog) throw new StepFailed('interrupted by unexpected dialog');
+      await settleDialog();
+    }
+    if (step.do !== 'fight' && player.screen.startsWith('combat')) {
+      if (!policy?.combat) throw new StepFailed('interrupted by active combat');
+      await settleCombat();
+      if (!resumable || resumes >= maxResumes) throw new StepFailed(`combat handled; ${step.do} was interrupted and not resumed`);
+      resumes++;
+    }
+
+    try {
+      await runStep(player, step, context);
+    } catch (error) {
+      if (!(error instanceof StepFailed)) throw error;
+      if (step.do !== 'fight' && player.screen.startsWith('combat') && policy?.combat === 'fight') {
+        await settleCombat();
+        if (resumable && resumes < maxResumes) {
+          resumes++;
+          continue;
+        }
+        throw new StepFailed(`combat handled; ${step.do} was interrupted and not resumed`);
+      }
+      if (step.do === 'walk' && player.screen === 'dialog' && policy?.dialog && resumes < maxResumes) {
+        await settleDialog();
+        resumes++;
+        continue;
+      }
+      throw error;
+    }
+
+    if (!intentionalDialog && player.screen === 'dialog') {
+      if (!policy?.dialog) throw new StepFailed('step left an unexpected dialog open');
+      await settleDialog();
+    }
+    return;
+  }
+}
+
 // A run that stands for play starts at a new game or a checkpoint and walks.
 export function jumpsWithoutSayingSo(spec: Spec) {
   if (spec.isolated) return undefined;
@@ -199,7 +261,7 @@ export async function runSpec(ask: Ask, spec: Spec, evidence: (name: string) => 
       );
     }
     try {
-      await runStep(player, step, { file, index });
+      await runStepWithInterruptions(player, spec, step, { file, index });
       console.log(`pass ${label}`);
       results.push({ step, status: 'pass', heard: player.heard(), dialog: player.dialog });
     } catch (error) {

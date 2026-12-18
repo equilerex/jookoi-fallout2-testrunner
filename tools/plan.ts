@@ -3,7 +3,7 @@
 //
 //   node tools/plan.ts <route.json> --graph <graph.json> --mod <mod folder> [--out <spec.json>]
 //
-// route.json: { "name": "...", "start": { "checkpoint": "..." , "town": "Elko" }, "nodes": [ ... ] }
+// route.json: { "name": "...", "start": { "checkpoint": "..." , "town": "Elko" }, "nodes": [ ... ], "interruptions": { ... } }
 // A node is a string:
 //   variable:696=1            reach this game variable value by talking (any script that sets it)
 //   variable:696=1 by elkoc3  only that script
@@ -210,7 +210,12 @@ for (const entry of route.nodes as (string | { save: string })[]) {
   }
 }
 
-const spec: Spec = { name: route.name ?? path.basename(routeFile), start: route.start, steps } as Spec;
+const spec: Spec = {
+  name: route.name ?? path.basename(routeFile),
+  start: route.start,
+  interruptions: route.interruptions ?? { dialog: 'advance', combat: 'fight', maxStepResumes: 3 },
+  steps,
+} as Spec;
 for (const key of ['town', 'state']) delete (spec.start as any)?.[key];
 const out = rest.includes('--out') ? option('--out') : undefined;
 if (out) fs.writeFileSync(out, `${JSON.stringify(spec, null, 2)}\n`);
