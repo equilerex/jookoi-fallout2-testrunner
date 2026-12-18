@@ -8,7 +8,7 @@
       "do": "fight",
       "sturdy": true,
       "limits": {
-        "maxTurns": 15
+        "maxTurns": 5
       }
     }
   ]

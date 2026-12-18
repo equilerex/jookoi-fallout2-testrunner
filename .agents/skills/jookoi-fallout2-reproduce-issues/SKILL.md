@@ -42,6 +42,14 @@ node tools/f2.ts goto --map MAP.map --profile NAME
 
 `--readonly yes` runs the script and does not set patched.
 
+## Stat caps and action points
+
+Read the indexed stat definitions before changing stats. Fallout 2 uses `STAT_max_hp` (7) for maximum HP and `STAT_max_move_points` (8) for maximum AP. Maximum AP is capped at 99: setting it to 500 is clamped to 99. Keep fixture values within the cap and assert the resulting value, not the requested input. Verify the player's current and maximum AP in fresh `observe` output before driving combat.
+
+Damage can trigger a hit-flinch animation that interrupts the next field click. In automated scenarios, finish and verify field movement before applying damage, or wait for the flinch to end before clicking.
+
+For isolated weapon hit tests, cap the player's SPECIAL stats at 10 and set the hit-chance ceiling/modifiers to 100. Read back Perception, Agility, and Luck before firing so a miss is not mistaken for a weapon-mode failure.
+
 ## Specs
 
 `node tools/f2.ts run SPEC.json [--keep yes] [--profile NAME]`

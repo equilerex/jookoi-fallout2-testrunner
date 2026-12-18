@@ -1,8 +1,40 @@
 # Findings
 
-Flaws seen while running the game. Written by the runner, one entry per distinct message.
+This file has two parts:
+1. **Human Summary (below):** The actual bugs our automated tests caught, what they mean in plain English, what is already fixed on our fork, and what is still broken in upstream `fallout2-ce`.
+2. **Raw Runner Log (`F001`+ further down):** Auto-appended by `tools/findings.ts` to deduplicate raw engine log lines. Most of those old entries are noisy Mutants Rising jump-in warnings or already-fixed errors from earlier builds.
 
-Status: `seen` (one session) → `confirmed` (another session hit it too) → `fixed` (set by hand) → `verified` (set by hand after a clean rerun of the steps). A `fixed` or `verified` entry that shows up again becomes `reopened`. Edit `status` and add `note` lines freely, the runner only touches `status`, `sessions` and `last`.
+### Real Engine Bugs Caught & Fixed (Still Broken in Upstream `fallout2-ce`)
+
+| ID | What Broke (Plain English) | Upstream `fallout2-ce` | Our Fork (`test-agent`) |
+|---|---|---|---|
+| **F056** (`EF-001`) | **Instant game crash when tuning explosives:** Any mod script calling `set_dynamite_damage`, `set_plastic_damage`, or `set_explosion_max_targets` immediately crashed the game (`0xE06D7363`) because the engine forgot to push a return value onto the script stack. | **Still broken** (ready for upstream PR) | **Fixed & verified** (`5b362ff7`) |
+| **F057** (`EF-003`) | **Poisoned & Radiated HUD tags ignored scripts:** Calling `show_iface_tag(1)` or `(2)` on a healthy player did nothing, and `is_iface_tag_active(1)/(2)` kept returning `0`. | **Still missing** (upstream PR candidate) | **Fixed & verified** (`5b362ff7`) |
+
+### Fork-Only Fixes (Historical Reference)
+
+| ID | What Broke (Plain English) | Why It Mattered | Status |
+|---|---|---|---|
+| **F058** (`EF-002`) | **Town perception log flood:** Walking into Klamath Downtown dumped ~9,600 identical perception lines into `session.jsonl` because Fallout 2 polls perception on every NPC tick. | Made logs and the live viewer unreadable. Now `test_agent` only logs first sight and range changes (~99% smaller), while real mod hooks still run on every tick. | **Fixed & verified** (`b5c77a7a`) |
+| **F003** | **Could not run two games at once:** Launching a second test game exited immediately with code 1 due to single-instance mutex locks. | Blocked parallel testing and debugging. | **Fixed** on `test-agent` |
+
+### Still Open / Known Engine Limits
+
+- **Swapping weapons inside `HOOK_ONDEATH` (`EF-005`):** Equipping a weapon on the player while a death animation is still finishing freezes combat permanently (`screen: "combat"`). Present in upstream `fallout2-ce` and our fork. Workaround in tests: swap weapons on `HOOK_COMBATTURN` instead.
+- **`set_obj_visibility` during save/map load (`F009`):** CE ignores visibility changes while loading a save and logs an error. Needs verification against sfall (`S1-13`).
+
+### What to Ignore in the Raw Log Below
+
+- **`F001`, `F007` (`Undefined opcode 81ea`):** Old `init_hook` crashes from before our fork implemented `init_hook`. No longer occur on our fork.
+- **`F002`, `F004`–`F006`, `F010`–`F055`:** Raw script warnings from early Mutants Rising teleport-in probes (missing normal quest setup) and runner experiments. Keep them untouched only so `tools/findings.ts` does not re-create them.
+
+For the full engine-side technical notes and upstream PR checklist, see [ENGINE_FINDINGS.md](file:///D:/repos/Babylon-5/fallout-mods/jookoi-fallout2-ce-forked/docs/ENGINE_FINDINGS.md).
+
+---
+
+### Raw Runner Log (Auto-Managed)
+
+Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fixed` (set by hand) -> `verified` (set by hand after a clean rerun of the steps). A `fixed` or `verified` entry that shows up again becomes `reopened`. Edit `status` and add `note` lines freely, the runner only touches `status`, `sessions`, `last` and `source`.
 
 ## F001 Error during execution: Undefined opcode 81ea. Current script: scripts\gl_weapon_reload.int, procedure start
 
@@ -488,3 +520,248 @@ Status: `seen` (one session) → `confirmed` (another session hit it too) → `f
   - click (walk) screen 1232,512
   - click (pointer) door Curtain at tile 35076
   - click (walk) screen 576,260
+
+## F042 Script Error: f2-sessions/2026-12-17T21-48-21-171Z/setup-1.int: op_use_obj_on_obj: obj is NULL
+
+- status: seen
+- sessions: 2026-12-17T21-48-21-171Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: fast-action | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\fast-action | profile:vanilla
+- map: Temple Entrance
+- steps:
+  - say " I see. I guess I'll be going then."
+  - click (pointer) critter Klint at tile 21101
+  - say " I have some questions of you."
+  - say " Very well."
+  - click (pointer) critter Klint at tile 21101
+  - say " All right, I'm off to take the test."
+  - click (pointer) critter Klint at tile 21101
+  - say " All right, I'm off to take the test."
+
+## F043 op_use_obj_on_obj: obj is NULL [f2-sessions/2026-12-17T21-48-21-171Z/setup-1.int.start+0x128 (bytecode 0x1e6, opcode 33093)]
+
+- status: seen
+- sessions: 2026-12-17T21-48-21-171Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: fast-action | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\fast-action | profile:vanilla
+- map: Temple Entrance
+- steps:
+  - say " I see. I guess I'll be going then."
+  - click (pointer) critter Klint at tile 21101
+  - say " I have some questions of you."
+  - say " Very well."
+  - click (pointer) critter Klint at tile 21101
+  - say " All right, I'm off to take the test."
+  - click (pointer) critter Klint at tile 21101
+  - say " All right, I'm off to take the test."
+
+## F044 Script Error: f2-sessions/2026-12-17T21-49-38-541Z/setup-1.int: op_use_obj_on_obj: obj is NULL
+
+- status: seen
+- sessions: 2026-12-17T21-49-38-541Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: fast-action | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\fast-action | profile:vanilla
+- map: Temple Entrance
+- steps:
+  - say " I see. I guess I'll be going then."
+  - click (pointer) screen 503,605
+  - say " I have some questions of you."
+  - say " Very well."
+  - click (pointer) critter Klint at tile 21101
+  - say " All right, I'm off to take the test."
+  - click (pointer) critter Klint at tile 21101
+  - say " All right, I'm off to take the test."
+
+## F045 op_use_obj_on_obj: obj is NULL [f2-sessions/2026-12-17T21-49-38-541Z/setup-1.int.start+0x128 (bytecode 0x1e6, opcode 33093)]
+
+- status: seen
+- sessions: 2026-12-17T21-49-38-541Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: fast-action | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\fast-action | profile:vanilla
+- map: Temple Entrance
+- steps:
+  - say " I see. I guess I'll be going then."
+  - click (pointer) screen 503,605
+  - say " I have some questions of you."
+  - say " Very well."
+  - click (pointer) critter Klint at tile 21101
+  - say " All right, I'm off to take the test."
+  - click (pointer) critter Klint at tile 21101
+  - say " All right, I'm off to take the test."
+
+## F046 inven_wield failed! ERROR ERROR ERROR!
+
+- status: confirmed
+- sessions: 2026-12-17T21-49-38-541Z, 2026-12-17T22-23-15-738Z, 2026-12-18T14-22-26-031Z
+- first: 2026-12-17
+- last: 2026-12-18
+- source: fast-action | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\fast-action | profile:vanilla; desert-brawl-2 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\desert-brawl-2 | profile:vanilla; weapon-mode-probe | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\weapon-mode-probe | profile:vanilla
+- map: Temple: Foyer
+- steps:
+  - click (attack) critter Giant Ant at tile 25502
+  - click (walk) screen 400,224
+  - click (attack) critter Giant Ant at tile 25502
+  - click (attack) critter Giant Ant at tile 25502
+  - click (pointer) screen 383,206
+  - click (walk) screen 352,260
+  - click (pointer) corpse Giant Ant at tile 26105
+  - click (pointer) screen 382,209
+
+## F047 Script Error: f2-sessions/2026-12-17T21-49-38-541Z/setup-5.int: op_wield_obj_critter: follows
+
+- status: seen
+- sessions: 2026-12-17T21-49-38-541Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: fast-action | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\fast-action | profile:vanilla
+- map: Temple: Foyer
+- steps:
+  - click (attack) critter Giant Ant at tile 25502
+  - click (walk) screen 400,224
+  - click (attack) critter Giant Ant at tile 25502
+  - click (attack) critter Giant Ant at tile 25502
+  - click (pointer) screen 383,206
+  - click (walk) screen 352,260
+  - click (pointer) corpse Giant Ant at tile 26105
+  - click (pointer) screen 382,209
+
+## F048 op_wield_obj_critter: follows [f2-sessions/2026-12-17T21-49-38-541Z/setup-5.int.start+0x90 (bytecode 0x14c, opcode 32986)]
+
+- status: seen
+- sessions: 2026-12-17T21-49-38-541Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: fast-action | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\fast-action | profile:vanilla
+- map: Temple: Foyer
+- steps:
+  - click (attack) critter Giant Ant at tile 25502
+  - click (walk) screen 400,224
+  - click (attack) critter Giant Ant at tile 25502
+  - click (attack) critter Giant Ant at tile 25502
+  - click (pointer) screen 383,206
+  - click (walk) screen 352,260
+  - click (pointer) corpse Giant Ant at tile 26105
+  - click (pointer) screen 382,209
+
+## F049 Script Error: f2-sessions/2026-12-17T22-23-15-738Z/setup-3.int: op_wield_obj_critter: follows
+
+- status: seen
+- sessions: 2026-12-17T22-23-15-738Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: desert-brawl-2 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\desert-brawl-2 | profile:vanilla
+- map: Desert
+- steps:
+  - jump to desert1.map
+  - click (walk) screen 410,310
+  - click (walk) screen 390,289
+
+## F050 op_wield_obj_critter: follows [f2-sessions/2026-12-17T22-23-15-738Z/setup-3.int.start+0x60 (bytecode 0x10a, opcode 32986)]
+
+- status: seen
+- sessions: 2026-12-17T22-23-15-738Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: desert-brawl-2 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\desert-brawl-2 | profile:vanilla
+- map: Desert
+- steps:
+  - jump to desert1.map
+  - click (walk) screen 410,310
+  - click (walk) screen 390,289
+
+## F051 Script Error: f2-sessions/2026-12-17T22-23-15-738Z/setup-4.int: op_wield_obj_critter: follows
+
+- status: seen
+- sessions: 2026-12-17T22-23-15-738Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: desert-brawl-2 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\desert-brawl-2 | profile:vanilla
+- map: Desert
+- steps:
+  - jump to desert1.map
+  - click (walk) screen 410,310
+  - click (walk) screen 390,289
+  - drag 340,345 to 455,435
+  - drag 340,450 to 555,435
+
+## F052 op_wield_obj_critter: follows [f2-sessions/2026-12-17T22-23-15-738Z/setup-4.int.start+0x42 (bytecode 0xec, opcode 32986)]
+
+- status: seen
+- sessions: 2026-12-17T22-23-15-738Z
+- first: 2026-12-17
+- last: 2026-12-17
+- source: desert-brawl-2 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\desert-brawl-2 | profile:vanilla
+- map: Desert
+- steps:
+  - jump to desert1.map
+  - click (walk) screen 410,310
+  - click (walk) screen 390,289
+  - drag 340,345 to 455,435
+  - drag 340,450 to 555,435
+
+## F053 ERROR: wmSetupCritterObjs: wmSetupRndNextTileNum:
+
+- status: seen
+- sessions: 2026-12-18T03-06-54-269Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: combat-playtest | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\combat-playtest | profile:vanilla
+- map: start
+- steps:
+  - jump to desert1.map
+  - click (walk) screen 410,310
+
+## F054 Script Error: f2-sessions/2026-12-18T14-22-26-031Z/setup-1.int: op_wield_obj_critter: follows
+
+- status: seen
+- sessions: 2026-12-18T14-22-26-031Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: weapon-mode-probe | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\weapon-mode-probe | profile:vanilla
+- map: Desert
+- steps:
+  - jump to desert2.map
+
+## F055 op_wield_obj_critter: follows [f2-sessions/2026-12-18T14-22-26-031Z/setup-1.int.start+0xa6 (bytecode 0x162, opcode 32986)]
+
+- status: seen
+- sessions: 2026-12-18T14-22-26-031Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: weapon-mode-probe | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\weapon-mode-probe | profile:vanilla
+- map: Desert
+- steps:
+  - jump to desert2.map
+
+
+## F056 CE Crash (0xE06D7363): metarule2_explosions missing stack push in sfall_opcodes.cc
+
+- status: verified
+- sessions: 2026-12-18T04-23-30-637Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: vanilla | profile:vanilla | engine:jookoi-fallout2-ce-forked (test-agent)
+- map: Desert
+- note: Upstream CE bug in `src/sfall_opcodes.cc:1623-1632`. `EXPL_SET_DYNAMITE_EXPLOSION_DAMAGE`, `EXPL_SET_PLASTIC_EXPLOSION_DAMAGE`, and `EXPL_SET_EXPLOSION_MAX_TARGET` omitted `programStackPushInteger(program, 0)`, underflowing the SSL VM stack and crashing `fallout2-ce.exe` with `0xE06D7363`. Fixed on `test-agent`; tracked in `../jookoi-fallout2-ce-forked/docs/ENGINE_FINDINGS.md` (`EF-001`) for upstream PR cherry-pick.
+
+## F057 Fork S2-06: is_iface_tag_active(1)/(2) checks dudeHasState instead of interface tag bar
+
+- status: verified
+- first: 2026-12-18
+- last: 2026-12-18
+- source: vanilla | profile:vanilla | engine:jookoi-fallout2-ce-forked (test-agent)
+- note: `op_show_iface_tag(1)/(2)` called `dudeEnableState`, which was a no-op for `DUDE_STATE_POISONED`/`RADIATED` (`src/critter.cc:1214-1229`). Fixed in `src/interface.cc` (`gManualPoisonedTag`/`gManualRadiatedTag`) and `src/sfall_opcodes.cc`; regression test added to `specs/fork-features/gl_f2features.ssl`. Tracked in `../jookoi-fallout2-ce-forked/docs/ENGINE_FINDINGS.md` (`EF-003`).
+
+## F058 test_agent: HOOK_WITHINPERCEPTION (23) floods session.jsonl with ~9,600 duplicate polls
+
+- status: verified
+- sessions: 2026-12-18T04-23-30-637Z, 2026-12-18T04-26-42-339Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: vanilla | profile:vanilla | engine:jookoi-fallout2-ce-forked (test-agent)
+- map: Downtown
+- note: Fallout 2 polls `objectWithinPerception` every AI tick. Added edge-triggered `(watcher, target, type) -> result` dedupe in `ScriptHookCall::reportToTestAgent()` (`src/sfall_script_hooks.cc`) while keeping real hook execution unchanged for mod scripts. Tracked in `../jookoi-fallout2-ce-forked/docs/ENGINE_FINDINGS.md` (`EF-002`).

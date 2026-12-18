@@ -40,6 +40,7 @@ const help = `node tools/f2.ts <command>
   monitor [--seconds N] poll status during a run; print only progress changes and heartbeat checks
                        chaos monkey over several maps. Verbs: talk use items heal walk maps fight, skills sneak lockpick
                        steal traps firstaid doctor science repair. Default talk use items walk maps. Report: crawl.report.json
+  hold on|off          manual control: no timeout kill and no automatic stop. The viewer turns it on
   stop
 
 start also takes --setup FILE.json and --speed PERCENT (100 to 1000, default
@@ -230,6 +231,14 @@ async function serve(request: Request) {
   let screen = 'starting';
   let lastHeard = Date.now();
   let timeoutFailure = false;
+  // Manual control: a person is using this session, so the runner must not end it.
+  let held = false;
+  let hangReported = false;
+  const hold = (on: boolean) => {
+    if (held === on) return;
+    held = on;
+    record({ warning: on ? 'manual control: timeout kill and automatic stop are off' : 'manual control released: timeout kill and automatic stop are on' });
+  };
   let lastHeartbeatAt = Date.now();
   let lastProgressAt = Date.now();
   let lastHeartbeatRecordAt = 0;
@@ -264,6 +273,7 @@ async function serve(request: Request) {
   let unnamedError = '';
   const onMessage = (message: Message) => {
     lastHeard = Date.now();
+    hangReported = false;
     if (message.type === 'heartbeat') {
       const now = Date.now();
       const changed = screen !== message.screen;
@@ -350,6 +360,10 @@ async function serve(request: Request) {
     return captured ? file : undefined;
   };
   const failTimeout = async (reason: string) => {
+    if (held) {
+      record({ warning: `session kept for manual control after timeout: ${reason}` });
+      return `runner timeout: ${reason} (session kept, manual control)`;
+    }
     const screenshot = await captureTimeout(reason);
     ended = `runner timeout: ${reason}${screenshot ? `; screenshot ${screenshot}` : ''}`;
     game?.kill();
@@ -600,8 +614,12 @@ async function serve(request: Request) {
         send(payload);
         return options.expect ? reply(String(options.expect)) : { sent: true };
       }
+      case 'hold':
+        hold(values[0] !== 'off');
+        return { held };
       case 'stop':
-        return { stopped: true };
+        // "auto" is the runner cleaning up after a run or crawl. A person's stop always works.
+        return options.auto && held ? { stopped: false, kept: 'manual control, use "stop" to end it' } : { stopped: true };
       default:
         throw new Error(`unknown command "${command}"`);
     }
@@ -632,6 +650,7 @@ async function serve(request: Request) {
           screen,
           heartbeatAgeMs: Date.now() - lastHeartbeatAt,
           heartbeatCount,
+          held,
           progressAgeMs: Date.now() - lastProgressAt,
           screenChangedAt: new Date(lastScreenChangeAt).toISOString(),
           lastIntent,
@@ -663,17 +682,19 @@ async function serve(request: Request) {
         outgoing.writeHead(403).end();
         return;
       }
+      const request: Request = JSON.parse(body);
+      // Takes effect at once, also while an earlier command is still waiting on the game.
+      if (request.options.manual) hold(true);
       // One command at a time, the game has one cursor.
       queue = queue.then(async () => {
-        const request: Request = JSON.parse(body);
-        let answer;
+        let answer: { ok: boolean; result?: any; error?: string };
         try {
           answer = { ok: true, result: await run(request) };
         } catch (error) {
           answer = { ok: false, error: (error as Error).message };
         }
         outgoing.end(JSON.stringify({ ...answer, feed: feed.splice(0), screen }));
-        if (request.command === 'stop') shutdown();
+        if (request.command === 'stop' && answer.result?.stopped !== false) shutdown();
       });
     });
   });
@@ -751,7 +772,8 @@ async function serve(request: Request) {
 
   // A game stuck in a script loop stops sending heartbeats.
   setInterval(() => {
-    if (!ended && agent && Date.now() - lastHeard > 60000) {
+    if (!ended && !hangReported && agent && Date.now() - lastHeard > 60000) {
+      hangReported = true;
       record({ hang: true });
       void failTimeout('hang: no heartbeat for 60 s');
     }
@@ -1001,7 +1023,7 @@ async function runSpecFile(request: Request) {
     console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
     if (!report.passed) process.exitCode = 1;
   } finally {
-    if (startedHere && !request.options.keep) await command('stop').catch(() => {});
+    if (startedHere && !request.options.keep) await command('stop', [], { auto: 'yes' }).catch(() => {});
   }
 }
 
@@ -1033,7 +1055,7 @@ async function runCrawl(request: Request) {
     console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
   } finally {
     if (request.options.keep !== 'yes') {
-      await command('stop').catch((error) => console.error(`could not stop CE session: ${(error as Error).message}`));
+      await command('stop', [], { auto: 'yes' }).catch((error) => console.error(`could not stop CE session: ${(error as Error).message}`));
     }
   }
 }

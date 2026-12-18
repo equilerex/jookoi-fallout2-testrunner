@@ -189,9 +189,13 @@ procedure run_checks begin
    call eq("intface_is_hidden after show", sfall_func0("intface_is_hidden"), 0);
    sfall_func1("intface_redraw", -1);
    show_iface_tag(1);
+   call eq("S2-06 is_iface_tag_active(1 Poisoned) after show", is_iface_tag_active(1), 1);
    hide_iface_tag(1);
+   call eq("S2-06 is_iface_tag_active(1 Poisoned) after hide", is_iface_tag_active(1), 0);
    show_iface_tag(2);
+   call eq("S2-06 is_iface_tag_active(2 Radiated) after show", is_iface_tag_active(2), 1);
    hide_iface_tag(2);
+   call eq("S2-06 is_iface_tag_active(2 Radiated) after hide", is_iface_tag_active(2), 0);
    t := sfall_func0("add_iface_tag");
    if (t >= 5) then begin
       show_iface_tag(t);

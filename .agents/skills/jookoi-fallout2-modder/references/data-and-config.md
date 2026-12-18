@@ -162,6 +162,29 @@ For a world-map location, follow its map row through city and world-map tables. 
 
 Reports are evidence for review, not proof that the game behaves correctly. If a check recovers from malformed input, treat findings after the recovery point as provisional. Fix the source, then rerun the full check and keep the clean report. The whole-mod script scan is not archive-aware: check missing message files or IDs against `master.dat` and `patch000.dat` before treating them as definite errors. Report which file types and relationships remain unchecked.
 
+## Critter stat and skill ranges
+
+Default engine clamps from `stat.cc` (`gStatDescriptions`). Values written via `set_critter_stat`, `set_pc_base_stat`, or `set_pc_extra_stat` are clamped to these limits unless a script raises the ceiling first with `set_pc_stat_max` / `set_npc_stat_max` / `set_stat_max` (or `set_skill_max` for skills).
+
+| Stat / ID | Min | Max | Notes |
+|---|---:|---:|---|
+| SPECIAL (`0..6`: ST, PE, EN, CH, IN, AG, LK) | `1` | `10` | Base + extra clamped to `1..10` |
+| `STAT_MAXIMUM_HIT_POINTS` (`7`) | `0` | `999` | Current HP (`35`) allows `0..2000` |
+| `STAT_MAXIMUM_ACTION_POINTS` (`8`) | `1` | `99` | Requests above `99` clamp to `99` unless `set_pc_stat_max(8, N)` is called |
+| `STAT_ARMOR_CLASS` (`9`) | `0` | `999` | - |
+| `STAT_MELEE_DAMAGE` (`11`) | `0` | `500` | Unarmed damage (`10`) is `0..INT_MAX` |
+| `STAT_CARRY_WEIGHT` (`12`) | `0` | `999` | Over-encumbrance blocks field and combat walking |
+| `STAT_SEQUENCE` (`13`) | `0` | `60` | - |
+| `STAT_HEALING_RATE` (`14`) | `0` | `30` | - |
+| `STAT_CRITICAL_CHANCE` (`15`) | `0` | `100` | Better Criticals (`16`) is `-60..100` |
+| `STAT_DAMAGE_THRESHOLD*` (`17..23`) | `0` | `100` | All damage types |
+| `STAT_DAMAGE_RESISTANCE*` (`24..28`, `30`) | `0` | `90` | EMP (`29`) is `0..100` |
+| `STAT_RADIATION_RESISTANCE` (`31`), `STAT_POISON_RESISTANCE` (`32`) | `0` | `95` | - |
+| `STAT_AGE` (`33`), `STAT_GENDER` (`34`) | `16` / `0` | `101` / `1` | - |
+| `STAT_CURRENT_POISON_LEVEL` (`36`), `STAT_CURRENT_RADIATION_LEVEL` (`37`) | `0` | `2000` | - |
+| `PC_STAT_LEVEL` | `1` | `99` | - |
+| Skills (`0..17`) | `0` | `300` | Default ceiling `300`, overridable with `set_skill_max` |
+
 ## Common failures
 
 | Symptom | Likely cause | Next check |

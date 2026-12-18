@@ -26,7 +26,7 @@ const ALL_STAGES = [
   ['ce-core', 'Core upstream CE sfall APIs (arrays, strings, sfall globals, weapons/ammo, object/proto data, outlines, lists/tiles/paths, hands/cursor, AP/bodypart tweaks, worldmap pos)'],
   ['gear', 'Armor equip/unequip (AC/DR/FID/ADJUSTFID/unwield_slot), weapon switching across melee/pistol/SMG/energy/flamer/throwing, burst/aimed controls, and drug use (USEOBJON)'],
   ['world-interact', 'Level-up & skill spend, skilldex First Aid (USESKILL/USESKILLON/ROLLCHECK skill), Klamath Downtown doors/locks/containers/steal (STEAL/STDPROCEDURE/DESCRIPTIONOBJ)'],
-  ['combat', 'Fork + core CE combat hooks (ROLLCHECK, SUBCOMBATDAMAGE, FINDTARGET, BESTWEAPON, TARGETOBJECT, DEATHANIM1/2, BUILDSFXWEAPON, TOHIT, AFTERHITROLL, CALCAPCOST, COMBATDAMAGE, ONDEATH, ITEMDAMAGE, AMMOCOST, COMBATTURN, CANUSEWEAPON, get_last_attacker/target)'],
+  ['combat', 'One target at a time; primary/supported secondary modes, five-turn kill cap, and combat hooks'],
   ['worldmap', 'S1-14 DisableArroyoEvents, HOOK_CARTRAVEL, set_worldmap_heal_time(1 / -1)'],
 ] as const;
 
@@ -95,6 +95,20 @@ const assertInGame = (stage: string) => {
     emitSuiteProgress(stage, 'done');
     throw new Error(`Aborted at stage ${stage}: ${why}`);
   }
+  return obs;
+};
+const assertFieldScreen = (stage: string, step: string) => {
+  const obs = assertInGame(stage);
+  if (obs.screen !== 'field') {
+    add(`${stage}: expected field screen before ${step}`, false, `stuck on screen=${obs.screen}`);
+    if (obs.screen.startsWith('combat')) {
+      run('terminate_combat;');
+      f2('wait', '1');
+    } else {
+      f2('key', 'esc');
+      f2('wait', '1');
+    }
+  }
 };
 const beginStage = (name: StageName) => {
   assertInGame(name);
@@ -125,7 +139,7 @@ const raw = (payload: Record<string, unknown>, expect?: string) => {
 // Displays the current test ID/description on the game screen (monitor box + floating text over player).
 const banner = (label: string) => {
   const safe = label.replace(/"/g, "'");
-  run(`display_msg("Test: ${safe}");`, `float_msg(dude_obj, "Test: ${safe}", 2);`);
+  run(`display_msg("Test: ${safe}");`, `float_msg(dude_obj, "Test: ${safe}", 0);`);
 };
 
 const readRecord = () => {
@@ -732,19 +746,25 @@ try {
     f2('wait', '1');
 
     // Automated field walk: center on destination 2 rows north (away from Stage 3's Deathclaw at +400), click, verify player moved.
+    banner('Gear: Auto-Walk - click hex north to test field movement');
     const curMode = observeNow()?.player?.cursor ?? 0;
     if (curMode !== 0) f2('key', 'm');
     const walkDest = walkStartTile - 400;
     f2('center', String(walkDest));
-    const walkPt = jsonLines(f2('point', String(walkDest))).find((l) => typeof l.x === 'number');
-    if (walkPt) {
-      f2('click', String(walkPt.x), String(walkPt.y));
+    const walkPt = jsonLines(f2('point', String(walkDest))).find((l) => Array.isArray(l.at) || typeof l.x === 'number');
+    const wx = walkPt?.at?.[0] ?? walkPt?.x;
+    const wy = walkPt?.at?.[1] ?? walkPt?.y;
+    if (typeof wx === 'number' && typeof wy === 'number') {
+      f2('click', String(wx), String(wy));
       f2('wait', '2');
     }
     const walkEndTile = observeNow()?.player?.tile ?? walkStartTile;
     add('gear: automated field walk moves player to target hex', walkEndTile !== walkStartTile, `tile ${walkStartTile} -> ${walkEndTile}`);
 
-    // Stimpak healing via set_self(dude_obj) + use_obj_on_obj -> HOOK_USEOBJON (8)
+    // Injure player by 15 HP AFTER the walk (so hit-flinch never cancels the walk), then heal with Stimpak -> HOOK_USEOBJON (8)
+    banner('Gear: HOOK_USEOBJON (8) - Stimpak heal after 15 HP damage');
+    run('critter_dmg(dude_obj, 15, 0);');
+    f2('wait', '1');
     run(
       'variable stim;',
       'display_msg("GEAR stim_before=" + get_critter_stat(dude_obj, 35));',
@@ -785,6 +805,7 @@ try {
     banner('World Interact: Level-Up, Skilldex, Klamath Doors, Steal & Loot');
 
     // 1. Level-up & character editor skill spend
+    banner('World: Level-Up & Skill Spend - level 1->2 in char editor');
     const edBefore = jsonLines(f2('editor')).find((l) => typeof l.level === 'number');
     run('set_hp_per_level_mod(4);', 'give_exp_points(1200);');
     f2('wait', '1');
@@ -804,6 +825,7 @@ try {
     );
 
     // 1b. Pip-Boy Rest via 'z' (PipboyOpenIntent::Rest) + eventCode 510 ("Rest 10 min") -> HOOK_RESTTIMER (30)
+    banner('World: HOOK_RESTTIMER (30) - Pip-Boy 10-min rest');
     run('set_pipboy_available(1);', 'sfall_func3("set_can_rest_on_map", cur_map_index, elevation(dude_obj), 1);');
     f2('key', 'z');
     f2('wait', '1');
@@ -815,6 +837,7 @@ try {
     }
 
     // 1c. Arm Dynamite (PID 51) in active hand via active-hand HUD button -> timer dialog -> 'enter' -> HOOK_EXPLOSIVETIMER (33)
+    banner('World: HOOK_EXPLOSIVETIMER (33) - arm Dynamite in active hand');
     run(
       'variable dyn;',
       'display_msg("WI screen_wh=" + get_screen_width + "x" + get_screen_height);',
@@ -840,6 +863,7 @@ try {
     run('variable d; d := obj_carrying_pid_obj(dude_obj, 51); if (d) then destroy_object(d); d := obj_carrying_pid_obj(dude_obj, 206); if (d) then destroy_object(d);');
 
     // 2. Skilldex First Aid on self -> triggers HOOK_USESKILL (21), HOOK_USESKILLON (35), HOOK_ROLLCHECK skill event
+    banner('World: HOOK_USESKILL/ON & ROLLCHECK - Skilldex First Aid');
     run('critter_dmg(dude_obj, 5, 0);');
     f2('wait', '1');
     const selfPt = jsonLines(f2('point', String(playerTile))).find((l) => typeof l.x === 'number');
@@ -860,7 +884,8 @@ try {
     const townObjs: any[] = townObs?.objects ?? [];
     add('world-interact: entered Klamath Downtown (kladwtwn.map)', /kladwtwn|downtown/i.test(townObs?.map ?? ''), `map=${townObs?.map}, objects=${townObjs.length}`);
 
-    // Examine nearby scenery (pointer mode click -> look_at_p_proc + description_p_proc -> HOOK_DESCRIPTIONOBJ 34)
+    // Interact with Klamath Bulletin Board / scenery: if it opens a dialog screen, test dialog option selection and exit cleanly.
+    banner('World: Klamath Notice Board - dialog option selection');
     const scenery = townObjs.find((o) => o.kind === 'scenery' && Array.isArray(o.at) && o.steps >= 0 && o.steps <= 15) ?? townObjs.find((o) => o.kind === 'scenery' && Array.isArray(o.at));
     if (scenery) {
       f2('center', String(scenery.tile));
@@ -870,10 +895,25 @@ try {
         if ((sObs?.player?.cursor ?? 0) !== 1) f2('key', 'm');
         f2('click', String(freshScen.at[0]), String(freshScen.at[1]));
         f2('wait', '1');
+        if (observeNow()?.screen === 'dialog') {
+          const latestDialog = () => [...readRecord()].reverse().find((m) => m?.type === 'dialog');
+          const exitOptionKey = (dlg: any): string => {
+            const opts: string[] = Array.isArray(dlg?.options) ? dlg.options : [];
+            const idx = opts.findIndex((o) => /\b(done|leave|bye|exit|step away|nothing|never mind|quit)\b/i.test(String(o)));
+            return String(idx >= 0 ? idx + 1 : Math.max(1, opts.length));
+          };
+          f2('key', '1');
+          const afterPick = latestDialog();
+          if (observeNow()?.screen === 'dialog') f2('key', exitOptionKey(afterPick));
+          if (observeNow()?.screen === 'dialog') f2('key', exitOptionKey(latestDialog()));
+          add('world-interact: Klamath notice board dialog option selection', observeNow()?.screen === 'field', `scenery=${scenery.name}`);
+        }
       }
     }
 
-    // Use & Lockpick on a nearby door: first open/use (HOOK_USEOBJ 18, HOOK_USEANIMOBJ 32), then lock + deterministic Lockpick + unjam
+    // Use & Lockpick on a nearby door: fail-safe ensures we are back on field (not stuck on notice board dialog).
+    assertFieldScreen('world-interact', 'door interaction');
+    banner('World: HOOK_USEANIMOBJ & lock_is_jammed - door use & lockpick');
     const door = townObjs.find((o) => o.kind === 'door' && Array.isArray(o.at) && o.steps >= 0 && o.steps <= 20) ?? townObjs.find((o) => o.kind === 'door' && Array.isArray(o.at));
     if (door) {
       f2('center', String(door.tile));
@@ -903,6 +943,7 @@ try {
     }
 
     // Steal on a nearby friendly NPC: re-observe right now so we don't chase an NPC that walked away
+    banner('World: HOOK_STEAL (22) & INVENTORYMOVE - pickpocket Klamath NPC');
     const preStealObjs: any[] = observeNow()?.objects ?? [];
     const npc = preStealObjs.find((o) => o.kind === 'critter' && Array.isArray(o.at) && o.steps >= 0 && o.steps <= 20) ?? preStealObjs.find((o) => o.kind === 'critter' && Array.isArray(o.at));
     let stealAttempted = false;
@@ -911,7 +952,7 @@ try {
       run(`variable target; target := tile_get_next_critter(${npc.tile}, elevation(dude_obj), 0); if (target and target != dude_obj) then add_obj_to_inven(target, create_object_sid(41, 0, 0, -1));`);
       f2('center', String(npc.tile));
       const nObs = observeNow();
-      const freshNpc = (nObs?.objects ?? []).find((o: any) => o.tile === npc.tile && Array.isArray(o.at));
+      const freshNpc = (nObs?.objects ?? []).find((o: any) => o.kind === 'critter' && (o.tile === npc.tile || (npc.name && o.name === npc.name)) && Array.isArray(o.at));
       if (freshNpc) {
         f2('key', '3');
         f2('click', String(freshNpc.at[0]), String(freshNpc.at[1]));
@@ -971,30 +1012,161 @@ try {
   }
 
   // =========================================================================
-  // STAGE: combat (Power Armor 6-weapon Shooting Range + all combat hooks)
+  // STAGE: combat (single-target weapon mode checks + all combat hooks)
   // =========================================================================
   if (hasStage('combat')) {
     beginStage('combat');
-    banner('Shooting Range: 6 Weapon Classes, Combat Walk & All Combat Hooks');
+    banner('Combat Range: one target, primary and supported secondary modes');
     const beforeCombat = readRecord().length;
     raw({ cmd: 'set_gvar', id: 605, value: 3 }, 'gvar');
     f2('wait', '1');
-    f2('run', 'specs/fork-combat-step.json', '--keep', 'yes');
+
+    const catalog = JSON.parse(fs.readFileSync(path.join(root, 'tools/f2-vanilla-catalog.json'), 'utf8'));
+    const selectedPids = [115, 8, 9, 10, 242, 16, 15, 12, 13, 11, 28, 25];
+    const rangeWeapons = selectedPids.map((pid) => {
+      const item = catalog.items.find((candidate: any) => candidate.pid === pid);
+      return { pid, name: item?.name ?? `PID ${pid}`, ammoPid: item?.ammo?.[0] };
+    });
+    const modeRecordStart = readRecord().length;
+    run(...rangeWeapons.map(({ pid }) =>
+      `display_msg("CE_RANGE_MODE ${pid} " + ((get_proto_data(${pid}, 24) bwand 240) / 16));`,
+    ));
+    f2('wait', '1');
+    const modeLines = readRecord().slice(modeRecordStart)
+      .filter((message) => message?.type === 'monitor')
+      .map((message) => String(message.text ?? ''));
+    const mode2ByPid = new Map<number, number>();
+    for (const line of modeLines) {
+      const match = line.match(/^CE_RANGE_MODE (\d+) (\d+)$/);
+      if (match) mode2ByPid.set(Number(match[1]), Number(match[2]));
+    }
+    const apReadback = readRecord().slice(beforeCombat)
+      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_AP '))?.text;
+    add('combat: range AP readback stays within the 99 AP engine cap', /^CE_RANGE_AP (?:[1-9]\d?|99)$/.test(String(apReadback ?? '')), String(apReadback ?? 'AP readback missing'));
+    const specialReadback = readRecord().slice(beforeCombat)
+      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_SPECIAL '))?.text;
+    add('combat: Perception, Agility, and Luck are capped for hit reliability',
+      specialReadback === 'CE_RANGE_SPECIAL 10/10/10', String(specialReadback ?? 'SPECIAL readback missing'));
+
+    const shotPlan = rangeWeapons.flatMap((weapon) => [
+      { ...weapon, mode: 'primary' as const },
+      ...(mode2ByPid.get(weapon.pid) ? [{ ...weapon, mode: 'secondary' as const }] : []),
+    ]);
+    for (const weapon of rangeWeapons) {
+      const mode2 = mode2ByPid.get(weapon.pid);
+      if (mode2 === undefined) {
+        add(`combat: ${weapon.name} attack modes read from prototype`, false, 'mode readback missing');
+      } else if (mode2 === 0) {
+        add(`combat: ${weapon.name} has no secondary attack mode`, true, 'prototype mode 2 is absent; tested primary only');
+      } else {
+        add(`combat: ${weapon.name} secondary attack mode is available`, true, `prototype mode 2=${mode2}`);
+      }
+    }
+
+    const actualByWeapon = new Map<number, { primary?: number; secondary?: number }>();
+    for (let shotIndex = 0; shotIndex < shotPlan.length; shotIndex++) {
+      const shot = shotPlan[shotIndex];
+      const recordStart = readRecord().length;
+      const hookStart = hooksInRecord().length;
+      const setupLines = [
+        'variable gun; variable foe; variable foeGun;',
+        `gun := obj_carrying_pid_obj(dude_obj, ${shot.pid});`,
+        `if (gun == 0) then begin gun := create_object_sid(${shot.pid}, 0, 0, -1); add_obj_to_inven(dude_obj, gun); end`,
+        `wield_obj_critter(dude_obj, gun); disable_aimed_shots(${shot.pid});`,
+        ...(shot.ammoPid === undefined ? [] : [
+          `set_weapon_ammo_pid(gun, ${shot.ammoPid}); set_weapon_ammo_count(gun, 50);`,
+        ]),
+        'foe := create_object_sid(16777246, tile_num_in_direction(tile_num(dude_obj), 1, 4), elevation(dude_obj), -1);',
+        'critter_add_trait(foe, 1, 6, 1);',
+        ...(shotIndex === 0 ? [
+          'foeGun := create_object_sid(8, 0, 0, -1); add_obj_to_inven(foe, foeGun);',
+          'set_weapon_ammo_pid(foeGun, 29); set_weapon_ammo_count(foeGun, 6);',
+        ] : []),
+        'critter_dmg(foe, get_critter_stat(foe, 35) - 1, 0);',
+        'attack_setup(foe, dude_obj);',
+        `display_msg("CE_RANGE_SETUP pid=${shot.pid} mode=${shot.mode}");`,
+      ];
+      run(...setupLines);
+
+      let playerTurn = false;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const view = observeNow();
+        if (view?.screen === 'combat-player-turn') { playerTurn = true; break; }
+        if (!String(view?.screen ?? '').startsWith('combat')) break;
+        f2('wait', '1');
+      }
+      if (playerTurn && shot.mode === 'secondary') f2('key', 'n');
+      if (playerTurn) f2('run', 'specs/fork-combat-step.json', '--keep', 'yes');
+
+      const shotRecords = readRecord().slice(recordStart);
+      const shotLines = shotRecords
+        .filter((message) => message?.type === 'monitor')
+        .map((message) => String(message.text ?? ''));
+      const killLine = shotLines.find((line) => line.startsWith('CE_RANGE_KILL '));
+      const aimed = Number(killLine?.match(/\baimed=(\d+)/)?.[1] ?? -1);
+      const hooksForShot = hooksInRecord().slice(hookStart);
+      const damageEvent = hooksForShot.find((event) =>
+        event.hook === 5 && event.args[1]?.pid === 16777216 && event.args[6]?.pid === shot.pid,
+      );
+      const attackCostEvent = hooksForShot.find((event) =>
+        event.hook === 2 && event.args[0]?.pid === 16777216 && event.args[4]?.pid === shot.pid,
+      );
+      const actualPid = Number(damageEvent?.args[6]?.pid ?? attackCostEvent?.args[4]?.pid ?? -1);
+      const attackType = damageEvent
+        ? Number(damageEvent.args[11])
+        : attackCostEvent ? Number(attackCostEvent.args[1]) : undefined;
+      const modes = actualByWeapon.get(shot.pid) ?? {};
+      if (attackType !== undefined) modes[shot.mode] = attackType;
+      actualByWeapon.set(shot.pid, modes);
+
+      const stillInCombat = String(observeNow()?.screen ?? '').startsWith('combat');
+      if (stillInCombat) {
+        run('terminate_combat;');
+        f2('wait', '1');
+      }
+      const shotPassed = playerTurn && !!killLine && actualPid === shot.pid && aimed === 0 && attackType !== undefined && !stillInCombat;
+      add(
+        `combat: ${shot.name} ${shot.mode} shot hits and kills the single target`,
+        shotPassed,
+        `turn=${playerTurn}, weapon=${actualPid}, attackType=${attackType ?? 'unseen'}, aimed=${aimed}, stillInCombat=${stillInCombat}`,
+      );
+      console.log(`WEAPON ${shot.name} ${shot.mode}: ${shotPassed ? 'pass' : 'fail'} (weapon=${actualPid}, attackType=${attackType ?? 'unseen'}, aimed=${aimed}, maxTurns=5)`);
+    }
+    for (const weapon of rangeWeapons.filter((item) => mode2ByPid.get(item.pid) !== undefined && mode2ByPid.get(item.pid) !== 0)) {
+      const actual = actualByWeapon.get(weapon.pid);
+      add(
+        `combat: ${weapon.name} primary and secondary use distinct attack modes`,
+        actual?.primary !== undefined && actual?.secondary !== undefined && actual.primary !== actual.secondary,
+        `primary=${actual?.primary ?? 'unseen'}, secondary=${actual?.secondary ?? 'unseen'}`,
+      );
+    }
+    const finishObs = observeNow();
+    const stillInCombat = String(finishObs?.screen ?? '').startsWith('combat');
+    if (stillInCombat) {
+      run('terminate_combat;');
+      f2('wait', '1');
+    }
     raw({ cmd: 'set_gvar', id: 605, value: 4 }, 'gvar');
 
-    const combatLines = readRecord()
-      .slice(beforeCombat)
+    const combatRecs = readRecord().slice(beforeCombat);
+    const combatLines = combatRecs
       .filter((m) => m?.type === 'monitor')
       .map((m) => String(m.text ?? ''));
     const stage4Monitor = combatLines.join('\n');
+    const postCombatObs = assertInGame('combat');
+    const combatLeftOpen = String(postCombatObs.screen ?? '').startsWith('combat');
+    const fleeCount = combatRecs.filter((m) => m?.type === 'event' && m?.name === 'flee').length;
+    add(
+      'combat: shooting range finished cleanly without stalling in combat',
+      !combatLeftOpen,
+      combatLeftOpen ? `still on ${postCombatObs.screen} (flee=${fleeCount})` : `screen=${postCombatObs.screen}, flee=${fleeCount}`,
+    );
     for (const line of combatLines) {
       const okM = line.match(/^CE_OK (.+)$/);
       if (okM) add(okM[1], true, 'ok');
       const failM = line.match(/^CE_FAIL (.+)$/);
       if (failM) add(failM[1], false, failM[1]);
     }
-    const rangeKills = combatLines.filter((l) => l.startsWith('CE_RANGE_KILL '));
-    add('combat: shooting range cycled weapon classes across target dummies', rangeKills.length >= 4, `${rangeKills.length} kills`);
     add('get_last_attacker returns combat attacker during combat', /Test: get_last_attacker ok=1/.test(stage4Monitor), /Test: get_last_attacker ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
     add('get_last_target returns combat target during combat', /Test: get_last_target ok=1/.test(stage4Monitor), /Test: get_last_target ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
 
@@ -1069,6 +1241,7 @@ try {
     );
 
     // Force a worldmap encounter to trigger CE core HOOK_ENCOUNTER (43).
+    banner('Worldmap: HOOK_ENCOUNTER (43) - forced random encounter');
     run('sfall_func1("encounter_detection", 1);', 'force_encounter(27);');
     const encArea = (observeNow()?.areas ?? []).find((candidate: any) => Array.isArray(candidate.at));
     if (encArea) f2('click', String(encArea.at[0] + 60), String(encArea.at[1] + 40));

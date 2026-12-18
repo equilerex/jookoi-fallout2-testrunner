@@ -388,3 +388,7 @@ If an action or screen timeout fires, the runner requests a screenshot before te
 4. Parity: tests for the other ledger items (tier 1 S1-02, 03, 05, 06, 07, 10 to 14, tier 2 S2-01 to S2-07 need runner actions or mod files for some).
 
 Plan and order: `_architecture/plans/2026-12-16-in-game-test-runner.md`.
+
+## Manual control hold
+
+`node tools/f2.ts hold on|off` (viewer manual controls turn it on) stops the runner from ending a session by itself: no kill on timeout or hang, no automatic stop after `run` or `crawl`. `stop` still works. `status` shows `held`. See [docs/desktop-helper.md](docs/desktop-helper.md).

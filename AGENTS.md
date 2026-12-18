@@ -6,6 +6,8 @@ Standalone Fallout 2 test runner and CE behavior-probe workspace.
 
 Before controlling the game, read `USAGE.md`, `docs/live-control.md`, and the applicable repository skill in `.agents/skills/`. These are required references for runner commands, movement, setup, and scenario limits. Use the programmatic runner first; do not guess at controls or use screenshots as a substitute for its APIs.
 
+When a question depends on Fallout 2 behavior, start with `.agents/skills/jookoi-fallout2-modder/SKILL.md` and its matching reference or API/hook index. Use those references before investigating engine source; consult source only when the skill's references do not answer the specific question. The desktop telemetry viewer is for the human observer. Agents should use runner command output, `session.jsonl`, and `digest.txt` for feedback.
+
 Available game controls include `node tools/f2.ts observe` (structured map, nearby actors, tiles, hostility, distance, and click points), `click`, `point`, `toward`, `center`, `goto`, `key`, `wait`, `setup`, `run` (including the scripted `fight` step), `status`, and `monitor`. Use `observe` to identify a target, then its reported screen point or tile tools to interact. Screenshots are optional visual debugging or evidence. If combat is active, keep advancing opponent turns and player turns until combat ends or a no-progress stall is confirmed. Do not stop because many turns elapsed or the opponent still has a turn. When the player has no useful action/AP, end the turn with `space` and preserve unused AP carryover. Report an actual stall or death clearly; do not imply the fight is over.
 
 ## First references
@@ -41,6 +43,7 @@ node tools/f2.ts stop --session quick-demo
 - Never edit clean upstream clones `../fallout2-ce/`, `../sfall/` or `../mutantsrising/`.
 - Do not copy sfall code into CE; read behavior and write new code.
 - Keep game files and saves out of this repository. Use a disposable run-folder copy.
+- `.claude/skills` is a symlink to `.agents/skills`; edit skills under `.agents/` only. On Windows, clone with `git clone -c core.symlinks=true` (needs Developer Mode), otherwise the link checks out as a text file.
 - `.agents/skills/jookoi-fallout2-modder/` is a copy; update its source in `../jookoi-fallout2-modder` and recopy.
 
 Sibling workspaces: `../jookoi-fallout2-ce-forked` (test-agent branch), `../forked-mutantsrising` (private mod work), and `../fo2-mutantsrising/` (test install; copy it before use).

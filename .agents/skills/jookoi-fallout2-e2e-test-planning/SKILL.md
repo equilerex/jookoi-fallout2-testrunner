@@ -58,6 +58,8 @@ Use the graph for known, consequential dialogue paths: it records options, condi
 
 For intended combat, declare the encounter and readiness in the route, but do not hand-author every attack. Use the `fight` step to drive turns, then verify player attack and `combat-end` events. Its default sturdy mode heals the player each turn. The driver advances every opponent turn, ends the player's turn when actions are unavailable so unused AP carries over, and has no default total-turn/combatant/damage cap. It stops only after 8 consecutive player turns with no successful hit or other combat state progress (unless the scenario adds explicit limits). If that stall guard fires while combat remains active, record it as incomplete and preserve the report; do not describe the fight as completed.
 
+For isolated combat fixtures that set stats, `STAT_max_move_points` (8) is maximum AP and Fallout 2 caps it at 99. Do not request or assert values above the cap; verify actual AP with `observe` before starting the fight. Keep stat patches out of earned-route proof.
+
 For routes that should pass through incidental interruptions, set the root `interruptions` policy in the spec (`dialog: "advance"` or seeded `"random"`, `combat: "fight"`). The runner settles these interruptions and resumes `walk`, `exit`, and `travel` within the configured retry budget; it avoids blind retries of target actions. Leave consequential conversation choices to the graph-generated `talk`/`choose` steps. Without an interruption policy, specs stay strict and report unplanned combat/dialogue. This is a route-level switch, not per-click agent micromanagement.
 
 ## Make progression executable

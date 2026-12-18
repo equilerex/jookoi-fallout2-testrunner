@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import argparse
 import ast
+import ctypes
 import json
 import queue
 import re
 import socket
 import socketserver
+import subprocess
 import threading
 import time
 import tkinter as tk
@@ -19,6 +21,8 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 VIEWER_IPC_PORT = 43821
+MANUAL_SESSION = "manual"
+LAUNCH_LAST, LAUNCH_VANILLA = "Last run (folder and map)", "Vanilla"
 HOOK_NAMES = {
     0: "TOHIT", 1: "AFTERHITROLL", 2: "CALCAPCOST", 3: "DEATHANIM1", 4: "DEATHANIM2",
     5: "COMBATDAMAGE", 6: "ONDEATH", 7: "FINDTARGET", 8: "USEOBJON", 9: "REMOVEINVENOBJ",
@@ -33,12 +37,58 @@ HOOK_NAMES = {
     43: "ENCOUNTER", 44: "ADJUSTPOISON", 45: "ADJUSTRADS", 46: "ROLLCHECK",
     47: "BESTWEAPON", 48: "CANUSEWEAPON", 61: "BUILDSFXWEAPON",
 }
+# Argument names per hook, in order. Source: .agents/skills/jookoi-fallout2-modder/assets/hooks.tsv.
 HOOK_ARGUMENTS = {
     0: ("hit chance", "attacker", "target", "body part", "source tile", "hit mode", "use distance", "uncapped chance"),
+    1: ("roll", "attacker", "target", "body part", "hit chance"),
     2: ("critter", "hit mode", "aimed attack", "default AP cost", "weapon"),
+    3: ("weapon", "attacker", "target", "damage"),
+    4: ("weapon", "attacker", "target", "damage", "death animation"),
     5: ("defender", "attacker", "defender damage", "attacker damage", "defender flags", "attacker flags", "weapon", "body part", "damage multiplier", "bullets hit", "knockback", "hit mode", "attack data"),
+    6: ("critter",),
+    7: ("attacker", "candidate 1", "candidate 2", "candidate 3", "candidate 4"),
+    8: ("target", "user", "object"),
+    9: ("owner", "item", "count", "reason", "destination"),
+    10: ("critter", "target", "default value", "requested goods", "caps", "goods value"),
+    11: ("critter", "hexes", "default AP cost"),
     16: ("minimum damage", "maximum damage", "weapon", "attacker", "hit mode", "melee attack"),
+    17: ("weapon", "bullets", "ammo used", "check type"),
+    18: ("user", "object"),
+    19: ("pressed", "DIK code", "virtual key"),
+    20: ("pressed", "button"),
+    21: ("user", "target", "skill", "item bonus"),
+    22: ("thief", "target", "item", "planting", "quantity"),
+    23: ("watcher", "target", "engine result", "call type"),
+    24: ("slot", "item", "replaced item"),
+    25: ("critter", "item", "slot", "wielding", "removing"),
+    26: ("vanilla FID", "modified FID"),
+    27: ("turn event", "critter", "after load"),
+    28: ("car speed", "fuel use"),
+    29: ("global", "value"),
+    30: ("game time", "rest event", "hours", "minutes"),
+    31: ("exiting", "previous mode"),
+    32: ("user", "object", "animation"),
+    33: ("delay", "object", "engine result"),
+    34: ("target",),
+    35: ("user", "target", "skill"),
+    36: ("explosion event", "attacker", "target tile", "check tile", "object", "target", "check flag"),
+    37: ("attacker", "target", "weapon", "hit mode", "rounds", "armor DR", "armor DT", "bonus damage", "damage multiplier", "difficulty", "damage", "attack data"),
+    38: ("object", "intensity", "radius"),
+    40: ("procedure number", "owner", "caller", "is end", "target", "parameter"),
+    41: ("procedure number", "owner", "caller", "is end", "target", "parameter"),
+    42: ("hover or click", "target validity", "target"),
+    43: ("encounter event", "map", "special", "table", "entry"),
+    44: ("critter", "poison"),
+    45: ("critter", "radiation"),
+    46: ("roll event", "roll result", "roll chance", "bonus", "difficulty"),
+    47: ("attacker", "best weapon", "first choice", "second choice", "target"),
+    48: ("critter", "weapon", "hit mode", "engine result"),
     61: ("effect type", "weapon", "hit mode", "target"),
+}
+# Hook arguments that go to a feed column instead of the description.
+HOOK_ARGUMENT_COLUMNS = {
+    "attacker": "source", "critter": "source", "user": "source", "thief": "source", "watcher": "source", "owner": "source",
+    "target": "target", "defender": "target", "source tile": "tile", "target tile": "tile",
 }
 HIT_MODES = {
     0: "left weapon primary", 1: "left weapon secondary", 2: "right weapon primary", 3: "right weapon secondary",
@@ -47,6 +97,121 @@ HIT_MODES = {
     14: "strong kick", 15: "snap kick", 16: "power kick", 17: "hip kick", 18: "hook kick", 19: "piercing kick",
 }
 HOOK_TRACE = re.compile(r"hook:\s*(\d+)\s*\.\s*scripts:\s*(\d+)\s*\.\s*args:\s*(\[.*?\])\s*\.\s*returns:\s*(\[.*?\])", re.IGNORECASE | re.DOTALL)
+
+
+# Palette of the dependency graph viewer (jookoi-fallout2-modder/assets).
+# Feed columns: (id, heading, width, minimum width, stretches). A cell stays blank when the record has no such field.
+FEED_COLUMNS = (
+    ("time", "Time", 130, 70, False), ("kind", "Type", 170, 90, False), ("source", "Source", 160, 60, False),
+    ("target", "Target", 120, 50, False), ("tile", "Tile", 60, 45, False), ("result", "Result", 150, 60, False),
+    ("description", "Description", 200, 120, True), ("count", "Count", 80, 60, False),
+)
+
+
+def feed_row(**cells) -> tuple[str, ...]:
+    return tuple(str(cells.get(column[0], "")).replace("\n", " ") for column in FEED_COLUMNS)
+
+
+BG, PLATE, RAISED, INPUT, EDGE = "#080808", "#121212", "#1a1a18", "#0b0b0b", "#2c2a22"
+TEXT, DIM, OLIVE = "#f2f0e8", "#a3a293", "#b5a020"
+AMBER, AMBER_BRIGHT, AMBER_FILL, AMBER_EDGE = "#e3b61a", "#ffd229", "#2b2408", "#7a630c"
+BLUE, BLUE_EDGE, BLUE_FILL = "#9fd2ff", "#3b6e96", "#14202a"
+UI_FONT, BOLD_FONT, MONO_FONT = ("Tahoma", 10), ("Tahoma", 10, "bold"), ("Consolas", 10)
+
+
+class TypeFilter:
+    """Multi-select drop-down. New types are added in place, so an open list is never rebuilt."""
+
+    def __init__(self, root: tk.Tk, parent: tk.Widget, on_change, px) -> None:
+        self.root, self.on_change, self.px = root, on_change, px
+        self.variables: dict[str, tk.BooleanVar] = {}
+        self.boxes: dict[str, ttk.Checkbutton] = {}
+        self.default_checked = True
+        self.button = ttk.Button(parent, text="Types: all  ▾", command=self.toggle)
+        self.panel = tk.Frame(root, background=PLATE, highlightbackground=AMBER_EDGE, highlightthickness=1)
+        actions = ttk.Frame(self.panel, style="Plate.TFrame", padding=px(6))
+        actions.pack(fill="x")
+        ttk.Button(actions, text="All", command=lambda: self.set_all(True)).pack(side="left", fill="x", expand=True)
+        ttk.Button(actions, text="None", command=lambda: self.set_all(False)).pack(side="left", fill="x", expand=True, padx=(px(6), 0))
+        self.canvas = tk.Canvas(self.panel, background=PLATE, highlightthickness=0, width=px(260), height=px(100))
+        scroll = ttk.Scrollbar(self.panel, orient="vertical", command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.list = ttk.Frame(self.canvas, style="Plate.TFrame", padding=(px(6), 0))
+        self.canvas.create_window(0, 0, window=self.list, anchor="nw")
+        self.list.bind("<Configure>", lambda _event: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        root.bind_all("<Button-1>", self._click_outside, add="+")
+        root.bind_all("<Escape>", lambda _event: self.close(), add="+")
+        root.bind_all("<MouseWheel>", self._wheel, add="+")
+
+    def selected(self) -> set[str]:
+        return {kind for kind in self.boxes if self.variables[kind].get()}
+
+    def sync(self, kinds: set[str], replace_list: bool = False) -> None:
+        if replace_list:
+            for kind in set(self.boxes) - kinds:
+                self.boxes.pop(kind).destroy()
+        new = kinds - set(self.boxes)
+        for kind in sorted(new):
+            variable = self.variables.setdefault(kind, tk.BooleanVar(value=self.default_checked))
+            box = ttk.Checkbutton(self.list, text=kind, variable=variable, style="Plate.TCheckbutton", command=self._changed)
+            later = min((other for other in self.boxes if other > kind), default=None)
+            if later:
+                box.pack(anchor="w", fill="x", before=self.boxes[later])
+            else:
+                box.pack(anchor="w", fill="x")
+            self.boxes[kind] = box
+        self._label()
+        if new and self.panel.winfo_ismapped():
+            self._fit()
+
+    def set_all(self, checked: bool) -> None:
+        self.default_checked = checked
+        for variable in self.variables.values():
+            variable.set(checked)
+        self._changed()
+
+    def toggle(self) -> None:
+        if self.panel.winfo_ismapped():
+            self.close()
+            return
+        self.root.update_idletasks()
+        x = self.button.winfo_rootx() - self.root.winfo_rootx()
+        y = self.button.winfo_rooty() - self.root.winfo_rooty() + self.button.winfo_height()
+        self._fit()
+        self.canvas.yview_moveto(0)
+        self.panel.place(x=x, y=y)
+        self.panel.lift()
+
+    def _fit(self) -> None:
+        """Grow the list to its content, up to the bottom of the window."""
+        self.root.update_idletasks()
+        top = self.button.winfo_rooty() - self.root.winfo_rooty() + self.button.winfo_height()
+        room = self.root.winfo_height() - top - self.px(70)
+        self.canvas.configure(height=max(self.px(60), min(self.list.winfo_reqheight(), room)))
+
+    def close(self) -> None:
+        self.panel.place_forget()
+
+    def _changed(self) -> None:
+        self._label()
+        self.on_change()
+
+    def _label(self) -> None:
+        count = len(self.selected())
+        self.button.configure(text=f"Types: {'all' if count == len(self.boxes) else f'{count}/{len(self.boxes)}'}  ▾")
+
+    def _inside(self, widget) -> bool:
+        return str(widget).startswith(str(self.panel))
+
+    def _click_outside(self, event) -> None:
+        if event.widget is not self.button and not self._inside(event.widget):
+            self.close()
+
+    def _wheel(self, event) -> None:
+        if self._inside(event.widget) and self.list.winfo_reqheight() > self.canvas.winfo_height():
+            self.canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
 
 
 class ViewerRequestHandler(socketserver.StreamRequestHandler):
@@ -81,7 +246,10 @@ class F2Viewer:
             self.settings = json.loads(self.settings_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             self.settings = {}
-        self.root.geometry(str(self.settings.get("geometry", "1280x900+80+80")))
+        scale = self.root.winfo_fpixels("1i") / 96
+        self.px = lambda value: round(value * scale)
+        self.root.geometry(str(self.settings.get("geometry", f"{self.px(1180)}x{self.px(820)}+60+40")))
+        self.root.minsize(self.px(900), self.px(660))
         self.topmost = tk.BooleanVar(value=bool(self.settings.get("topmost", True)))
         self._apply_topmost()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -109,8 +277,13 @@ class F2Viewer:
         self._load_pid_catalog()
         self.session_choice = tk.StringVar()
         self.filter_text = tk.StringVar()
-        self.type_filter_vars: dict[str, tk.BooleanVar] = {}
-        self._menu_types: tuple[str, ...] = ()
+        self._found_sessions: list[tuple[str, Path]] = []
+        self._search_job: str | None = None
+        self.feed_nodes: dict[str, dict] = {}
+        self._top_nodes: list[dict] = []
+        self._hook_groups: dict[tuple[str, str], dict] = {}
+        self._single_hooks: dict[tuple[str, str], dict] = {}
+        self._visible_records: list[tuple[str, dict]] = []
         self.follow = tk.BooleanVar(value=True)
         self.paused = tk.BooleanVar(value=False)
         self.show_perception_hooks = tk.BooleanVar(value=False)
@@ -119,9 +292,13 @@ class F2Viewer:
         self.target_choice = tk.StringVar()
         self.observed_targets: dict[str, tuple[int, int]] = {}
         self.status_text = tk.StringVar(value="Choose a session or open a session.jsonl file.")
+        self.launch_choice = tk.StringVar(value=LAUNCH_LAST)
+        self._starting = False
+        self._after_start: list = []
 
         self._apply_theme()
         self._build_ui()
+        self._apply_dark_title_bar()
         self.refresh_sessions()
         self.root.after(500, self._poll_file)
         self.root.after(100, self._drain_results)
@@ -129,146 +306,203 @@ class F2Viewer:
         self.root.after(250, self._receive_viewer_requests)
 
     def _apply_theme(self) -> None:
-        self.root.configure(background="#080808")
+        px = self.px
+        self.root.configure(background=BG)
         style = ttk.Style(self.root)
         try:
             style.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("TFrame", background="#080808")
-        style.configure("TLabel", background="#080808", foreground="#f2f0e8", font=("Tahoma", 10))
-        style.configure("Dim.TLabel", background="#080808", foreground="#a3a293")
-        style.configure("TLabelframe", background="#121212", foreground="#b5a020", bordercolor="#24231e", borderwidth=1, relief="flat")
-        style.configure("TLabelframe.Label", background="#121212", foreground="#e3b61a", font=("Tahoma", 10, "bold"))
-        style.configure("TButton", background="#1a1a18", foreground="#e3b61a", bordercolor="#7a630c", borderwidth=0, padding=(14, 13), relief="flat", focuscolor="#ffd229", font=("Tahoma", 10, "bold"))
-        style.map("TButton", background=[("active", "#14202a"), ("pressed", "#2b2408")], foreground=[("active", "#9fd2ff")], bordercolor=[("focus", "#ffd229"), ("active", "#3b6e96")])
-        style.configure("TEntry", fieldbackground="#0b0b0b", foreground="#f2f0e8", insertcolor="#ffd229", bordercolor="#2c2a22", lightcolor="#ffd229", darkcolor="#2c2a22", borderwidth=1, padding=(10, 12), focuscolor="#ffd229", font=("Tahoma", 11))
-        style.map("TEntry", bordercolor=[("focus", "#ffd229")], lightcolor=[("focus", "#ffd229")])
-        style.configure("TCombobox", fieldbackground="#1a1a18", background="#1a1a18", foreground="#f2f0e8", arrowcolor="#e3b61a", bordercolor="#2c2a22", lightcolor="#ffd229", darkcolor="#2c2a22", borderwidth=1, padding=(9, 11), focuscolor="#ffd229", font=("Tahoma", 11))
-        style.map("TCombobox", fieldbackground=[("readonly", "#1a1a18")], foreground=[("readonly", "#f2f0e8")], bordercolor=[("focus", "#ffd229")])
-        style.configure("TCheckbutton", background="#080808", foreground="#a3a293", padding=(8, 10), font=("Tahoma", 10))
-        style.map("TCheckbutton", foreground=[("active", "#9fd2ff")])
-        style.configure("Treeview", background="#080808", fieldbackground="#080808", foreground="#f2f0e8", rowheight=34, borderwidth=0, font=("Consolas", 10))
-        style.configure("Treeview.Heading", background="#1a1a18", foreground="#b5a020", relief="flat", borderwidth=0, padding=(8, 8), font=("Tahoma", 10, "bold"))
-        style.map("Treeview", background=[("selected", "#2b2408")], foreground=[("selected", "#ffd229")])
-        style.map("Treeview.Heading", background=[("active", "#14202a")], foreground=[("active", "#9fd2ff")])
-        style.configure("Horizontal.TScrollbar", background="#1a1a18", troughcolor="#080808", bordercolor="#24231e", arrowcolor="#b5a020", arrowsize=18)
-        style.configure("Vertical.TScrollbar", background="#1a1a18", troughcolor="#080808", bordercolor="#24231e", arrowcolor="#b5a020", arrowsize=18)
+        style.configure(".", background=BG, foreground=TEXT, font=UI_FONT, bordercolor=EDGE, lightcolor=EDGE, darkcolor=EDGE, troughcolor=BG, focuscolor=AMBER_BRIGHT)
+        style.configure("Plate.TFrame", background=PLATE)
+        style.configure("Plate.TLabel", background=PLATE, foreground=DIM)
+        style.configure("Title.TLabel", background=PLATE, foreground=AMBER, font=("Tahoma", 13, "bold"))
+        style.configure("Status.TLabel", background=PLATE, foreground=DIM, padding=(px(10), px(4)))
+        style.configure("Empty.TLabel", foreground=DIM, font=("Tahoma", 11))
+        style.configure("Section.TLabel", foreground=OLIVE, font=BOLD_FONT)
+        style.configure("TButton", background=RAISED, foreground=AMBER, bordercolor=AMBER_EDGE, lightcolor=RAISED, darkcolor=RAISED, padding=(px(12), px(5)), font=BOLD_FONT, anchor="center")
+        style.map("TButton", background=[("pressed", AMBER_FILL), ("active", BLUE_FILL)], foreground=[("active", BLUE)], bordercolor=[("focus", AMBER_BRIGHT), ("active", BLUE_EDGE)], lightcolor=[("active", BLUE_FILL)], darkcolor=[("active", BLUE_FILL)])
+        for name in ("TEntry", "TCombobox"):
+            style.configure(name, fieldbackground=INPUT, background=RAISED, foreground=TEXT, insertcolor=AMBER_BRIGHT, arrowcolor=AMBER, lightcolor=INPUT, padding=(px(8), px(5)))
+            style.map(name, bordercolor=[("focus", AMBER_BRIGHT)], fieldbackground=[("readonly", INPUT)], foreground=[("readonly", TEXT)], selectbackground=[("readonly", INPUT)], selectforeground=[("readonly", TEXT)])
+        for option, value in (("background", PLATE), ("foreground", TEXT), ("selectBackground", AMBER_FILL), ("selectForeground", AMBER_BRIGHT)):
+            self.root.option_add(f"*TCombobox*Listbox.{option}", value)
+        for name, background in (("TCheckbutton", BG), ("Plate.TCheckbutton", PLATE)):
+            style.configure(name, background=background, foreground=TEXT, padding=(px(4), px(4)), indicatorbackground=INPUT, indicatorforeground=AMBER_BRIGHT, indicatorsize=px(13), indicatormargin=(0, 0, px(6), 0))
+            style.map(name, background=[("active", BLUE_FILL)], foreground=[("active", BLUE)], indicatorbackground=[("pressed", AMBER_FILL), ("selected", AMBER_FILL)])
+        style.configure("Treeview", background=BG, fieldbackground=BG, foreground=TEXT, rowheight=px(26), borderwidth=0, font=MONO_FONT)
+        style.configure("Treeview.Heading", background=RAISED, foreground=OLIVE, relief="flat", padding=(px(8), px(5)), font=BOLD_FONT)
+        style.map("Treeview", background=[("selected", AMBER_FILL)], foreground=[("selected", AMBER_BRIGHT)])
+        style.map("Treeview.Heading", background=[("active", BLUE_FILL)], foreground=[("active", BLUE)])
+        style.configure("Vertical.TScrollbar", background=EDGE, troughcolor=BG, bordercolor=BG, lightcolor=EDGE, darkcolor=EDGE, arrowcolor=OLIVE, arrowsize=px(13), gripcount=0)
+        style.map("Vertical.TScrollbar", background=[("active", AMBER_EDGE)])
+        style.configure("TPanedwindow", background=BG)
+        style.configure("Sash", sashthickness=px(8), gripcount=0)
+
+    def _apply_dark_title_bar(self) -> None:
+        try:
+            self.root.update_idletasks()
+            window = ctypes.windll.user32.GetParent(self.root.winfo_id())
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(window, 20, ctypes.byref(ctypes.c_int(1)), 4)
+        except (AttributeError, OSError):
+            pass
+
+    def _menu(self, parent: tk.Widget) -> tk.Menu:
+        return tk.Menu(parent, tearoff=0, background=PLATE, foreground=TEXT, activebackground=BLUE_FILL, activeforeground=BLUE, borderwidth=0, font=UI_FONT)
+
+    def _text_box(self, parent: tk.Widget, height: int) -> tk.Text:
+        return tk.Text(parent, height=height, width=1, wrap="word", font=MONO_FONT, state="disabled", background=INPUT, foreground=TEXT,
+                       selectbackground=AMBER_FILL, selectforeground=AMBER_BRIGHT, borderwidth=0, highlightthickness=0, padx=self.px(8), pady=self.px(6))
 
     def _build_ui(self) -> None:
-        outer = ttk.Frame(self.root, padding=8)
-        outer.pack(fill="both", expand=True)
+        px = self.px
 
-        source = ttk.LabelFrame(outer, text="Runner workspace / session", padding=6)
-        source.pack(fill="x")
-        ttk.Entry(source, textvariable=self.workspace).pack(side="left", fill="x", expand=True)
-        ttk.Button(source, text="Browse…", command=self.choose_workspace).pack(side="left", padx=(6, 0))
-        ttk.Button(source, text="Refresh", command=self.refresh_sessions).pack(side="left", padx=(6, 0))
-        self.session_box = ttk.Combobox(source, textvariable=self.session_choice, state="readonly", width=37)
-        self.session_box.pack(side="left", padx=(6, 0))
+        # Header: hazard stripe, session picker, workspace.
+        stripe = tk.Canvas(self.root, height=px(6), background=INPUT, highlightthickness=0)
+        stripe.pack(fill="x")
+
+        def draw_stripe(event) -> None:
+            stripe.delete("all")
+            step, height = px(14), px(6)
+            for x in range(-height, event.width + step, step):
+                stripe.create_polygon(x, height, x + height, 0, x + height + step // 2, 0, x + step // 2, height, fill="#c99d0d", outline="")
+
+        stripe.bind("<Configure>", draw_stripe)
+        header = ttk.Frame(self.root, style="Plate.TFrame", padding=(px(10), px(8)))
+        header.pack(fill="x")
+        header.columnconfigure(1, weight=1)
+        ttk.Label(header, text="F2 RUNNER", style="Title.TLabel").grid(row=0, column=0, rowspan=2, padx=(0, px(16)))
+        self.session_box = ttk.Combobox(header, textvariable=self.session_choice, state="readonly", font=UI_FONT)
+        self.session_box.grid(row=0, column=1, sticky="ew")
         self.session_box.bind("<<ComboboxSelected>>", lambda _event: self.select_session())
-        ttk.Button(source, text="Open JSONL…", command=self.open_record).pack(side="left", padx=(6, 0))
+        ttk.Button(header, text="Open JSONL…", command=self.open_record).grid(row=0, column=2, columnspan=2, sticky="ew", padx=(px(6), 0))
+        workspace = ttk.Entry(header, textvariable=self.workspace, font=UI_FONT)
+        workspace.grid(row=1, column=1, sticky="ew", pady=(px(6), 0))
+        workspace.bind("<Return>", lambda _event: (self._load_pid_catalog(), self.refresh_sessions()))
+        ttk.Button(header, text="Browse…", command=self.choose_workspace).grid(row=1, column=2, padx=(px(6), 0), pady=(px(6), 0))
+        ttk.Button(header, text="Refresh", command=self.refresh_sessions).grid(row=1, column=3, padx=(px(6), 0), pady=(px(6), 0))
 
-        filters = ttk.Frame(outer, padding=(0, 7))
+        # Bottom parts are packed before the feed so a small window shrinks the feed only.
+        ttk.Label(self.root, textvariable=self.status_text, style="Status.TLabel", anchor="w").pack(side="bottom", fill="x")
+        control = ttk.Frame(self.root, padding=(px(10), 0, px(10), px(8)))
+        control.pack(side="bottom", fill="x")
+
+        filters = ttk.Frame(self.root, padding=(px(10), px(8)))
         filters.pack(fill="x")
-        ttk.Label(filters, text="Filter").pack(side="left")
-        search = ttk.Entry(filters, textvariable=self.filter_text, width=38)
-        search.pack(side="left", padx=(6, 12))
-        search.bind("<KeyRelease>", lambda _event: self.render_records())
-        ttk.Label(filters, text="Type").pack(side="left")
-        self.type_menu = tk.Menu(filters, tearoff=0, background="#121212", foreground="#f2f0e8", activebackground="#14202a", activeforeground="#9fd2ff", selectcolor="#e3b61a", borderwidth=0, activeborderwidth=0, font=("Tahoma", 10))
-        self.type_button = ttk.Menubutton(filters, text="Types · All", direction="below", menu=self.type_menu)
-        self.type_button.pack(side="left", padx=(6, 12))
-        ttk.Checkbutton(filters, text="Show perception hooks", variable=self.show_perception_hooks, command=self.render_records).pack(side="left")
-        ttk.Checkbutton(filters, text="Pause tail", variable=self.paused).pack(side="left")
-        ttk.Checkbutton(filters, text="Follow latest", variable=self.follow, command=self._follow_latest_changed).pack(side="left", padx=(8, 0))
-        ttk.Checkbutton(filters, text="Always on top", variable=self.topmost, command=self._apply_topmost).pack(side="left", padx=(8, 0))
-        ttk.Label(filters, textvariable=self.status_text, anchor="e").pack(side="right", fill="x", expand=True)
+        ttk.Label(filters, text="Search").pack(side="left")
+        search = ttk.Entry(filters, textvariable=self.filter_text, width=30, font=UI_FONT)
+        search.pack(side="left", padx=(px(6), px(8)))
+        search.bind("<Escape>", lambda _event: self.filter_text.set(""))
+        self.filter_text.trace_add("write", lambda *_args: self._schedule_search())
+        self.types = TypeFilter(self.root, filters, self.render_records, px)
+        self.types.button.pack(side="left", padx=(0, px(12)))
+        ttk.Checkbutton(filters, text="Perception hooks", variable=self.show_perception_hooks, command=self.render_records).pack(side="left")
+        ttk.Checkbutton(filters, text="Always on top", variable=self.topmost, command=self._apply_topmost).pack(side="right")
+        ttk.Checkbutton(filters, text="Pause tail", variable=self.paused, command=self._update_status).pack(side="right", padx=(0, px(8)))
+        ttk.Checkbutton(filters, text="Follow latest", variable=self.follow, command=self._follow_latest_changed).pack(side="right", padx=(0, px(8)))
 
-        stream_frame = ttk.LabelFrame(outer, text="Telemetry feed · repeated hook calls are grouped", padding=4)
-        stream_frame.pack(fill="both", expand=True)
-        self.stream = ttk.Treeview(stream_frame, columns=("time", "kind", "summary", "count"), show="tree headings", selectmode="browse")
-        self.stream.heading("#0", text="")
-        self.stream.column("#0", width=24, minwidth=24, stretch=False, anchor="center")
-        self.stream.heading("time", text="Time")
-        self.stream.heading("kind", text="Type")
-        self.stream.heading("summary", text="Telemetry")
-        self.stream.heading("count", text="Count")
-        self.stream.column("time", width=160, minwidth=130, stretch=False, anchor="w")
-        self.stream.column("kind", width=145, minwidth=120, stretch=False, anchor="w")
-        self.stream.column("summary", width=760, minwidth=260, stretch=True, anchor="w")
-        self.stream.column("count", width=90, minwidth=74, stretch=False, anchor="center")
-        self.stream.tag_configure("bad", foreground="#ff6b5e")
-        self.stream.tag_configure("warn", foreground="#f0b64a")
-        self.stream.tag_configure("dim", foreground="#737267")
-        self.stream.tag_configure("event", foreground="#9fd2ff")
-        self.stream.tag_configure("dialog", foreground="#9fd2ff")
-        self.stream.tag_configure("monitor", foreground="#a9d892")
+        panes = ttk.Panedwindow(self.root, orient="vertical")
+        panes.pack(fill="both", expand=True, padx=px(10), pady=(0, px(8)))
+
+        stream_frame = ttk.Frame(panes)
+        panes.add(stream_frame, weight=2)
+        self.stream = ttk.Treeview(stream_frame, columns=[column[0] for column in FEED_COLUMNS], show="tree headings", selectmode="browse", height=10)
+        self.stream.column("#0", width=px(28), minwidth=px(28), stretch=False)
+        for column, title, width, minimum, stretch in FEED_COLUMNS:
+            self.stream.heading(column, text=title, anchor="w")
+            self.stream.column(column, width=px(width), minwidth=px(minimum), stretch=stretch, anchor="w")
+        for tag, color in (("bad", "#ff6b5e"), ("warn", "#f0b64a"), ("dim", "#737267"), ("event", BLUE), ("dialog", BLUE), ("monitor", "#a9d892")):
+            self.stream.tag_configure(tag, foreground=color)
         yscroll = ttk.Scrollbar(stream_frame, orient="vertical", command=self.stream.yview)
-        xscroll = ttk.Scrollbar(stream_frame, orient="horizontal", command=self.stream.xview)
-        self._feed_scrollbar = yscroll
-        self._rendering_feed = False
-        self.stream.configure(yscrollcommand=self._feed_yview, xscrollcommand=xscroll.set)
-        self.stream.grid(row=0, column=0, sticky="nsew")
-        yscroll.grid(row=0, column=1, sticky="ns")
-        xscroll.grid(row=1, column=0, sticky="ew")
-        stream_frame.rowconfigure(0, weight=1)
-        stream_frame.columnconfigure(0, weight=1)
+        self.stream.configure(yscrollcommand=yscroll.set)
+        yscroll.pack(side="right", fill="y")
+        self.stream.pack(side="left", fill="both", expand=True)
+        self.empty_label = ttk.Label(stream_frame, style="Empty.TLabel")
         self.stream.bind("<<TreeviewSelect>>", self.show_selected)
         self.stream.bind("<<TreeviewOpen>>", self.expand_group)
         self.stream.bind("<Control-c>", self.copy_selected_records)
-        self.feed_menu = tk.Menu(stream_frame, tearoff=0, background="#121212", foreground="#f2f0e8", activebackground="#14202a", activeforeground="#9fd2ff", borderwidth=0)
+        # Only the user's own scrolling switches "Follow latest".
+        for widget in (self.stream, yscroll):
+            for event in ("<MouseWheel>", "<Button-4>", "<Button-5>", "<ButtonRelease-1>", "<KeyRelease-Up>", "<KeyRelease-Down>", "<KeyRelease-Prior>", "<KeyRelease-Next>", "<KeyRelease-Home>", "<KeyRelease-End>"):
+                widget.bind(event, lambda _event: self.root.after(50, self._read_follow_position), add="+")
+        self.feed_menu = self._menu(stream_frame)
         self.feed_menu.add_command(label="Copy row summary", command=self.copy_row_summary)
         self.feed_menu.add_command(label="Copy raw event record(s)", command=self.copy_selected_records)
         self.stream.bind("<Button-3>", self._show_feed_menu)
         self.stream.bind("<Control-Button-1>", self._show_feed_menu)
 
-        details = ttk.Panedwindow(outer, orient="horizontal")
-        details.pack(fill="x", pady=(7, 0))
-        event_box = ttk.LabelFrame(details, text="Selected event", padding=4)
+        event_box = ttk.Frame(panes)
+        panes.add(event_box, weight=1)
         detail_tools = ttk.Frame(event_box)
-        detail_tools.pack(fill="x", pady=(0, 4))
-        ttk.Button(detail_tools, text="Copy selected text", command=self.copy_detail_selection).pack(side="left", padx=(0, 5))
-        ttk.Button(detail_tools, text="Copy event record", command=self.copy_selected_records).pack(side="left")
-        self.details = tk.Text(event_box, height=8, wrap="word", font=("Consolas", 10), state="disabled",
-                               background="#0b0b0b", foreground="#f2f0e8", insertbackground="#ffd229",
-                               selectbackground="#2b2408", selectforeground="#ffd229", borderwidth=0)
+        detail_tools.pack(fill="x", pady=(0, px(4)))
+        ttk.Label(detail_tools, text="SELECTED EVENT", style="Section.TLabel").pack(side="left")
+        ttk.Button(detail_tools, text="Copy record", command=self.copy_selected_records).pack(side="right")
+        ttk.Button(detail_tools, text="Copy text", command=self.copy_detail_selection).pack(side="right", padx=(0, px(6)))
+        self.details = self._text_box(event_box, 4)
+        detail_scroll = ttk.Scrollbar(event_box, orient="vertical", command=self.details.yview)
+        self.details.configure(yscrollcommand=detail_scroll.set)
+        detail_scroll.pack(side="right", fill="y")
         self.details.pack(fill="both", expand=True)
         self.details.bind("<Control-c>", self.copy_detail_selection)
         self.details.bind("<Control-C>", self.copy_detail_selection)
-        self.details_menu = tk.Menu(event_box, tearoff=0, background="#121212", foreground="#f2f0e8", activebackground="#14202a", activeforeground="#9fd2ff", borderwidth=0)
+        self.details_menu = self._menu(event_box)
         self.details_menu.add_command(label="Copy selected text", command=self.copy_detail_selection)
         self.details_menu.add_command(label="Copy all details", command=self.copy_all_details)
         self.details.bind("<Button-3>", self._show_details_menu)
         self.details.bind("<Control-Button-1>", self._show_details_menu)
-        details.add(event_box, weight=3)
 
-        control = ttk.LabelFrame(outer, text="Manual control", padding=6)
-        control.pack(fill="x", pady=(7, 0))
-        toolbar = ttk.Frame(control)
-        toolbar.grid(row=0, column=0, sticky="ew")
+        self._build_controls(control)
+
+    def _build_controls(self, control: ttk.Frame) -> None:
+        px = self.px
+        body = ttk.Frame(control)
+
+        def toggle() -> None:
+            if body.winfo_manager():
+                body.pack_forget()
+                heading.configure(text="▸ Manual control")
+            else:
+                body.pack(fill="x", pady=(px(6), 0))
+                heading.configure(text="▾ Manual control")
+
+        heading = ttk.Button(control, text="▾ Manual control", command=toggle)
+        heading.pack(anchor="w")
+        body.pack(fill="x", pady=(px(6), 0))
+
+        toolbar = ttk.Frame(body)
+        toolbar.pack(fill="x")
         for column, (label, key) in enumerate((("Observe", None), ("Status", None), ("Toggle cursor", "m"), ("Inventory", "i"), ("Skilldex", "s"), ("Switch hands", "b"), ("Attack mode", "n"), ("End turn", "space"))):
             action = self.send_status if label == "Status" else (lambda: self.send_command("observe")) if key is None else (lambda chosen=key: self.send_key(chosen))
-            ttk.Button(toolbar, text=label, command=action).grid(row=0, column=column, padx=3, pady=3, sticky="ew")
-            toolbar.columnconfigure(column, weight=1)
-        ttk.Label(control, text="Observed target").grid(row=1, column=0, sticky="w", padx=(4, 8), pady=4)
-        self.target_box = ttk.Combobox(control, textvariable=self.target_choice, state="readonly", width=58, values=[])
-        self.target_box.grid(row=1, column=0, sticky="ew", padx=(122, 160), pady=3)
-        ttk.Button(control, text="Use / move to target", command=self.click_selected_target).grid(row=1, column=0, sticky="e", padx=3, pady=3)
-        ttk.Label(control, text="Key action").grid(row=2, column=0, sticky="w", padx=(4, 8), pady=4)
+            ttk.Button(toolbar, text=label, command=action).grid(row=0, column=column, padx=(0 if column == 0 else px(6), 0), sticky="ew")
+            toolbar.columnconfigure(column, weight=1, uniform="toolbar")
+
+        target_row = ttk.Frame(body)
+        target_row.pack(fill="x", pady=(px(6), 0))
+        ttk.Label(target_row, text="Target", width=7).pack(side="left")
+        ttk.Button(target_row, text="Use / move to target", command=self.click_selected_target).pack(side="right", padx=(px(6), 0))
+        self.target_box = ttk.Combobox(target_row, textvariable=self.target_choice, state="readonly", values=[], font=UI_FONT)
+        self.target_box.pack(side="left", fill="x", expand=True)
+        self.target_choice.set("Press Observe to list targets")
+
+        launch_row = ttk.Frame(body)
+        launch_row.pack(fill="x", pady=(px(6), 0))
+        ttk.Label(launch_row, text="Game", width=7).pack(side="left")
+        ttk.Combobox(launch_row, textvariable=self.launch_choice, state="readonly", width=26, values=(LAUNCH_LAST, LAUNCH_VANILLA), font=UI_FONT).pack(side="left")
+        ttk.Button(launch_row, text="Start game", command=self.start_requested).pack(side="left", padx=(px(6), 0))
+        ttk.Label(launch_row, text="Manual control keeps the session alive: no timeout kill, no automatic stop.").pack(side="left", padx=(px(12), 0))
+
+        key_row = ttk.Frame(body)
+        key_row.pack(fill="x", pady=(px(6), 0))
         key_options = ("Toggle cursor (m)", "Open inventory (i)", "Open skilldex (s)", "Switch hands (b)", "Change attack mode (n)", "End turn (space)", "Enter", "Escape", "Up", "Down", "Left", "Right", "Dialog choice 1", "Dialog choice 2", "Dialog choice 3", "Dialog choice 4", "Dialog choice 5", "Dialog choice 6", "Dialog choice 7", "Dialog choice 8", "Dialog choice 9")
-        ttk.Combobox(control, textvariable=self.key_choice, state="readonly", width=30, values=key_options).grid(row=2, column=0, sticky="w", padx=(122, 4), pady=3)
-        ttk.Button(control, text="Press key", command=self.send_selected_key).grid(row=2, column=0, sticky="w", padx=(465, 4), pady=3)
-        ttk.Label(control, text="Wait").grid(row=2, column=0, sticky="w", padx=(570, 4), pady=4)
-        ttk.Combobox(control, textvariable=self.wait_choice, state="readonly", width=12, values=("1 second", "2 seconds", "5 seconds", "10 seconds")).grid(row=2, column=0, sticky="w", padx=(630, 4), pady=3)
-        ttk.Button(control, text="Wait", command=self.wait_selected).grid(row=2, column=0, sticky="w", padx=(790, 4), pady=3)
-        control.columnconfigure(0, weight=1)
-        output_frame = ttk.LabelFrame(outer, text="Control response", padding=4)
-        output_frame.pack(fill="x", pady=(5, 0))
-        self.result_label = tk.Text(output_frame, height=4, wrap="word", font=("Consolas", 10), state="disabled",
-                                    background="#0b0b0b", foreground="#f2f0e8", insertbackground="#ffd229",
-                                    selectbackground="#2b2408", selectforeground="#ffd229", borderwidth=0)
-        self.result_label.pack(fill="x")
+        ttk.Label(key_row, text="Key", width=7).pack(side="left")
+        ttk.Combobox(key_row, textvariable=self.key_choice, state="readonly", width=26, values=key_options, font=UI_FONT).pack(side="left")
+        ttk.Button(key_row, text="Press key", command=self.send_selected_key).pack(side="left", padx=(px(6), px(24)))
+        ttk.Label(key_row, text="Wait").pack(side="left", padx=(0, px(8)))
+        ttk.Combobox(key_row, textvariable=self.wait_choice, state="readonly", width=12, values=("1 second", "2 seconds", "5 seconds", "10 seconds"), font=UI_FONT).pack(side="left")
+        ttk.Button(key_row, text="Wait", command=self.wait_selected).pack(side="left", padx=(px(6), 0))
+
+        self.result_label = self._text_box(body, 3)
+        self.result_label.pack(fill="x", pady=(px(6), 0))
 
     def choose_workspace(self) -> None:
         folder = filedialog.askdirectory(initialdir=self.workspace.get() or str(Path.cwd()))
@@ -298,54 +532,59 @@ class F2Viewer:
                     record = Path(data["record"]) if data.get("record") else None
                     if record and record.exists():
                         self.known_sessions[str(record.resolve())] = {"record": record, "session": data, "metadata": session_file}
+
                 except (OSError, ValueError, KeyError):
                     continue
         except OSError as exc:
             messagebox.showerror("Workspace error", str(exc))
             return
-        found: list[tuple[str, Path, dict, Path | None]] = []
+        found: list[tuple[str, Path]] = []
         for key, entry in list(self.known_sessions.items()):
             record = entry["record"]
-            metadata = entry["metadata"]
             if not record.exists():
                 del self.known_sessions[key]
                 continue
             data = dict(entry["session"])
-            if metadata and metadata.exists():
+            metadata = entry["metadata"]
+            if metadata:
                 try:
-                    data = json.loads(metadata.read_text(encoding="utf-8"))
-                    entry["session"] = data
+                    current = json.loads(metadata.read_text(encoding="utf-8"))
+                    # The runner reuses session files; a newer run is not this record.
+                    if Path(current.get("record", "")).resolve() == record.resolve():
+                        data = current
+                    else:
+                        metadata = None
+                except FileNotFoundError:
+                    metadata = None
                 except (OSError, ValueError):
                     pass
-            else:
-                metadata = None
-                entry["metadata"] = None
-                data["status"] = "ended"
-                entry["session"] = data
             state = data.get("status", "unknown")
-            if not metadata:
-                state = "ended"
-            if self._record_has_game_exit(record):
-                state = "ended"
-                data["status"] = "ended"
-                entry["session"] = data
-            sid = data.get("sessionId", record.parent.name)
-            found.append((f"{sid} · {state}", record, data, metadata))
-        found.sort(key=lambda item: str(item[1]), reverse=True)
-        labels = [entry[0] for entry in found]
-        self.session_box["values"] = labels
+            if not entry.get("offline") and (not metadata or self._record_has_game_exit(record)):
+                state = data["status"] = "ended"
+            entry["session"], entry["metadata"] = data, metadata
+            sid = data.get("sessionId")
+            name = f"{sid} · {record.parent.name}" if sid else f"{record.parent.name} / {record.name}"
+            found.append((f"{name} · {state}", record))
+        found.sort(key=lambda item: (item[1].parent.name, str(item[1])), reverse=True)
         self._found_sessions = found
-        if labels:
-            preferred_label = next((label for label, record, _session, _metadata in found if self.preferred_session_file and record.resolve() == self.preferred_session_file), None)
-            if preferred_label:
-                self.session_choice.set(preferred_label)
-                self.preferred_session_file = None
-            elif self.session_choice.get() not in labels:
-                self.session_choice.set(labels[0])
-            self.select_session()
+        labels = [label for label, _record in found]
+        if list(self.session_box["values"] or ()) != labels:
+            self.session_box["values"] = labels
+        if not found:
+            self.session_choice.set("No sessions found. Open a JSONL file.")
+            self._update_status()
+            return
+        records = [record.resolve() for _label, record in found]
+        current = self.record_path.resolve() if self.record_path else None
+        if self.preferred_session_file in records:
+            index = records.index(self.preferred_session_file)
+            self.preferred_session_file = None
+        elif current in records:
+            index = records.index(current)
         else:
-            self.session_box.set("")
-            self.status_text.set("No sessions found; open a JSONL file to browse offline.")
+            index = 0
+        self.session_choice.set(labels[index])
+        self._use_session(records[index])
 
     @staticmethod
     def _record_has_game_exit(record: Path) -> bool:
@@ -364,14 +603,20 @@ class F2Viewer:
         return False
 
     def select_session(self) -> None:
-        label = self.session_choice.get()
-        for item_label, record, session, metadata in getattr(self, "_found_sessions", []):
-            if item_label == label:
-                self.session = session
-                self.session_metadata_path = metadata
-                if not self.record_path or self.record_path.resolve() != record.resolve():
-                    self.set_record(record)
-                return
+        index = self.session_box.current()
+        if 0 <= index < len(self._found_sessions):
+            self._use_session(self._found_sessions[index][1])
+            self.stream.focus_set()
+
+    def _use_session(self, record: Path) -> None:
+        entry = self.known_sessions.get(str(record.resolve()))
+        if not entry:
+            return
+        live = not entry.get("offline")
+        self.session = entry["session"] if live else None
+        self.session_metadata_path = entry["metadata"]
+        if not self.record_path or self.record_path.resolve() != record.resolve():
+            self.set_record(record)
 
     def _refresh_sessions(self) -> None:
         if Path(self.workspace.get()).expanduser().is_dir():
@@ -410,10 +655,10 @@ class F2Viewer:
             initialdir=self.workspace.get() or str(Path.cwd()),
         )
         if name:
-            self.session = None
-            self.session_metadata_path = None
-            self.session_box.set("")
-            self.set_record(Path(name))
+            record = Path(name).resolve()
+            self.known_sessions.setdefault(str(record), {"record": record, "session": {"status": "file"}, "metadata": None, "offline": True})
+            self.preferred_session_file = record
+            self.refresh_sessions()
 
     def set_record(self, path: Path) -> None:
         self.record_path = path
@@ -423,8 +668,11 @@ class F2Viewer:
         self._record_reset = False
         self.last_size = 0
         self._read_new_lines()
-        self.status_text.set(f"{path} · {len(self.records)} events")
-        self.render_records()
+        self.details.configure(state="normal")
+        self.details.delete("1.0", "end")
+        self.details.configure(state="disabled")
+        self.follow.set(True)
+        self.render_records(new_record=True)
 
     def _read_new_lines(self) -> None:
         if not self.record_path:
@@ -435,7 +683,7 @@ class F2Viewer:
                 self.records.clear()
                 self.offset = 0
                 self.pending = b""
-            self._record_reset = True
+                self._record_reset = True
             if size == self.offset:
                 return
             with self.record_path.open("rb") as stream:
@@ -469,20 +717,37 @@ class F2Viewer:
                     self.render_records()
                 elif len(self.records) > before:
                     self._append_feed(before)
-            ended = bool(self.session and self.session.get("status") == "ended") or bool(self.session_metadata_path and not self.session_metadata_path.exists())
-            lifecycle = " · session ended" if ended else ""
-            self.status_text.set(f"{self.record_path.name} · {len(self.records)} events · {self.offset:,} bytes{lifecycle}")
+            self._update_status()
         self.root.after(500, self._poll_file)
+
+    def _update_status(self) -> None:
+        if not self.record_path:
+            text, empty = "No session selected.", "No session. Start a runner session or open a session.jsonl file."
+        else:
+            ended = bool(self.session and self.session.get("status") == "ended")
+            flags = (" · session ended" if ended else "") + (" · tail paused" if self.paused.get() else "")
+            text = f"{len(self._visible_records):,} shown / {len(self.records):,} events{flags} · {self.record_path}"
+            empty = "No events match the filters." if self.records else "Waiting for events…"
+        self.status_text.set(text)
+        if self._visible_records:
+            self.empty_label.place_forget()
+        else:
+            self.empty_label.configure(text=empty)
+            self.empty_label.place(relx=0.5, rely=0.5, anchor="center")
+
+    def _schedule_search(self) -> None:
+        if self._search_job:
+            self.root.after_cancel(self._search_job)
+        self._search_job = self.root.after(200, self.render_records)
 
     @staticmethod
     def _kind(item: dict) -> str:
         received = item.get("received")
         if isinstance(received, dict):
+            hook = F2Viewer._hook_of(item)
+            if hook:
+                return f"HOOK {hook['name']}"
             kind = str(received.get("type", "record"))
-            if kind == "log":
-                hook = F2Viewer._parse_hook_trace(str(received.get("text", "")))
-                if hook:
-                    return f"HOOK {hook['name']}"
             return f"event: {received.get('name', 'event')}" if kind == "event" else kind
         for key in ("type", "event", "heartbeat", "sent", "intent", "received", "warning", "exit", "patched", "checkpoint", "hang", "unreadable"):
             if key in item:
@@ -508,11 +773,14 @@ class F2Viewer:
             return recovered
         return item
 
-    def render_records(self) -> None:
-        types = sorted({self._kind(item) for _, item in self.records})
-        self._sync_type_menu(types)
+    def render_records(self, new_record: bool = False) -> None:
+        self._search_job = None
+        selection = self.stream.selection()
+        selected = None if new_record or not selection else self.feed_nodes.get(selection[0])
+        open_groups = set() if new_record else {node["signature"] for node in self._top_nodes if node["kind"] == "group" and self.stream.item(node["iid"], "open")}
+        self.types.sync({self._kind(item) for _, item in self.records}, replace_list=True)
         needle = self.filter_text.get().strip().casefold()
-        selected_types = {kind for kind, variable in self.type_filter_vars.items() if variable.get()}
+        selected_types = self.types.selected()
         visible: list[tuple[str, dict]] = []
         for entry in self.records:
             raw, item = entry
@@ -523,15 +791,13 @@ class F2Viewer:
             if needle and needle not in raw.casefold():
                 continue
             visible.append(entry)
-        should_follow = self.follow.get()
-        self._rendering_feed = True
         existing_rows = self.stream.get_children()
         if existing_rows:
             self.stream.delete(*existing_rows)
-        self.feed_nodes: dict[str, dict] = {}
-        self._top_nodes: list[dict] = []
-        self._hook_groups: dict[tuple[str, str], dict] = {}
-        self._single_hooks: dict[tuple[str, str], dict] = {}
+        self.feed_nodes = {}
+        self._top_nodes = []
+        self._hook_groups = {}
+        self._single_hooks = {}
         self._visible_records = visible
         grouped: dict[tuple[str, str], list[tuple[str, dict]]] = {}
         for raw, item in visible:
@@ -551,18 +817,24 @@ class F2Viewer:
                 raw, item = visible[index]
                 self._insert_event("", raw, item)
             index += 1
-        if should_follow and visible:
-            children = self.stream.get_children()
-            if children:
-                self.stream.see(children[-1])
-        self._rendering_feed = False
-        self.status_text.set(f"{self.record_path.name if self.record_path else 'No file'} · {len(visible)} shown / {len(self.records)} events")
+        for node in self._top_nodes:
+            if node["signature"] in open_groups and node["kind"] == "group":
+                self.stream.item(node["iid"], open=True)
+                self._populate_group(node["iid"], self.feed_nodes[node["iid"]])
+        if selected:
+            for iid, node in self.feed_nodes.items():
+                if node["kind"] == selected["kind"] and node["entries"][0][1] is selected["entries"][0][1]:
+                    self.stream.selection_set(iid)
+                    self.stream.see(iid)
+                    break
+        if self.follow.get():
+            self._follow_latest_changed()
+        self._update_status()
 
     def _append_feed(self, start: int) -> None:
         needle = self.filter_text.get().strip().casefold()
-        self._sync_type_menu(sorted({self._kind(record) for _raw, record in self.records}))
-        selected_types = {kind for kind, variable in self.type_filter_vars.items() if variable.get()}
-        self._rendering_feed = True
+        self.types.sync({self._kind(record) for _raw, record in self.records[start:]})
+        selected_types = self.types.selected()
         last_changed_iid = None
         for raw, item in self.records[start:]:
             if self._is_perception_hook(item) and not self.show_perception_hooks.get():
@@ -580,111 +852,84 @@ class F2Viewer:
                 node["entries"] = previous["entries"]
                 values = list(self.stream.item(previous["iid"], "values"))
                 values[0] = f"{self._record_time(previous['entries'][0][1])}–{self._record_time(item)}"
-                values[3] = f"{len(previous['entries'])} calls"
+                values[-1] = f"{len(previous['entries'])} calls"
                 self.stream.item(previous["iid"], values=values)
                 if node.get("loaded"):
                     for child in self.stream.get_children(previous["iid"]):
                         self.stream.delete(child)
                     node["loaded"] = False
-                    self.stream.insert(previous["iid"], "end", text="", values=("", "", "Expand to inspect calls", ""))
+                    self.stream.insert(previous["iid"], "end", text="", values=feed_row(description="Expand to inspect calls"))
                     if self.stream.item(previous["iid"], "open"):
                         self._populate_group(previous["iid"], node)
-                if self.follow.get():
-                    self.stream.see(previous["iid"])
                 last_changed_iid = previous["iid"]
             elif signature and signature in self._single_hooks:
                 previous = self._single_hooks.pop(signature)
+                was_selected = previous["iid"] in self.stream.selection()
                 position = self.stream.index(previous["iid"])
                 top_position = self._top_nodes.index(previous)
+                self._top_nodes.remove(previous)
                 self.stream.delete(previous["iid"])
                 self.feed_nodes.pop(previous["iid"], None)
                 last_changed_iid = self._insert_group(previous["entries"] + [(raw, item)], signature, position, top_position)
+                if was_selected:
+                    self.stream.selection_set(last_changed_iid)
             else:
-                self._insert_event("", raw, item)
-                if self._top_nodes:
-                    last_changed_iid = self._top_nodes[-1]["iid"]
-        if self.follow.get() and self._top_nodes:
-            self.stream.see(last_changed_iid or self._top_nodes[-1]["iid"])
-        self._rendering_feed = False
-        self.status_text.set(f"{self.record_path.name if self.record_path else 'No file'} · {len(self._visible_records)} shown / {len(self.records)} events")
+                last_changed_iid = self._insert_event("", raw, item)
+        if self.follow.get() and last_changed_iid:
+            self.stream.see(last_changed_iid)
+        self._update_status()
 
     def _insert_group(self, entries: list[tuple[str, dict]], signature: tuple[str, str], position: int = "end", top_position: int | None = None) -> str:
         script, procedure = signature
         label = f"{script}.{procedure}" if procedure else script
         row_kind = "SCRIPT HOOK" if procedure else f"HOOK {script}"
         time_range = self._record_time(entries[0][1]) if len(entries) == 1 else f"{self._record_time(entries[0][1])}–{self._record_time(entries[-1][1])}"
-        iid = self.stream.insert("", position, values=(time_range, row_kind, label, f"{len(entries)} calls"), tags=("event",), open=False)
+        values = feed_row(time=time_range, kind=row_kind, source=label if procedure else "", count=f"{len(entries)} calls")
+        iid = self.stream.insert("", position, values=values, tags=("event",), open=False)
         node = {"kind": "group", "entries": entries, "loaded": False, "label": label, "hook_trace": not bool(procedure)}
         self.feed_nodes[iid] = node
-        self.stream.insert(iid, "end", text="", values=("", "", "Expand to inspect calls", ""))
+        self.stream.insert(iid, "end", text="", values=feed_row(description="Expand to inspect calls"))
         top_node = {"iid": iid, "signature": signature, "entries": entries, "kind": "group"}
         self._top_nodes.insert(top_position if top_position is not None else len(self._top_nodes), top_node)
         self._hook_groups[signature] = top_node
         return iid
 
-    def _sync_type_menu(self, types: list[str]) -> None:
-        for kind in types:
-            self.type_filter_vars.setdefault(kind, tk.BooleanVar(value=True))
-        type_key = tuple(types)
-        if type_key != self._menu_types:
-            if self.type_menu.index("end") is not None:
-                self.type_menu.delete(0, "end")
-            self.type_menu.add_command(label="All on", command=self._choose_all_types)
-            self.type_menu.add_command(label="All off", command=self._choose_no_types)
-            self.type_menu.add_separator()
-            for kind in types:
-                self.type_menu.add_checkbutton(label=kind, variable=self.type_filter_vars[kind], command=self._type_filter_changed)
-            self._menu_types = type_key
-        selected = sum(self.type_filter_vars[kind].get() for kind in types)
-        self.type_button.configure(text=f"Types · {selected}/{len(types)}")
-
-    def _choose_all_types(self) -> None:
-        for variable in self.type_filter_vars.values():
-            variable.set(True)
-        self.render_records()
-
-    def _choose_no_types(self) -> None:
-        for variable in self.type_filter_vars.values():
-            variable.set(False)
-        self.render_records()
-
-    def _type_filter_changed(self) -> None:
-        self.render_records()
-
     def _follow_latest_changed(self) -> None:
-        if self.follow.get():
-            self._rendering_feed = True
-            children = self.stream.get_children()
-            if children:
-                self.stream.see(children[-1])
-            self._rendering_feed = False
+        children = self.stream.get_children()
+        if self.follow.get() and children:
+            self.stream.see(children[-1])
 
-    def _feed_yview(self, first: str, last: str) -> None:
-        self._feed_scrollbar.set(first, last)
-        if not self._rendering_feed:
-            self.follow.set(float(last) >= 0.99999)
+    def _read_follow_position(self) -> None:
+        self.follow.set(self.stream.yview()[1] >= 0.999)
 
     @staticmethod
     def _record_time(item: dict) -> str:
         return str(item.get("time", ""))[11:19]
 
     @staticmethod
+    def _hook_of(item: dict) -> dict | None:
+        message = item.get("received")
+        if not isinstance(message, dict):
+            return None
+        if message.get("type") == "log":
+            return F2Viewer._parse_hook_trace(str(message.get("text", "")))
+        if message.get("type") == "event" and message.get("name") == "hook":
+            args, returns, hook_id = message.get("args"), message.get("returns"), message.get("hook")
+            if isinstance(args, list) and isinstance(returns, list) and isinstance(hook_id, int):
+                return {"id": hook_id, "scripts": message.get("scripts", 0), "args": args, "returns": returns, "name": HOOK_NAMES.get(hook_id, f"UNKNOWN_{hook_id}")}
+        return None
+
+    @staticmethod
     def _hook_signature(item: dict) -> tuple[str, str] | None:
         message = item.get("received")
         if isinstance(message, dict) and message.get("type") == "event" and message.get("name") == "script":
             return (str(message.get("script", "unknown script")), str(message.get("proc", "unknown procedure")))
-        if isinstance(message, dict) and message.get("type") == "log":
-            hook = F2Viewer._parse_hook_trace(str(message.get("text", "")))
-            if hook:
-                return (hook["name"], "")
-        return None
+        hook = F2Viewer._hook_of(item)
+        return (hook["name"], "") if hook else None
 
     @staticmethod
     def _is_perception_hook(item: dict) -> bool:
-        message = item.get("received")
-        if not isinstance(message, dict) or message.get("type") != "log":
-            return False
-        hook = F2Viewer._parse_hook_trace(str(message.get("text", "")))
+        hook = F2Viewer._hook_of(item)
         return bool(hook and hook["id"] == 23)
 
     @staticmethod
@@ -763,9 +1008,9 @@ class F2Viewer:
                 return value
         return self._format_hook_value(value)
 
-    def _format_hook_trace(self, hook: dict) -> str:
+    def _hook_cells(self, hook: dict) -> dict:
         labels = HOOK_ARGUMENTS.get(hook["id"], ())
-        fields = []
+        cells, fields = {}, []
         for index, value in enumerate(hook["args"]):
             label = labels[index] if index < len(labels) else f"argument {index}"
             if label == "hit mode":
@@ -777,10 +1022,19 @@ class F2Viewer:
                 value_text = "yes" if value else "no"
             else:
                 value_text = self._format_hook_value(value)
-            fields.append(f"{label}: {value_text}")
-        scripts = f"{hook['scripts']} script{'s' if hook['scripts'] != 1 else ''} registered"
-        returns = "no override" if not hook["returns"] else "returns " + ", ".join(self._format_hook_value(value) for value in hook["returns"])
-        return f"{scripts} · " + " · ".join(fields) + f" · {returns}"
+            column = HOOK_ARGUMENT_COLUMNS.get(label)
+            if hook["name"] == "SETGLOBALVAR" and label in ("global", "value"):
+                cells["source" if label == "global" else "result"] = f"global {value_text}" if label == "global" else value_text
+            elif column:
+                cells[column] = value_text
+            else:
+                fields.append(f"{label}: {value_text}")
+        if hook["returns"]:
+            returns = "returns " + ", ".join(self._format_hook_value(value) for value in hook["returns"])
+            cells["result"] = " · ".join(filter(None, (cells.get("result"), returns)))
+        fields.append(f"{hook['scripts']} script{'s' if hook['scripts'] != 1 else ''}")
+        cells["description"] = " · ".join(fields)
+        return cells
 
     @classmethod
     def _record_tag(cls, item: dict) -> str:
@@ -788,7 +1042,7 @@ class F2Viewer:
         kind = cls._kind(item).casefold()
         if isinstance(message, dict) and (message.get("type") in ("crash", "error") or message.get("name") in ("script_error", "script_error_summary")):
             return "bad"
-        if isinstance(message, dict) and message.get("type") == "log" and cls._parse_hook_trace(str(message.get("text", ""))):
+        if cls._hook_of(item):
             return "event"
         if kind in ("warning", "hang", "unreadable", "issue"):
             return "warn"
@@ -802,62 +1056,127 @@ class F2Viewer:
             return "monitor"
         return ""
 
-    def _record_summary(self, item: dict) -> tuple[str, str]:
+    def _name_of(self, value) -> str:
+        """Short cell text for an actor or object."""
+        if isinstance(value, dict) and value.get("name"):
+            return str(value["name"])
+        return self._display_text(value)
+
+    def _fields_text(self, record: dict, used: tuple[str, ...]) -> str:
+        return " · ".join(f"{self._humanize_key(key)}: {self._format_hook_value(value)}" for key, value in record.items() if key not in used)
+
+    def _record_cells(self, item: dict) -> dict:
+        """Split one record into feed columns. Only fields the record has are filled."""
         message = item.get("received")
         if isinstance(message, dict):
-            kind = str(message.get("type", "record"))
-            if kind == "log":
-                hook = self._parse_hook_trace(str(message.get("text", "")))
-                if hook:
-                    return f"HOOK {hook['name']}", self._format_hook_trace(hook)
-                text = self._display_text(message.get("text", "")).strip()
-                ambient = re.match(r"Gsound:\s*playing ambient map sfx:\s*(.+)", text, re.IGNORECASE)
-                music = re.match(r"Gsound:\s*playing (?:music|music track):\s*(.+)", text, re.IGNORECASE)
-                if ambient:
-                    return "MUSIC", f"Ambient map sound · {ambient.group(1)}"
-                if music:
-                    return "MUSIC", f"Music track · {music.group(1)}"
-                return "LOG", text
-            if kind == "dialog":
-                return "DIALOG", self._display_text(message.get("reply", "Dialog opened"))
-            if kind == "event":
-                name = str(message.get("name", "event"))
-                if name == "script":
-                    return "SCRIPT HOOK", f"{message.get('script', '?')}.{message.get('proc', '?')} · {self._display_text(message.get('target', 'no target'))} · tile {self._display_text(message.get('tile', '?'))}"
-                if name in ("script_error", "script_error_summary"):
-                    return "SCRIPT ERROR", f"{message.get('script', '?')}.{message.get('proc', '?')} · {self._display_text(message.get('message', ''))} · x{message.get('count', 1)}"
-                if name == "variable":
-                    return "VARIABLE", f"Global {message.get('id', '?')}: {self._display_text(message.get('from', '?'))} → {self._display_text(message.get('to', '?'))}"
-                if name == "attack":
-                    target = message.get("at") if isinstance(message.get("at"), dict) else {}
-                    return "ATTACK", f"{self._display_text(message.get('by', '?'))} → {target.get('name', '?')} · {'hit' if message.get('hit') else 'miss'} · {self._display_text(message.get('damage', 0))} damage"
-                fields = ("script", "proc", "target", "tile", "who", "id", "from", "to", "damage", "hit")
-                summary = " · ".join(f"{self._humanize_key(field)} {self._format_hook_value(message[field])}" for field in fields if message.get(field) is not None)
-                return name.replace("-", " ").upper(), summary or " · ".join(f"{self._humanize_key(key)}: {self._format_hook_value(value)}" for key, value in message.items() if key not in ("type", "name")) or name
-            if kind in ("monitor", "float", "popup", "issue", "error", "crash", "log"):
-                prefix = str(message.get("name", ""))
-                content = str(message.get("text", message.get("reply", message.get("message", ""))))
-                return kind.upper(), f"{prefix}: {content}" if prefix else content or self._format_hook_value(message)
-            return kind.upper(), str(message.get("text", message.get("name", ""))) or self._format_hook_value(message)
+            hook = self._hook_of(item)
+            if hook:
+                return {"kind": f"HOOK {hook['name']}", **self._hook_cells(hook)}
+            return self._message_cells(message)
         if "sent" in item:
             sent = item["sent"]
-            details = " · ".join(f"{self._humanize_key(key)} {self._format_hook_value(value)}" for key, value in sent.items() if key != "cmd")
-            return "COMMAND", str(sent.get("cmd", "command")) + (f" · {details}" if details else "")
+            cells = {"kind": "COMMAND", "source": sent.get("cmd", "command"), "description": self._fields_text(sent, ("cmd", "tile", "value"))}
+            if sent.get("tile") is not None:
+                cells["tile"] = sent["tile"]
+            if sent.get("value") is not None:
+                cells["result"] = self._format_hook_value(sent["value"])
+            return cells
         if "intent" in item:
-            return "INTENT", str(item["intent"])
+            return {"kind": "INTENT", "description": item["intent"]}
         if "heartbeat" in item:
             beat = item["heartbeat"]
-            return "HEARTBEAT", f"{beat.get('screen', '?')} · sample {beat.get('count', '?')}"
+            return {"kind": "HEARTBEAT", "result": beat.get("screen", "?"), "description": f"sample {beat.get('count', '?')}"}
+        if isinstance(item.get("suite"), dict):
+            suite = item["suite"]
+            return {"kind": "SUITE", "source": suite.get("stage", ""), "result": suite.get("state", ""), "description": " · ".join(f"{suite.get(key, 0)} {key}" for key in ("passed", "failed", "unseen"))}
         for field in ("warning", "patched", "checkpoint", "hang", "exit", "unreadable"):
             if field in item:
-                value = item[field]
-                return field.upper(), self._format_hook_value(value)
-        return "RECORD", self._format_hook_value(item)
+                return {"kind": field.upper(), "description": self._format_hook_value(item[field])}
+        return {"kind": "RECORD", "description": self._format_hook_value(item)}
+
+    def _message_cells(self, message: dict) -> dict:
+        kind = str(message.get("type", "record"))
+        if kind == "log":
+            text = self._display_text(message.get("text", "")).strip()
+            ambient = re.match(r"Gsound:\s*playing ambient map sfx:\s*(.+)", text, re.IGNORECASE)
+            music = re.match(r"Gsound:\s*playing (?:music|music track):\s*(.+)", text, re.IGNORECASE)
+            if ambient:
+                return {"kind": "MUSIC", "source": "ambient sfx", "description": ambient.group(1)}
+            if music:
+                return {"kind": "MUSIC", "source": "music track", "description": music.group(1)}
+            return {"kind": "LOG", "description": text}
+        if kind == "dialog":
+            return {"kind": "DIALOG", "description": self._display_text(message.get("reply", "Dialog opened"))}
+        if kind == "observe":
+            player = message.get("player") if isinstance(message.get("player"), dict) else {}
+            facts = [f"{label} {'/'.join(map(str, player[key]))}" for key, label in (("hp", "HP"), ("ap", "AP")) if isinstance(player.get(key), list)]
+            if isinstance(message.get("objects"), list):
+                facts.append(f"{len(message['objects'])} objects")
+            return {"kind": "OBSERVE", "source": message.get("map", ""), "tile": player.get("tile", ""), "result": message.get("screen", ""), "description": " · ".join(facts)}
+
+        cells = {"kind": kind.upper()}
+        used = ["type"]
+        if kind == "event":
+            name = str(message.get("name", "event"))
+            used.append("name")
+            cells["kind"] = name.replace("-", " ").replace("_", " ").upper()
+            if name == "script":
+                cells.update(kind="SCRIPT HOOK", source=f"{message.get('script', '?')}.{message.get('proc', '?')}")
+                used += ["script", "proc", "sid", "instance"]
+            elif name in ("script_error", "script_error_summary"):
+                return {"kind": "SCRIPT ERROR", "source": f"{message.get('script', '?')}.{message.get('proc', '?')}", "result": f"x{message.get('count', 1)}", "description": self._display_text(message.get("message", ""))}
+            elif name == "variable":
+                return {"kind": "VARIABLE", "source": f"global {message.get('id', '?')}", "result": f"{self._display_text(message.get('from', '?'))} → {self._display_text(message.get('to', '?'))}"}
+            elif name == "attack":
+                victim = message.get("at") if isinstance(message.get("at"), dict) else {}
+                state = " · ".join(filter(None, (f"HP {victim['hp']}" if "hp" in victim else "", "dead" if victim.get("dead") else "")))
+                return {"kind": "ATTACK", "source": self._name_of(message.get("by", "?")), "target": self._name_of(message.get("at", "?")), "tile": victim.get("tile", ""),
+                        "result": f"{'hit' if message.get('hit') else 'miss'} · {self._display_text(message.get('damage', 0))} damage", "description": state}
+        elif kind in ("float", "monitor", "popup", "issue", "error", "crash"):
+            if message.get("name"):
+                cells["source"] = message["name"]
+                used.append("name")
+
+        for key, prefix in (("who", ""), ("script", ""), ("stat", "stat "), ("perk", "perk "), ("id", "id ")):
+            if "source" not in cells and message.get(key) is not None:
+                cells["source"] = prefix + self._name_of(message[key])
+                used.append(key)
+        if message.get("target") is not None:
+            cells["target"] = self._name_of(message["target"])
+            used.append("target")
+        if message.get("tile") is not None:
+            cells["tile"] = message["tile"]
+            used.append("tile")
+        results = []
+        for key in ("value", "reason", "damage", "hit", "taken", "reachable"):
+            if message.get(key) is not None:
+                results.append(self._format_hook_value(message[key]) if key in ("value", "reason") else f"{key} {self._format_hook_value(message[key])}")
+                used.append(key)
+        if "ok" in message:
+            if not message["ok"]:
+                results.insert(0, "failed")
+            elif not results:
+                results.append("ok")
+            used.append("ok")
+        cells["result"] = " · ".join(results)
+        for key in ("text", "message", "reply"):
+            if message.get(key) is not None:
+                cells["description"] = self._display_text(message[key])
+                break
+        else:
+            cells["description"] = self._fields_text(message, tuple(used))
+        return cells
+
+    def _record_summary(self, item: dict) -> tuple[str, str]:
+        cells = self._record_cells(item)
+        parts = [f"{title}: {cells[column]}" for column, title, *_ in FEED_COLUMNS if column not in ("kind", "description") and cells.get(column) not in (None, "")]
+        if cells.get("description") not in (None, ""):
+            parts.append(str(cells["description"]))
+        return cells["kind"], " · ".join(parts)
 
     def _insert_event(self, parent: str, raw: str, item: dict) -> str:
-        kind, summary = self._record_summary(item)
-        count = ""
-        iid = self.stream.insert(parent, "end", values=(self._record_time(item), kind, summary, count), tags=((self._record_tag(item),) if self._record_tag(item) else ()))
+        values = feed_row(time=self._record_time(item), **self._record_cells(item))
+        iid = self.stream.insert(parent, "end", values=values, tags=((self._record_tag(item),) if self._record_tag(item) else ()))
         self.feed_nodes[iid] = {"kind": "event", "entries": [(raw, item)]}
         if not parent:
             top_node = {"iid": iid, "signature": self._hook_signature(item), "entries": [(raw, item)], "kind": "event"}
@@ -888,9 +1207,9 @@ class F2Viewer:
             for start in range(0, len(entries), 100):
                 page_entries = entries[start:start + 100]
                 end = start + len(page_entries)
-                page = self.stream.insert(iid, "end", values=("", "DETAILS", f"Calls {start + 1}–{end}", f"{len(page_entries)} calls"), open=False)
+                page = self.stream.insert(iid, "end", values=feed_row(kind="DETAILS", description=f"Calls {start + 1}–{end}", count=f"{len(page_entries)} calls"), open=False)
                 self.feed_nodes[page] = {"kind": "page", "entries": page_entries, "loaded": False, "label": f"Calls {start + 1}–{end}"}
-                self.stream.insert(page, "end", text="", values=("", "", "Expand to inspect events", ""))
+                self.stream.insert(page, "end", text="", values=feed_row(description="Expand to inspect events"))
         else:
             for raw, item in entries:
                 self._insert_event(iid, raw, item)
@@ -1024,9 +1343,102 @@ class F2Viewer:
     def send_command(self, command: str) -> None:
         self.send_request({"command": command, "arguments": [], "options": {}})
 
+    @staticmethod
+    def _is_reachable(session: dict | None) -> bool:
+        if not session or session.get("status") == "ended" or not session.get("port") or not session.get("token"):
+            return False
+        try:
+            with socket.create_connection(("127.0.0.1", session["port"]), timeout=0.3):
+                return True
+        except OSError:
+            return False
+
+    def _use_live_session(self) -> bool:
+        """Keep the selected session when it runs, else switch to any other running one."""
+        if self._is_reachable(self.session):
+            return True
+        for _label, record in self._found_sessions:
+            entry = self.known_sessions.get(str(record.resolve()))
+            if entry and not entry.get("offline") and self._is_reachable(entry["session"]):
+                self._use_session(record)
+                self.session_choice.set(_label)
+                return True
+        return False
+
+    def _last_record(self) -> Path | None:
+        """Newest session record on disk, also from runs that ended before the viewer opened."""
+        workspace = Path(self.workspace.get()).expanduser()
+        records = [record for _label, record in self._found_sessions]
+        for pattern in ("_runs/f2-instances/*/*/f2-sessions/*/session.jsonl", "_runs/*/f2-sessions/*/session.jsonl"):
+            records.extend(workspace.parent.glob(pattern))
+        records = [record for record in records if record.parent.parent.name == "f2-sessions" and record.exists()]
+        return max(records, key=lambda record: record.stat().st_mtime, default=None)
+
+    @staticmethod
+    def _last_map(record: Path) -> str | None:
+        found = None
+        with record.open(encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                if '"patched"' in line:
+                    match = re.search(r'"map":"([\w.-]+)"', line)
+                    found = match.group(1) if match else found
+        return found
+
+    def _launch_arguments(self) -> list[str]:
+        record = self._last_record() if self.launch_choice.get() == LAUNCH_LAST else None
+        if not record:
+            return ["--profile", "vanilla"]
+        game_map = self._last_map(record)
+        return ["--game-dir", str(record.parents[2])] + (["--map", game_map] if game_map else [])
+
+    def start_requested(self) -> None:
+        if self._use_live_session():
+            messagebox.showinfo("Game running", "A game session is already running and selected. Stop it before starting another.")
+            return
+        self.start_game(lambda: self.send_request({"command": "hold", "arguments": ["on"], "options": {}}))
+
+    def start_game(self, then) -> None:
+        """Start a runner session, then run the queued manual actions in it."""
+        self._after_start.append(then)
+        if self._starting:
+            return
+        self._starting = True
+        workspace = Path(self.workspace.get()).expanduser()
+        command = ["node", str(workspace / "tools" / "f2.ts"), "start", "--session", MANUAL_SESSION, "--viewer", "no", *self._launch_arguments()]
+        self._set_output("Starting game… " + " ".join(command[3:]))
+
+        def work() -> None:
+            try:
+                done = subprocess.run(command, cwd=workspace, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                      timeout=180, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                self.worker_results.put((done.returncode == 0, (done.stdout + done.stderr).strip(), "start"))
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                self.worker_results.put((False, str(exc), "start"))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _finish_start(self, ok: bool) -> None:
+        self._starting = False
+        queued, self._after_start = self._after_start, []
+        if not ok:
+            return
+        self.preferred_session_file = None
+        self.refresh_sessions()
+        metadata = Path(self.workspace.get()).expanduser() / f".f2-session-id-{MANUAL_SESSION}.json"
+        try:
+            record = Path(json.loads(metadata.read_text(encoding="utf-8"))["record"])
+        except (OSError, ValueError, KeyError):
+            return
+        self._use_session(record)
+        for label, found in self._found_sessions:
+            if found.resolve() == record.resolve():
+                self.session_choice.set(label)
+        for then in queued:
+            then()
+
     def send_status(self) -> None:
-        if not self.session:
-            messagebox.showinfo("No live session", "Select a session with runner metadata to read its live status.")
+        if not self._use_live_session():
+            messagebox.showinfo("No live session", "No game is running. Press Start game, or use a manual control to start one.")
             return
         session = dict(self.session)
         self._set_output("Reading status…")
@@ -1043,16 +1455,12 @@ class F2Viewer:
         threading.Thread(target=work, daemon=True).start()
 
     def send_request(self, payload: dict) -> None:
-        if not self.session:
-            messagebox.showinfo("No live session", "Select a session with runner metadata to send game controls.")
+        if not self._use_live_session():
+            self.start_game(lambda: self.send_request(payload))
             return
         session = dict(self.session)
-        if not session.get("port") or not session.get("token"):
-            messagebox.showerror("Session unavailable", "This session file has no live control endpoint.")
-            return
-        if session.get("status") == "ended":
-            messagebox.showinfo("Session ended", "This game session has ended. Select a live session to send controls.")
-            return
+        # Tells the runner a person is using the session, so it stops ending it on its own.
+        payload = {**payload, "options": {**payload["options"], "manual": "yes"}}
         self._set_output(f"Sending {payload['command']}…")
 
         def work() -> None:
@@ -1101,6 +1509,8 @@ class F2Viewer:
                     self._update_targets(result)
                 rendered = json.dumps(result, ensure_ascii=False, indent=2) if ok else str(result)
                 self._set_output(rendered)
+                if command == "start":
+                    self._finish_start(ok)
         except queue.Empty:
             pass
         self.root.after(100, self._drain_results)
@@ -1131,6 +1541,10 @@ def main() -> None:
     if server is None:
         raise RuntimeError("could not start the viewer's local single-window listener")
 
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)  # sharp text on scaled Windows displays
+    except (AttributeError, OSError):
+        pass
     root = tk.Tk()
     try:
         F2Viewer(root, args.workspace.expanduser(), args.session_file.expanduser() if args.session_file else None, server)

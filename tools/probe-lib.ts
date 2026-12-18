@@ -25,7 +25,12 @@ export const f2 = (...args: string[]) => {
 
 export const install = (name: string, source: string) => {
   const target = path.join(gameDir, 'data/scripts', `${name}.int`);
-  if (fs.existsSync(target)) throw new Error(`refusing to overwrite ${target}`);
+  // A killed run cannot clean up. A file identical to what a probe last built here is its own leftover.
+  const built = path.join(build, `${name}.int`);
+  if (fs.existsSync(target)) {
+    if (!fs.existsSync(built) || !fs.readFileSync(target).equals(fs.readFileSync(built))) throw new Error(`refusing to overwrite ${target}`);
+    fs.rmSync(target);
+  }
   fs.mkdirSync(build, { recursive: true });
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(path.join(build, `${name}.ssl`), source);
@@ -41,7 +46,10 @@ export const install = (name: string, source: string) => {
 export const recordPath = () => record;
 
 export const start = (...args: string[]) => {
-  record = f2('start', ...args).match(/session record: (.*)/)![1].trim();
+  const output = f2('start', ...args);
+  const match = output.match(/session record: (.*)/);
+  if (!match) throw new Error(`probe session did not start:\n${output.trim() || '(no runner output)'}`);
+  record = match[1].trim();
 };
 
 export const run = (...script: string[]) => f2('setup', '--json', JSON.stringify({ script }));
@@ -61,6 +69,7 @@ export const report = (what: string, also = /(?!)/) => {
 };
 
 export const stop = () => {
+  if (!record) return;
   f2('stop');
   for (const file of installed) fs.rmSync(file, { force: true });
 };

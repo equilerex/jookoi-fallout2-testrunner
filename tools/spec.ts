@@ -118,7 +118,9 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
 
   const expect = step.expect ?? {};
   const heard = player.heard();
-  const refused = heard.find((text) => refusal.test(text));
+  // An intentional fight can report an out-of-range shot while the fight driver
+  // is closing distance. Its movement/stall logic decides whether that was handled.
+  const refused = heard.find((text) => refusal.test(text) && !(step.do === 'fight' && /out of range/i.test(text)));
   if (refused && !(expect.heard && new RegExp(expect.heard, 'i').test(refused))) throw new StepFailed(`the game refused: ${refused}`);
 
   const dialogText = player.dialog ? [player.dialog.reply, ...player.dialog.options].join('\n') : '';
