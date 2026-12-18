@@ -373,7 +373,13 @@ export class Player {
       .sort()
       .join(';');
 
+    // An aimed hit mode opens the body part window. "04" is key code 4, the torso.
+    const pickTorso = async () => {
+      if (this.screen === 'combat-called-shot') await this.send('key', ['04']);
+    };
+
     while (this.screen.startsWith('combat')) {
+      await pickTorso();
       if (this.screen !== 'combat-player-turn') {
         // Enemy turns can be long. They do not consume the player's-turn budget.
         await this.send('wait', [2]);
@@ -406,6 +412,7 @@ export class Player {
         } catch (error) {
           if (!(error instanceof StepFailed)) throw error;
         }
+        await pickTorso();
         if (!this.screen.startsWith('combat')) break;
         const ap = (await this.observe(1)).player.ap[0];
         if (ap < apBefore) continue;

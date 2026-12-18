@@ -34,6 +34,8 @@ export type LevelProof = {
 
 export type Spec = {
   name: string;
+  // The mod it needs, as a "profiles" name from f2.local.json. Left out means "vanilla" in the viewer.
+  profile?: string;
   // Not play: may jump, use setup and `goto`. Continuous runs must leave it out.
   isolated?: boolean;
   // Saves before each step when possible, to rerun a failure from there. Default true.

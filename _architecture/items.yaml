@@ -229,7 +229,26 @@ items:
       Also: run label is first record line (start --label / F2_RUN_LABEL), viewer shows it. probe-lib install() replaces its own leftover scripts from killed probe runs; rng wait type fixed to seed_rng. test:ce 2026-12-18: 210 pass, 3 fail (range SPECIAL readback, Combat Shotgun secondary; range tests were being edited concurrently), 8 unseen.
 
       Manual mode: OBSERVE/MANUAL toggle in viewer, `manual on|off` in f2.ts, engine `control` command (fork commit 57cfc49f + follow-up). Manual refuses test commands (exit 75), which interrupts run/crawl/probes. Viewer has test picker and spawn row. Live-checked: toggle, refusal, spawn, crawl interrupt. Not checked: real mouse/keyboard in the game window (needs a person), test picker from GUI.
+
+      2026-12-18 follow-up: Run test replaces a running test (f2.ts interrupt); viewer type search; TEST RESULT and RUNNER rows (.f2-runner.jsonl); runner exits 30s after game close; specs carry profile = mod, viewer groups by it, wrong game refused; specs/*.json ignored by default. Suite range stall fixed: wield_obj_critter on the item already in hand unequips it (same upstream CE, engine left alone), test now skips it. Open: gl_f2ce run_gear_parade wields weapons right after Power Armor, before body art changes, so wields fail while the check still passes (awaiting user).
+
+      Fixed: a refused stop in manual mode still shut the session down (answer.result undefined), so MANUAL during a suite closed the game. Verified live: game stays open, plain stop refused. Changes since 603bafd uncommitted.
+
+      2026-12-18: combat stage now runs first and is one fight (new enemy per shot, AP refilled, no turn ends). Engine fork reports screen combat-called-shot (uncommitted in fork), fight step picks torso (key code 4), not yet exercised live. Stages listed in viewer Test dropdown. specs/fork-combat-step.json removed. Pistol-first order unverified, full run interrupted by manual takeover. SPECIAL readback check still fails (8/9/5).
     ts_created: 2026-12-18T16:28:43Z
     ts_started: 2026-12-18T16:28:43Z
     ts_done: 2026-12-18T16:28:43Z
-    ts_touched: 2026-12-18T16:51:50Z
+    ts_touched: 2026-12-18T17:30:54Z
+  m2m8:
+    title: Continuous verification loop in one game
+    status: backlog
+    priority: 11000
+    body: |-
+      User intent (2026-12-18): suite repeats in one game window, no new instance or cleanup between runs, stages selectable.
+      Have: probe-fork-suite runs all stages in one game; --only, --keep, --reuse exist, repeat runs on a used game unverified.
+      Missing: repeat/loop option; viewer Run test always closes the game and starts fresh, and has no stage picker.
+      Risk: state carries over between passes (level, inventory, wielded items, ddraw.ini startup flags).
+    ts_created: 2026-12-18T17:13:19Z
+    ts_started: null
+    ts_done: null
+    ts_touched: 2026-12-18T17:13:19Z

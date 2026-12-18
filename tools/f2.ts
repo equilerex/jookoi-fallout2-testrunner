@@ -41,6 +41,7 @@ const help = `node tools/f2.ts <command>
                        chaos monkey over several maps. Verbs: talk use items heal walk maps fight, skills sneak lockpick
                        steal traps firstaid doctor science repair. Default talk use items walk maps. Report: crawl.report.json
   hold on|off          manual control: no timeout kill and no automatic stop. The viewer turns it on
+  interrupt            tell the running run, crawl or probe on this session to quit
   manual on|off        a person plays: real mouse and keyboard work, speed 100, commands from tests are refused
                        (that interrupts any running run, crawl or probe). "stop --force yes" ends it anyway
   stop
@@ -83,6 +84,16 @@ const sessionSuffix = activeSessionId
     ? `-${path.basename(process.env.F2_GAME_DIR)}`
     : '';
 const sessionFile = path.join(root, `.f2-session${sessionSuffix}.json`);
+// What the test tools themselves do, across all sessions. The viewer shows it next to the game's telemetry.
+const runnerLogFile = path.join(root, '.f2-runner.jsonl');
+function runnerLog(event: string, detail = '') {
+  try {
+    if (fs.existsSync(runnerLogFile) && fs.statSync(runnerLogFile).size > 1_000_000) fs.renameSync(runnerLogFile, `${runnerLogFile}.old`);
+    fs.appendFileSync(runnerLogFile, JSON.stringify({ time: new Date().toISOString(), runner: { event, session: activeSessionId ?? 'default', detail } }) + '\n');
+  } catch {
+    // Logging never stops a test.
+  }
+}
 const keyCodes: Record<string, number> = { f6: 320, f7: 321, space: 32, enter: 13, esc: 27, up: 328, down: 336, left: 331, right: 333 };
 const feedTypes = new Set(['monitor', 'float', 'popup', 'dialog', 'event', 'error', 'crash']);
 // Engine debug lines worth showing. The rest only goes to the session record.
@@ -153,7 +164,7 @@ function folderBusy(gameDir: string) {
     if (!name.startsWith('.f2-session') || !name.endsWith('.json')) continue;
     try {
       const data = JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
-      if (typeof data.pid !== 'number' || !isRunning(data.pid)) continue;
+      if (typeof data.pid !== 'number' || !isRunning(data.pid) || data.status === 'ended') continue;
       if (path.resolve(data.gameDir ?? '').toLowerCase() === key) return true;
     } catch {
       // A half-written session file is not a live game.
@@ -179,6 +190,20 @@ function resolveGameDir(sourceDir: string, options: Record<string, string>) {
   }
   if (explicit && !busy) return sourceDir;
   return ensureInstance(sourceDir, activeSessionId);
+}
+
+function profileDir(name: string) {
+  const local = JSON.parse(fs.readFileSync(path.join(root, 'f2.local.json'), 'utf8'));
+  const gameDir = local.profiles?.[name]?.gameDir;
+  if (!gameDir) throw new Error(`this spec is for "${name}", which has no "profiles" entry with a gameDir in f2.local.json`);
+  return path.resolve(root, gameDir);
+}
+
+// The profile folder itself or a private instance of it.
+function isGameOf(gameDir: string, sourceDir: string) {
+  const at = path.resolve(gameDir).toLowerCase();
+  const source = path.resolve(sourceDir).toLowerCase();
+  return at === source || path.dirname(at).endsWith(path.join('f2-instances', path.basename(source)));
 }
 
 function gameSettings(options: Record<string, string>) {
@@ -246,6 +271,9 @@ async function serve(request: Request) {
   let manual = false;
   // Counts takeovers, so a command that was waiting on the game can tell it was interrupted.
   let takeovers = 0;
+  // Processes that have driven this session, and those told to stop doing so ("interrupt").
+  const drivers = new Set<string>();
+  const refused = new Set<string>();
   const hold = (on: boolean) => {
     if (held === on) return;
     held = on;
@@ -533,6 +561,7 @@ async function serve(request: Request) {
     }
     manual = on;
     record({ warning: on ? 'manual mode: a person is playing' : 'observation mode: tests may drive the game again' });
+    runnerLog(on ? 'manual mode on' : 'manual mode off');
     for (let i = inbox.length - 1; i >= 0; i--) if (inbox[i].type === 'action-done' || inbox[i].type === 'control') inbox.splice(i, 1);
     send({ cmd: 'control', manual: on ? 1 : 0 });
     send({ cmd: 'speed', percent: on ? 100 : speed });
@@ -653,6 +682,12 @@ async function serve(request: Request) {
       case 'hold':
         hold(values[0] !== 'off');
         return { held };
+      case 'interrupt':
+        for (const driver of drivers) refused.add(driver);
+        takeovers++;
+        record({ warning: 'the running test was told to stop' });
+        runnerLog('interrupt', `${drivers.size} driver(s) told to stop`);
+        return { interrupted: drivers.size };
       case 'manual':
         return setManual(values[0] !== 'off');
       case 'stop':
@@ -664,6 +699,7 @@ async function serve(request: Request) {
   };
 
   const shutdown = () => {
+    runnerLog('session stopped');
     game?.kill();
     fs.rmSync(sessionFile, { force: true });
     setTimeout(() => process.exit(0), 200);
@@ -725,8 +761,9 @@ async function serve(request: Request) {
       if (request.options.manual) hold(true);
       const handle = async () => {
         let answer: { ok: boolean; result?: any; error?: string; takeover?: boolean };
-        // In manual mode only the person's own tools get through.
-        if (manual && !request.options.manual && !request.options.force && request.command !== 'manual' && request.command !== 'hold') {
+        // In manual mode only the person's own tools get through. An interrupted test stays out for good.
+        const { client, manual: fromPerson, force } = request.options;
+        if (!fromPerson && !force && !['manual', 'hold', 'interrupt'].includes(request.command) && (manual || refused.has(client))) {
           answer = { ok: false, error: takeoverText, takeover: true };
         } else {
           try {
@@ -737,11 +774,13 @@ async function serve(request: Request) {
           }
         }
         outgoing.end(JSON.stringify({ ...answer, feed: feed.splice(0), screen }));
-        if (request.command === 'stop' && answer.result?.stopped !== false) shutdown();
+        // A refused stop has no result: it must not shut anything down.
+        if (request.command === 'stop' && answer.ok && answer.result?.stopped !== false) shutdown();
       };
-      // The switch must not wait behind the command it is meant to interrupt.
+      if (request.options.client && !request.options.manual) drivers.add(request.options.client);
+      // The switches must not wait behind the command it is meant to interrupt.
       // Otherwise one command at a time, the game has one cursor.
-      if (request.command === 'manual') void handle();
+      if (request.command === 'manual' || request.command === 'interrupt') void handle();
       else queue = queue.then(handle);
     });
   });
@@ -817,6 +856,9 @@ async function serve(request: Request) {
     feed.push({ type: 'crash', text: ended });
     // The process stays for reports, but it no longer counts as a running session.
     writeSession('ended');
+    runnerLog('game closed', ended);
+    // Long enough to write a report, then the runner goes too, so nothing stale blocks the next start.
+    setTimeout(shutdown, 30_000).unref();
   });
 
   // A game stuck in a script loop stops sending heartbeats.
@@ -917,12 +959,14 @@ async function start(argv: string[], quiet = false) {
   fs.rmSync(sessionFile, { force: true });
   gameSettings(parse(argv).options); // fail here, where the message is seen
 
+  runnerLog('starting game', argv.slice(1).join(' '));
   const child = spawn(process.execPath, [import.meta.filename, 'serve', ...argv.slice(1)], { detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();
   for (let attempt = 0; attempt < 1200; attempt++) {
     await sleep(100);
     const session = readSession();
     if (session?.status === 'ready') {
+      runnerLog('game ready', session.gameDir);
       if (activeSessionId) console.log(`session id: ${activeSessionId}`);
       if (session.gameDir) console.log(`game folder: ${session.gameDir}`);
       console.log(`session record: ${session.record}`);
@@ -1003,7 +1047,8 @@ async function ask(request: Request): Promise<Answer> {
   const response = await fetch(`http://127.0.0.1:${session.port}/`, {
     method: 'POST',
     headers: { 'x-f2-token': session.token },
-    body: JSON.stringify(request),
+    // Who is driving: a long run is this process, a one-off command belongs to the script that called it.
+    body: JSON.stringify({ ...request, options: { ...request.options, client: String(['run', 'crawl', 'sweep'].includes(process.argv[2]) ? process.pid : process.ppid) } }),
   });
   const answer = (await response.json()) as Answer & { takeover?: boolean };
   // A person took over: whatever was driving the game ends here.
@@ -1059,13 +1104,22 @@ async function runSpecFile(request: Request) {
   if (refused) throw new Error(refused);
   const session = readSession();
   const startedHere = !session || !isRunning(session.pid);
+  // "profile" names the mod a spec is written for. Another game lacks its maps and scripts and fails in odd ways.
+  const modDir = spec.profile ? profileDir(spec.profile) : undefined;
+  const wrongMod = () => {
+    const gameDir = readSession()?.gameDir;
+    if (modDir && gameDir && !isGameOf(gameDir, modDir)) throw new Error(`this spec is for "${spec.profile}" (${modDir}), the running game is ${gameDir}. Stop it or pass another --session.`);
+  };
   try {
+    if (!startedHere) wrongMod();
     if (startedHere) {
+      const mod = spec.profile && !request.options.profile && !request.options['game-dir'] ? ['--profile', spec.profile] : [];
       const options = ['map', 'tile', 'elevation', 'character', 'checkpoint'] as const;
       const passed = ['speed', 'window', 'session', 'profile', 'game-dir', 'engine'].flatMap((name) =>
         request.options[name] ? [`--${name}`, request.options[name]] : [],
       );
-      await start(['start', '--label', `spec: ${path.basename(file, '.json')}`, ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...passed], true);
+      await start(['start', '--label', `spec: ${path.basename(file, '.json')}`, ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...mod, ...passed], true);
+      wrongMod();
     } else if (spec.start.checkpoint) {
       await must(command('load', [spec.start.checkpoint]));
     } else if (spec.start.map) {
@@ -1075,6 +1129,8 @@ async function runSpecFile(request: Request) {
 
     const report = await runSpec(command, spec, async (name) => (await command('evidence', [name])).result.file, path.basename(file, '.json'), file);
     const written = await command('report', [`${path.basename(file, '.json')}.report.json`], { json: JSON.stringify(report, null, 1) });
+    await command('note', [], { json: JSON.stringify({ result: { test: path.basename(file, '.json'), outcome: report.passed ? 'PASSED' : 'FAILED', ran: report.ran, of: report.of } }) });
+    runnerLog(`test ${report.passed ? 'PASSED' : 'FAILED'}`, `${path.basename(file, '.json')}: ${report.ran} of ${report.of} steps`);
     console.log(`${report.passed ? 'PASSED' : 'FAILED'} ${spec.name}: ${report.ran} of ${report.of} steps run. Report: ${written.result.file}`);
     console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
     if (!report.passed) process.exitCode = 1;
@@ -1141,5 +1197,6 @@ try {
   }
 } catch (error) {
   console.error(`error: ${(error as Error).message}`);
+  if (['start', 'run', 'crawl', 'sweep'].includes(request.command)) runnerLog(`${request.command} failed`, (error as Error).message);
   process.exitCode ||= 1;
 }

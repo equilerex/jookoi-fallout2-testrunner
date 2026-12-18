@@ -12,8 +12,10 @@ import re
 import socket
 import socketserver
 import subprocess
+import sys
 import threading
 import time
+from datetime import datetime, timezone
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -23,6 +25,7 @@ from urllib.request import Request, urlopen
 VIEWER_IPC_PORT = 43821
 MANUAL_SESSION = "manual"
 SUITE_TEST = "test:ce (fork probe suite)"
+STAGE_MARK = " / "
 LAUNCH_LAST, LAUNCH_VANILLA = "Last run (folder and map)", "Vanilla"
 HOOK_NAMES = {
     0: "TOHIT", 1: "AFTERHITROLL", 2: "CALCAPCOST", 3: "DEATHANIM1", 4: "DEATHANIM2",
@@ -130,6 +133,10 @@ class TypeFilter:
         self.default_checked = True
         self.button = ttk.Button(parent, text="Types: all  ▾", command=self.toggle)
         self.panel = tk.Frame(root, background=PLATE, highlightbackground=AMBER_EDGE, highlightthickness=1)
+        self.query = tk.StringVar()
+        self.search = ttk.Entry(self.panel, textvariable=self.query, font=UI_FONT)
+        self.search.pack(fill="x", padx=px(6), pady=(px(6), 0))
+        self.query.trace_add("write", lambda *_args: self._repack())
         actions = ttk.Frame(self.panel, style="Plate.TFrame", padding=px(6))
         actions.pack(fill="x")
         ttk.Button(actions, text="All", command=lambda: self.set_all(True)).pack(side="left", fill="x", expand=True)
@@ -157,26 +164,39 @@ class TypeFilter:
         for kind in sorted(new):
             variable = self.variables.setdefault(kind, tk.BooleanVar(value=self.default_checked))
             box = ttk.Checkbutton(self.list, text=kind, variable=variable, style="Plate.TCheckbutton", command=self._changed)
-            later = min((other for other in self.boxes if other > kind), default=None)
-            if later:
-                box.pack(anchor="w", fill="x", before=self.boxes[later])
-            else:
-                box.pack(anchor="w", fill="x")
             self.boxes[kind] = box
+        if new:
+            self._repack()
         self._label()
         if new and self.panel.winfo_ismapped():
             self._fit()
 
+    def _matches(self) -> list[str]:
+        needle = self.query.get().strip().casefold()
+        return [kind for kind in sorted(self.boxes) if needle in kind.casefold()]
+
+    def _repack(self) -> None:
+        for box in self.boxes.values():
+            box.pack_forget()
+        for kind in self._matches():
+            self.boxes[kind].pack(anchor="w", fill="x")
+        self.canvas.yview_moveto(0)
+        if self.panel.winfo_ismapped():
+            self._fit()
+
     def set_all(self, checked: bool) -> None:
-        self.default_checked = checked
-        for variable in self.variables.values():
-            variable.set(checked)
+        """All and None act on the searched types. Without a search they also cover types still to come."""
+        if not self.query.get().strip():
+            self.default_checked = checked
+        for kind in self._matches() if self.query.get().strip() else self.variables:
+            self.variables[kind].set(checked)
         self._changed()
 
     def toggle(self) -> None:
         if self.panel.winfo_ismapped():
             self.close()
             return
+        self.query.set("")
         self.root.update_idletasks()
         x = self.button.winfo_rootx() - self.root.winfo_rootx()
         y = self.button.winfo_rooty() - self.root.winfo_rooty() + self.button.winfo_height()
@@ -184,6 +204,7 @@ class TypeFilter:
         self.canvas.yview_moveto(0)
         self.panel.place(x=x, y=y)
         self.panel.lift()
+        self.search.focus_set()
 
     def _fit(self) -> None:
         """Grow the list to its content, up to the bottom of the window."""
@@ -296,6 +317,9 @@ class F2Viewer:
         self.launch_choice = tk.StringVar(value=LAUNCH_LAST)
         self._starting = False
         self._after_start: list = []
+        self._test_run = 0
+        self.runner_offset = 0
+        self._test_process: subprocess.Popen | None = None
         self.mode = tk.StringVar(value="observe")
         self.test_choice = tk.StringVar()
         self.spawn_kind = tk.StringVar(value="Item")
@@ -564,40 +588,115 @@ class F2Viewer:
 
     def _load_tests(self) -> None:
         folder = Path(self.workspace.get()).expanduser() / "specs"
-        tests = [SUITE_TEST] + sorted(f"specs/{spec.name}" for spec in folder.glob("*.json"))
-        self.test_box.configure(values=tests)
-        if self.test_choice.get() not in tests:
-            self.test_choice.set(tests[0])
+        specs = []
+        for path in folder.glob("*.json"):
+            try:
+                spec = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if spec.get("start") != {}:  # an empty start is a step another test runs inside its own game
+                specs.append((str(spec.get("profile") or "vanilla"), f"specs/{path.name}"))
+        # label -> (mod, what to run), grouped by mod
+        self.tests = {f"vanilla · {SUITE_TEST}": ("vanilla", SUITE_TEST)}
+        self.tests.update({f"vanilla · suite stage: {stage}": ("vanilla", f"{SUITE_TEST}{STAGE_MARK}{stage}") for stage in self._suite_stages(folder.parent)})
+        self.tests.update({f"{mod} · {name}": (mod, name) for mod, name in sorted(specs)})
+        self.test_box.configure(values=list(self.tests))
+        if self.test_choice.get() not in self.tests:
+            self.test_choice.set(next(iter(self.tests)))
+
+    @staticmethod
+    def _suite_stages(workspace: Path) -> list[str]:
+        """Ask the suite itself, so a new stage shows up without a change here."""
+        try:
+            listed = subprocess.run(["node", "tools/probe-fork-suite.ts", "--list"], cwd=workspace, capture_output=True, text=True,
+                                    encoding="utf-8", timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+        return [line.split()[0] for line in listed.stdout.splitlines() if line.strip()] if listed.returncode == 0 else []
 
     def run_test(self) -> None:
+        """Start the picked test. A test that is still running is ended first, in any mode."""
         workspace = Path(self.workspace.get()).expanduser()
-        test = self.test_choice.get()
-        if test == SUITE_TEST:
-            command = ["node", "tools/run-fork-probes.ts", "--no-build"]
+        self._load_tests()
+        mod, test = self.tests[self.test_choice.get()]
+        suite, _, stage = test.partition(STAGE_MARK)
+        if suite == SUITE_TEST:
+            command = ["node", "tools/run-fork-probes.ts", "--no-build", *(["--only", stage] if stage else [])]
         else:
-            game = self._launch_arguments()
-            if "--map" in game:  # the spec says where it starts
-                del game[game.index("--map"):game.index("--map") + 2]
+            game = ["--profile", mod]  # not the last run's folder: it may be another mod
             command = ["node", "tools/f2.ts", "run", test, "--session", MANUAL_SESSION, "--keep", "yes", *game]
+        self._test_run += 1
+        this_run = self._test_run
+        replaced = self._sessions_to_replace()
+        self._log_runner("run test", f"{test}; replacing {len(replaced)} running session(s)")
+        previous = self._test_process
         self._show_mode("observe")
-        self._set_output("Running " + test + "… press MANUAL to interrupt and take over.")
-        session = dict(self.session) if self._use_live_session() else None
+        self._set_output("Running " + test + "… press MANUAL to take over, or Run test to replace it.")
 
         def work() -> None:
             try:
-                if session:
-                    self._post(session, {"command": "manual", "arguments": ["off"], "options": {"manual": "yes"}})
-                done = subprocess.run(command, cwd=workspace, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                output = (done.stdout + done.stderr).strip()
+                for session in replaced:
+                    self._post_if_running(session, "interrupt")
+                if previous and previous.poll() is None:  # let it clean up its files before the next one installs
+                    try:
+                        previous.wait(timeout=60)
+                    except subprocess.TimeoutExpired:
+                        self._kill_tree(previous)
+                for session in replaced:
+                    self._post_if_running(session, "stop")
+                    for _attempt in range(50):
+                        if not self._is_reachable(session):
+                            break
+                        time.sleep(0.1)
+                if this_run != self._test_run:
+                    return
+                process = subprocess.Popen(command, cwd=workspace, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                           errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                self._test_process = process
+                output = process.communicate()[0].strip()
+                if this_run != self._test_run:
+                    return
                 if "manual takeover" in output:
                     self.worker_results.put((True, f"{test}: interrupted, you have the game.", "test"))
                 else:
-                    self.worker_results.put((done.returncode == 0, output[-4000:], "test"))
+                    lines = output.splitlines()
+                    verdict = next((line for line in lines if re.match(r"(PASSED|FAILED) |Fork flows summary", line)), None)
+                    if verdict is None:  # no verdict means it could not run: say why, not just that
+                        verdict = "did not run: " + next((line for line in reversed(lines) if line.startswith("error:")), lines[-1] if lines else "no output")
+                    self.worker_results.put((process.returncode == 0, f"FINISHED {test}: {verdict}\n{output[-4000:]}", "test"))
             except (OSError, URLError, ValueError) as exc:
+                self._log_runner("run test failed", str(exc))
                 self.worker_results.put((False, str(exc), "test"))
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _post_if_running(self, session: dict, command: str) -> None:
+        """The game may close on its own meanwhile, that is as good as stopping it."""
+        try:
+            self._post(session, {"command": command, "arguments": [], "options": {"manual": "yes"}})
+        except (OSError, URLError, ValueError):
+            if self._is_reachable(session):
+                raise
+
+    @staticmethod
+    def _kill_tree(process: subprocess.Popen) -> None:
+        """A test runs child processes. Killing only the parent would leave them driving a game."""
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            process.kill()
+
+    def _sessions_to_replace(self) -> list[dict]:
+        """Running sessions that belong to a test or to this viewer. Other people's games are left alone."""
+        found = []
+        for _label, record in self._found_sessions:
+            entry = self.known_sessions.get(str(record.resolve()))
+            if not entry or entry.get("offline") or not self._is_reachable(entry["session"]):
+                continue
+            label = self._run_label(record)
+            if entry["session"].get("sessionId") == MANUAL_SESSION or label.startswith(("spec:", "test:ce")):
+                found.append(dict(entry["session"]))
+        return found
 
     def _load_spawnable(self) -> None:
         catalog_file = Path(self.workspace.get()).expanduser() / "tools" / "f2-vanilla-catalog.json"
@@ -805,6 +904,7 @@ class F2Viewer:
         self._record_reset = False
         self.last_size = 0
         self._read_new_lines()
+        self._read_runner_log(restart=True)
         self.details.configure(state="normal")
         self.details.delete("1.0", "end")
         self.details.configure(state="disabled")
@@ -844,12 +944,51 @@ class F2Viewer:
         except OSError as exc:
             self.status_text.set(f"Cannot read telemetry: {exc}")
 
+    def _runner_log_file(self) -> Path:
+        return Path(self.workspace.get()).expanduser() / ".f2-runner.jsonl"
+
+    def _read_runner_log(self, restart: bool = False) -> None:
+        """Add what the test tools did to the feed, from the start of the shown record on."""
+        if restart:
+            self.runner_offset = 0
+        since = str(self.records[0][1].get("time", "")) if self.records else ""
+        try:
+            with self._runner_log_file().open("rb") as stream:
+                if stream.seek(0, 2) < self.runner_offset:
+                    self.runner_offset = 0
+                stream.seek(self.runner_offset)
+                chunk = stream.read()
+        except OSError:
+            return
+        complete = chunk[:chunk.rfind(b"\n") + 1]
+        self.runner_offset += len(complete)
+        for line in complete.decode("utf-8", errors="replace").splitlines():
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            # A minute of slack: the start request is logged before the record exists.
+            if str(item.get("time", ""))[:15] >= since[:15]:
+                self.records.append((line, item))
+        if restart:
+            self.records.sort(key=lambda entry: str(entry[1].get("time", "")))
+
+    def _log_runner(self, event: str, detail: str = "") -> None:
+        entry = {"time": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                 "runner": {"event": event, "session": "viewer", "detail": detail}}
+        try:
+            with self._runner_log_file().open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(entry) + "\n")
+        except OSError:
+            pass
+
     def _poll_file(self) -> None:
         if self.record_path:
             before = len(self.records)
             if not self.paused.get():
                 self._record_reset = False
                 self._read_new_lines()
+                self._read_runner_log()
                 if self._record_reset:
                     self.render_records()
                 elif len(self.records) > before:
@@ -886,7 +1025,7 @@ class F2Viewer:
                 return f"HOOK {hook['name']}"
             kind = str(received.get("type", "record"))
             return f"event: {received.get('name', 'event')}" if kind == "event" else kind
-        for key in ("type", "event", "run", "heartbeat", "sent", "intent", "received", "warning", "exit", "patched", "checkpoint", "hang", "unreadable"):
+        for key in ("type", "event", "runner", "run", "result", "heartbeat", "sent", "intent", "received", "warning", "exit", "patched", "checkpoint", "hang", "unreadable"):
             if key in item:
                 value = item[key]
                 if key == "type" and isinstance(value, str):
@@ -1226,6 +1365,12 @@ class F2Viewer:
         if isinstance(item.get("suite"), dict):
             suite = item["suite"]
             return {"kind": "SUITE", "source": suite.get("stage", ""), "result": suite.get("state", ""), "description": " · ".join(f"{suite.get(key, 0)} {key}" for key in ("passed", "failed", "unseen"))}
+        if isinstance(item.get("runner"), dict):
+            runner = item["runner"]
+            return {"kind": "RUNNER", "source": runner.get("session", ""), "result": runner.get("event", ""), "description": runner.get("detail", "")}
+        if isinstance(item.get("result"), dict):
+            result = item["result"]
+            return {"kind": "TEST RESULT", "source": result.get("test", ""), "result": result.get("outcome", ""), "description": f"{result.get('ran', '?')} of {result.get('of', '?')} steps run. Test is over."}
         if isinstance(item.get("run"), dict):
             run = item["run"]
             return {"kind": "RUN", "source": run.get("label", ""), "description": self._fields_text(run, ("label",))}
@@ -1650,13 +1795,29 @@ class F2Viewer:
         self.server.server_close()
         self.root.destroy()
 
+    @staticmethod
+    def _show_verdict(ok: bool, line: str) -> None:
+        """Verdict first and short, the full line stays in the status bar and the details panel."""
+        found = re.match(r"FINISHED (.+?): (.*)", line)
+        test, result = found.groups() if found else ("", line)
+        if result.startswith("did not run"):
+            messagebox.showerror("Test did not run", f"{test}\n\n{result}")
+            return
+        passed = ok and not result.startswith("FAILED")
+        steps = re.search(r"(\d+ of \d+ steps|\d+ passed, \d+ failed)", result)
+        text = f"{'PASSED' if passed else 'FAILED'}\n\n{test}" + (f"\n{steps[1]}" if steps else "")
+        (messagebox.showinfo if passed else messagebox.showwarning)("Test passed" if passed else "Test failed", text)
+
     def _drain_results(self) -> None:
         try:
             while True:
                 ok, result, command = self.worker_results.get_nowait()
                 if ok and command == "observe":
                     self._update_targets(result)
-                rendered = json.dumps(result, ensure_ascii=False, indent=2) if ok else str(result)
+                rendered = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2)
+                if command == "test":
+                    self.status_text.set(rendered.splitlines()[0])
+                    self._show_verdict(ok, rendered.splitlines()[0])
                 self._set_output(rendered)
                 if command == "start":
                     self._finish_start(ok)

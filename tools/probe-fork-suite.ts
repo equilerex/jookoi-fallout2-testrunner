@@ -19,6 +19,7 @@ import path from 'node:path';
 import { f2, install, recordPath, run, start, stop } from './probe-lib.ts';
 
 const ALL_STAGES = [
+  ['combat', 'One fight: every gun and fire mode in turn, a new enemy per shot, AP refilled, and combat hooks'],
   ['features', 'Load-time sfall APIs (gl_f2features.ssl) + script_error telemetry'],
   ['protocol', 'Test-Agent Protocol v1/v2/v3 (hello, gvar/mvar/stat/skill/perk/traits/rng, read_state, state_delta, trace_branch, list_actions, path_query, perform_action, screenshot)'],
   ['field', 'S1-01..S1-14, HOOK_SETGLOBALVAR order, ADJUSTPOISON, SETLIGHTING, ONEXPLOSION, HEX*BLOCKING, SNEAK, set_dude_obj, block_combat, ADJUSTRADS, INVENWIELD, GAMEMODECHANGE'],
@@ -26,9 +27,10 @@ const ALL_STAGES = [
   ['ce-core', 'Core upstream CE sfall APIs (arrays, strings, sfall globals, weapons/ammo, object/proto data, outlines, lists/tiles/paths, hands/cursor, AP/bodypart tweaks, worldmap pos)'],
   ['gear', 'Armor equip/unequip (AC/DR/FID/ADJUSTFID/unwield_slot), weapon switching across melee/pistol/SMG/energy/flamer/throwing, burst/aimed controls, and drug use (USEOBJON)'],
   ['world-interact', 'Level-up & skill spend, skilldex First Aid (USESKILL/USESKILLON/ROLLCHECK skill), Klamath Downtown doors/locks/containers/steal (STEAL/STDPROCEDURE/DESCRIPTIONOBJ)'],
-  ['combat', 'One target at a time; primary/supported secondary modes, five-turn kill cap, and combat hooks'],
   ['worldmap', 'S1-14 DisableArroyoEvents, HOOK_CARTRAVEL, set_worldmap_heal_time(1 / -1)'],
 ] as const;
+// The shooting range is intentionally separate because a complete weapon sweep takes several minutes.
+const DEFAULT_STAGES = ALL_STAGES.filter(([name]) => name !== 'combat');
 
 type StageName = (typeof ALL_STAGES)[number][0];
 const argv = process.argv.slice(2);
@@ -40,7 +42,7 @@ const onlyIdx = argv.indexOf('--only');
 const selectedStages = new Set<StageName>(
   onlyIdx >= 0 && argv[onlyIdx + 1]
     ? (argv[onlyIdx + 1].split(',').map((s) => s.trim()).filter(Boolean) as StageName[])
-    : ALL_STAGES.map(([name]) => name),
+    : DEFAULT_STAGES.map(([name]) => name),
 );
 const unknownStages = [...selectedStages].filter((s) => !ALL_STAGES.some(([name]) => name === s));
 if (unknownStages.length > 0) {
@@ -386,6 +388,215 @@ try {
 
     // ONE game start on DESERT2.MAP (safe empty map for all stages).
     start('--character', '1', '--map', 'DESERT2.MAP', ...windowArgs);
+  }
+
+  // =========================================================================
+  // STAGE: combat (single-target weapon mode checks + all combat hooks)
+  // =========================================================================
+  if (hasStage('combat')) {
+    beginStage('combat');
+    banner('Combat Range: one target, primary and supported secondary modes');
+    const beforeCombat = readRecord().length;
+    raw({ cmd: 'set_gvar', id: 605, value: 3 }, 'gvar');
+    f2('wait', '1');
+
+    const catalog = JSON.parse(fs.readFileSync(path.join(root, 'tools/f2-vanilla-catalog.json'), 'utf8'));
+    // A gun goes first: the first enemy gets a turn when the fight opens and runs off, out of melee reach.
+    const selectedPids = [8, 115, 9, 10, 242, 16, 15, 12, 13, 11, 28, 25];
+    const rangeWeapons = selectedPids.map((pid) => {
+      const item = catalog.items.find((candidate: any) => candidate.pid === pid);
+      return { pid, name: item?.name ?? `PID ${pid}`, ammoPid: item?.ammo?.[0] };
+    });
+    const modeRecordStart = readRecord().length;
+    run(...rangeWeapons.map(({ pid }) =>
+      `display_msg("CE_RANGE_MODE ${pid} " + ((get_proto_data(${pid}, 24) bwand 240) / 16));`,
+    ));
+    f2('wait', '1');
+    const modeLines = readRecord().slice(modeRecordStart)
+      .filter((message) => message?.type === 'monitor')
+      .map((message) => String(message.text ?? ''));
+    const mode2ByPid = new Map<number, number>();
+    for (const line of modeLines) {
+      const match = line.match(/^CE_RANGE_MODE (\d+) (\d+)$/);
+      if (match) mode2ByPid.set(Number(match[1]), Number(match[2]));
+    }
+    const apReadback = readRecord().slice(beforeCombat)
+      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_AP '))?.text;
+    add('combat: range AP readback stays within the 99 AP engine cap', /^CE_RANGE_AP (?:[1-9]\d?|99)$/.test(String(apReadback ?? '')), String(apReadback ?? 'AP readback missing'));
+    const specialReadback = readRecord().slice(beforeCombat)
+      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_SPECIAL '))?.text;
+    add('combat: Perception, Agility, and Luck are capped for hit reliability',
+      specialReadback === 'CE_RANGE_SPECIAL 10/10/10', String(specialReadback ?? 'SPECIAL readback missing'));
+    const skillReadback = readRecord().slice(beforeCombat)
+      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_SKILLS '))?.text;
+    add('combat: weapon skills are capped for hit reliability',
+      skillReadback === 'CE_RANGE_SKILLS 300/300/300/300/300', String(skillReadback ?? 'weapon skill readback missing'));
+
+    const shotPlan = rangeWeapons.flatMap((weapon) => [
+      { ...weapon, mode: 'primary' as const },
+      ...(mode2ByPid.get(weapon.pid) ? [{ ...weapon, mode: 'secondary' as const }] : []),
+    ]);
+    for (const weapon of rangeWeapons) {
+      const mode2 = mode2ByPid.get(weapon.pid);
+      if (mode2 === undefined) {
+        add(`combat: ${weapon.name} attack modes read from prototype`, false, 'mode readback missing');
+      } else if (mode2 === 0) {
+        add(`combat: ${weapon.name} has no secondary attack mode`, true, 'prototype mode 2 is absent; tested primary only');
+      } else {
+        add(`combat: ${weapon.name} secondary attack mode is available`, true, `prototype mode 2=${mode2}`);
+      }
+    }
+
+    const actualByWeapon = new Map<number, { primary?: number; secondary?: number }>();
+    // One fight from the first gun to the last: every shot gets a fresh enemy and full AP, so no turn ever ends.
+    for (let shotIndex = 0; shotIndex < shotPlan.length; shotIndex++) {
+      const shot = shotPlan[shotIndex];
+      const recordStart = readRecord().length;
+      const hookStart = hooksInRecord().length;
+      const distance = shot.pid === 115 ? 1 : 4; // the Super Sledge is melee
+      const linesSince = () => readRecord().slice(recordStart)
+        .filter((message) => message?.type === 'monitor')
+        .map((message) => String(message.text ?? ''));
+      run(
+        'variable gun; variable foe; variable foeGun;',
+        `gun := obj_carrying_pid_obj(dude_obj, ${shot.pid});`,
+        `if (gun == 0) then begin gun := create_object_sid(${shot.pid}, 0, 0, -1); add_obj_to_inven(dude_obj, gun); end`,
+        // Wielding the item already in hand takes it out of the hand (same in upstream CE).
+        `if (critter_inven_obj(dude_obj, 2 - active_hand) != gun) then wield_obj_critter(dude_obj, gun); disable_aimed_shots(${shot.pid});`,
+        ...(shot.ammoPid === undefined ? [] : [
+          `set_weapon_ammo_pid(gun, ${shot.ammoPid}); set_weapon_ammo_count(gun, 50);`,
+        ]),
+        // A different direction each time, so the new enemy does not stand on the last corpse.
+        `foe := create_object_sid(16777246, tile_num_in_direction(tile_num(dude_obj), ${shotIndex % 6}, ${distance}), elevation(dude_obj), -1);`,
+        'critter_add_trait(foe, 1, 6, 1);',
+        ...(shotIndex === 0 ? [
+          'foeGun := create_object_sid(8, 0, 0, -1); add_obj_to_inven(foe, foeGun);',
+          'set_weapon_ammo_pid(foeGun, 29); set_weapon_ammo_count(foeGun, 6);',
+        ] : []),
+        'critter_dmg(foe, get_critter_stat(foe, 35) - 1, 256);', // 256 ignores armor, or the target keeps most HP and flees
+        ...(shotIndex === 0 ? ['attack_setup(foe, dude_obj);'] : []),
+        `display_msg("CE_RANGE_SETUP pid=${shot.pid} mode=${shot.mode}");`,
+        'display_msg("CE_RANGE_FOE " + tile_num(foe));',
+      );
+      const foeTile = Number(linesSince().find((line) => line.startsWith('CE_RANGE_FOE '))?.split(' ')[1]);
+
+      let playerTurn = false;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const view = observeNow();
+        if (view?.screen === 'combat-player-turn') { playerTurn = true; break; }
+        if (!String(view?.screen ?? '').startsWith('combat')) break;
+        f2('wait', '1');
+      }
+      // Wielding another item puts it back on its primary mode. With aimed shots off, one "n" is the secondary.
+      if (playerTurn && shot.mode === 'secondary' && shotPlan[shotIndex - 1]?.pid === shot.pid) f2('key', 'n');
+
+      for (let attempt = 0; playerTurn && attempt < 5 && !linesSince().some((line) => line.startsWith('CE_RANGE_KILL ')); attempt++) {
+        run('set_critter_current_ap(dude_obj, 10);');
+        for (let press = 0; press < 4 && observeNow()?.player?.cursor !== 2; press++) f2('key', 'm');
+        const alive = observeNow()?.objects?.filter((object: any) => object.kind === 'critter') ?? [];
+        const foe = alive.find((object: any) => object.tile === foeTile) ?? alive[0]; // a fled enemy has moved
+        if (!foe?.at) break;
+        f2('click', String(foe.at[0]), String(foe.at[1]));
+        if (observeNow()?.screen === 'combat-called-shot') f2('key', '04'); // torso
+        f2('wait', '1');
+      }
+
+      const shotRecords = readRecord().slice(recordStart);
+      const shotLines = shotRecords
+        .filter((message) => message?.type === 'monitor')
+        .map((message) => String(message.text ?? ''));
+      const killLine = shotLines.find((line) => line.startsWith('CE_RANGE_KILL '));
+      const aimed = Number(killLine?.match(/\baimed=(\d+)/)?.[1] ?? -1);
+      const hooksForShot = hooksInRecord().slice(hookStart);
+      const damageEvent = hooksForShot.find((event) =>
+        event.hook === 5 && event.args[1]?.pid === 16777216 && event.args[6]?.pid === shot.pid,
+      );
+      const attackCostEvent = hooksForShot.find((event) =>
+        event.hook === 2 && event.args[0]?.pid === 16777216 && event.args[4]?.pid === shot.pid,
+      );
+      const actualPid = Number(damageEvent?.args[6]?.pid ?? attackCostEvent?.args[4]?.pid ?? -1);
+      const attackType = damageEvent
+        ? Number(damageEvent.args[11])
+        : attackCostEvent ? Number(attackCostEvent.args[1]) : undefined;
+      const modes = actualByWeapon.get(shot.pid) ?? {};
+      if (attackType !== undefined) modes[shot.mode] = attackType;
+      actualByWeapon.set(shot.pid, modes);
+
+      const shotPassed = playerTurn && !!killLine && actualPid === shot.pid && aimed === 0 && attackType !== undefined;
+      add(
+        `combat: ${shot.name} ${shot.mode} shot hits and kills the single target`,
+        shotPassed,
+        `turn=${playerTurn}, weapon=${actualPid}, attackType=${attackType ?? 'unseen'}, aimed=${aimed}`,
+      );
+      console.log(`WEAPON ${shot.name} ${shot.mode}: ${shotPassed ? 'pass' : 'fail'} (weapon=${actualPid}, attackType=${attackType ?? 'unseen'}, aimed=${aimed})`);
+    }
+    for (const weapon of rangeWeapons.filter((item) => mode2ByPid.get(item.pid) !== undefined && mode2ByPid.get(item.pid) !== 0)) {
+      const actual = actualByWeapon.get(weapon.pid);
+      add(
+        `combat: ${weapon.name} primary and secondary use distinct attack modes`,
+        actual?.primary !== undefined && actual?.secondary !== undefined && actual.primary !== actual.secondary,
+        `primary=${actual?.primary ?? 'unseen'}, secondary=${actual?.secondary ?? 'unseen'}`,
+      );
+    }
+    if (String(observeNow()?.screen ?? '').startsWith('combat')) {
+      run('terminate_combat;');
+      f2('wait', '1');
+    }
+    const finishObs = observeNow();
+    const stillInCombat = String(finishObs?.screen ?? '').startsWith('combat');
+    if (stillInCombat) {
+      run('terminate_combat;');
+      f2('wait', '1');
+    }
+    raw({ cmd: 'set_gvar', id: 605, value: 4 }, 'gvar');
+
+    const combatRecs = readRecord().slice(beforeCombat);
+    const combatLines = combatRecs
+      .filter((m) => m?.type === 'monitor')
+      .map((m) => String(m.text ?? ''));
+    const stage4Monitor = combatLines.join('\n');
+    const postCombatObs = assertInGame('combat');
+    const combatLeftOpen = String(postCombatObs.screen ?? '').startsWith('combat');
+    const fleeCount = combatRecs.filter((m) => m?.type === 'event' && m?.name === 'flee').length;
+    add(
+      'combat: shooting range finished cleanly without stalling in combat',
+      !combatLeftOpen,
+      combatLeftOpen ? `still on ${postCombatObs.screen} (flee=${fleeCount})` : `screen=${postCombatObs.screen}, flee=${fleeCount}`,
+    );
+    for (const line of combatLines) {
+      const okM = line.match(/^CE_OK (.+)$/);
+      if (okM) add(okM[1], true, 'ok');
+      const failM = line.match(/^CE_FAIL (.+)$/);
+      if (failM) add(failM[1], false, failM[1]);
+    }
+    add('get_last_attacker returns combat attacker during combat', /Test: get_last_attacker ok=1/.test(stage4Monitor), /Test: get_last_attacker ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
+    add('get_last_target returns combat target during combat', /Test: get_last_target ok=1/.test(stage4Monitor), /Test: get_last_target ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
+
+  const allHooks = hooksInRecord();
+  const of = (id: number) => allHooks.filter((e) => e.hook === id);
+
+  // Fork combat hooks
+  checkHook('Fork: HOOK_ROLLCHECK (46, event 1)', of(46).filter((e) => e.args[0] === 1), (e) => e.args.length === 5 && e.args[2] - e.args[4] >= 1 && e.args[2] - e.args[4] <= 100, '5 args');
+  checkHook('Fork: HOOK_SUBCOMBATDAMAGE (37, 12 args)', of(37), (e) => e.args.length === 12 && e.args[4] >= 1 && [75, 100, 125].includes(e.args[9]) && e.args[8] > 0, '12 args');
+  checkHook('Fork: HOOK_FINDTARGET (7, 5 args)', of(7), (e) => e.args.length === 5);
+  checkHook('Fork: HOOK_BESTWEAPON (47, 5 args)', of(47), (e) => e.args.length === 5 && (JSON.stringify(e.args[1]) === JSON.stringify(e.args[2]) || JSON.stringify(e.args[1]) === JSON.stringify(e.args[3])));
+  checkHook('Fork: HOOK_TARGETOBJECT (42, 3 args)', of(42), (e) => e.args.length === 3 && [0, 1].includes(e.args[0]) && [0, 1].includes(e.args[1]));
+  checkHook('Fork: HOOK_DEATHANIM1 (3, 5 args, arg4=-1)', of(3), (e) => e.args.length === 5 && e.args[4] === -1);
+    checkHook('Fork: HOOK_BUILDSFXWEAPON (61)', of(61), (e) => e.args.length >= 3);
+
+    // Core upstream CE combat hooks (free in the same fight!)
+    checkHook('CE core: HOOK_TOHIT (0)', of(0), (e) => e.args.length >= 4);
+    checkHook('CE core: HOOK_AFTERHITROLL (1)', of(1), (e) => e.args.length >= 4);
+    checkHook('CE core: HOOK_CALCAPCOST (2)', of(2), (e) => e.args.length >= 4);
+    checkHook('CE core: HOOK_DEATHANIM2 (4)', of(4), (e) => e.args.length >= 4);
+    checkHook('CE core: HOOK_COMBATDAMAGE (5)', of(5), (e) => e.args.length >= 6);
+    checkHook('CE core: HOOK_ONDEATH (6)', of(6), (e) => e.args.length >= 1);
+    checkHook('CE core: HOOK_MOVECOST (11)', of(11), (e) => e.args.length >= 3);
+    checkHook('CE core: HOOK_ITEMDAMAGE (16)', of(16), (e) => e.args.length >= 4);
+    checkHook('CE core: HOOK_AMMOCOST (17)', of(17), (e) => e.args.length >= 3);
+    checkHook('CE core: HOOK_COMBATTURN (27)', of(27), (e) => e.args.length >= 2);
+    checkHook('CE core: HOOK_CANUSEWEAPON (48)', of(48), (e) => e.args.length >= 3);
+    finishStage('combat');
   }
 
   // =========================================================================
@@ -1009,196 +1220,6 @@ try {
     checkHook('CE core: HOOK_DESCRIPTIONOBJ (34) on Klamath scenery', wiHooks.filter((h) => h.hook === 34), (h) => h.args.length >= 1);
     checkHook('CE core: HOOK_WITHINPERCEPTION (23) in Klamath', wiHooks.filter((h) => h.hook === 23), (h) => h.args.length >= 2);
     finishStage('world-interact');
-  }
-
-  // =========================================================================
-  // STAGE: combat (single-target weapon mode checks + all combat hooks)
-  // =========================================================================
-  if (hasStage('combat')) {
-    beginStage('combat');
-    banner('Combat Range: one target, primary and supported secondary modes');
-    const beforeCombat = readRecord().length;
-    raw({ cmd: 'set_gvar', id: 605, value: 3 }, 'gvar');
-    f2('wait', '1');
-
-    const catalog = JSON.parse(fs.readFileSync(path.join(root, 'tools/f2-vanilla-catalog.json'), 'utf8'));
-    const selectedPids = [115, 8, 9, 10, 242, 16, 15, 12, 13, 11, 28, 25];
-    const rangeWeapons = selectedPids.map((pid) => {
-      const item = catalog.items.find((candidate: any) => candidate.pid === pid);
-      return { pid, name: item?.name ?? `PID ${pid}`, ammoPid: item?.ammo?.[0] };
-    });
-    const modeRecordStart = readRecord().length;
-    run(...rangeWeapons.map(({ pid }) =>
-      `display_msg("CE_RANGE_MODE ${pid} " + ((get_proto_data(${pid}, 24) bwand 240) / 16));`,
-    ));
-    f2('wait', '1');
-    const modeLines = readRecord().slice(modeRecordStart)
-      .filter((message) => message?.type === 'monitor')
-      .map((message) => String(message.text ?? ''));
-    const mode2ByPid = new Map<number, number>();
-    for (const line of modeLines) {
-      const match = line.match(/^CE_RANGE_MODE (\d+) (\d+)$/);
-      if (match) mode2ByPid.set(Number(match[1]), Number(match[2]));
-    }
-    const apReadback = readRecord().slice(beforeCombat)
-      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_AP '))?.text;
-    add('combat: range AP readback stays within the 99 AP engine cap', /^CE_RANGE_AP (?:[1-9]\d?|99)$/.test(String(apReadback ?? '')), String(apReadback ?? 'AP readback missing'));
-    const specialReadback = readRecord().slice(beforeCombat)
-      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_SPECIAL '))?.text;
-    add('combat: Perception, Agility, and Luck are capped for hit reliability',
-      specialReadback === 'CE_RANGE_SPECIAL 10/10/10', String(specialReadback ?? 'SPECIAL readback missing'));
-    const skillReadback = readRecord().slice(beforeCombat)
-      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_SKILLS '))?.text;
-    add('combat: weapon skills are capped for hit reliability',
-      skillReadback === 'CE_RANGE_SKILLS 300/300/300/300/300', String(skillReadback ?? 'weapon skill readback missing'));
-
-    const shotPlan = rangeWeapons.flatMap((weapon) => [
-      { ...weapon, mode: 'primary' as const },
-      ...(mode2ByPid.get(weapon.pid) ? [{ ...weapon, mode: 'secondary' as const }] : []),
-    ]);
-    for (const weapon of rangeWeapons) {
-      const mode2 = mode2ByPid.get(weapon.pid);
-      if (mode2 === undefined) {
-        add(`combat: ${weapon.name} attack modes read from prototype`, false, 'mode readback missing');
-      } else if (mode2 === 0) {
-        add(`combat: ${weapon.name} has no secondary attack mode`, true, 'prototype mode 2 is absent; tested primary only');
-      } else {
-        add(`combat: ${weapon.name} secondary attack mode is available`, true, `prototype mode 2=${mode2}`);
-      }
-    }
-
-    const actualByWeapon = new Map<number, { primary?: number; secondary?: number }>();
-    for (let shotIndex = 0; shotIndex < shotPlan.length; shotIndex++) {
-      const shot = shotPlan[shotIndex];
-      const recordStart = readRecord().length;
-      const hookStart = hooksInRecord().length;
-      const setupLines = [
-        'variable gun; variable foe; variable foeGun;',
-        `gun := obj_carrying_pid_obj(dude_obj, ${shot.pid});`,
-        `if (gun == 0) then begin gun := create_object_sid(${shot.pid}, 0, 0, -1); add_obj_to_inven(dude_obj, gun); end`,
-        `wield_obj_critter(dude_obj, gun); disable_aimed_shots(${shot.pid});`,
-        ...(shot.ammoPid === undefined ? [] : [
-          `set_weapon_ammo_pid(gun, ${shot.ammoPid}); set_weapon_ammo_count(gun, 50);`,
-        ]),
-        'foe := create_object_sid(16777246, tile_num_in_direction(tile_num(dude_obj), 1, 4), elevation(dude_obj), -1);',
-        'critter_add_trait(foe, 1, 6, 1);',
-        ...(shotIndex === 0 ? [
-          'foeGun := create_object_sid(8, 0, 0, -1); add_obj_to_inven(foe, foeGun);',
-          'set_weapon_ammo_pid(foeGun, 29); set_weapon_ammo_count(foeGun, 6);',
-        ] : []),
-        'critter_dmg(foe, get_critter_stat(foe, 35) - 1, 0);',
-        'attack_setup(foe, dude_obj);',
-        `display_msg("CE_RANGE_SETUP pid=${shot.pid} mode=${shot.mode}");`,
-      ];
-      run(...setupLines);
-
-      let playerTurn = false;
-      for (let attempt = 0; attempt < 12; attempt++) {
-        const view = observeNow();
-        if (view?.screen === 'combat-player-turn') { playerTurn = true; break; }
-        if (!String(view?.screen ?? '').startsWith('combat')) break;
-        f2('wait', '1');
-      }
-      if (playerTurn && shot.mode === 'secondary') f2('key', 'n');
-      if (playerTurn) f2('run', 'specs/fork-combat-step.json', '--keep', 'yes');
-
-      const shotRecords = readRecord().slice(recordStart);
-      const shotLines = shotRecords
-        .filter((message) => message?.type === 'monitor')
-        .map((message) => String(message.text ?? ''));
-      const killLine = shotLines.find((line) => line.startsWith('CE_RANGE_KILL '));
-      const aimed = Number(killLine?.match(/\baimed=(\d+)/)?.[1] ?? -1);
-      const hooksForShot = hooksInRecord().slice(hookStart);
-      const damageEvent = hooksForShot.find((event) =>
-        event.hook === 5 && event.args[1]?.pid === 16777216 && event.args[6]?.pid === shot.pid,
-      );
-      const attackCostEvent = hooksForShot.find((event) =>
-        event.hook === 2 && event.args[0]?.pid === 16777216 && event.args[4]?.pid === shot.pid,
-      );
-      const actualPid = Number(damageEvent?.args[6]?.pid ?? attackCostEvent?.args[4]?.pid ?? -1);
-      const attackType = damageEvent
-        ? Number(damageEvent.args[11])
-        : attackCostEvent ? Number(attackCostEvent.args[1]) : undefined;
-      const modes = actualByWeapon.get(shot.pid) ?? {};
-      if (attackType !== undefined) modes[shot.mode] = attackType;
-      actualByWeapon.set(shot.pid, modes);
-
-      const stillInCombat = String(observeNow()?.screen ?? '').startsWith('combat');
-      if (stillInCombat) {
-        run('terminate_combat;');
-        f2('wait', '1');
-      }
-      const shotPassed = playerTurn && !!killLine && actualPid === shot.pid && aimed === 0 && attackType !== undefined && !stillInCombat;
-      add(
-        `combat: ${shot.name} ${shot.mode} shot hits and kills the single target`,
-        shotPassed,
-        `turn=${playerTurn}, weapon=${actualPid}, attackType=${attackType ?? 'unseen'}, aimed=${aimed}, stillInCombat=${stillInCombat}`,
-      );
-      console.log(`WEAPON ${shot.name} ${shot.mode}: ${shotPassed ? 'pass' : 'fail'} (weapon=${actualPid}, attackType=${attackType ?? 'unseen'}, aimed=${aimed}, maxTurns=5)`);
-    }
-    for (const weapon of rangeWeapons.filter((item) => mode2ByPid.get(item.pid) !== undefined && mode2ByPid.get(item.pid) !== 0)) {
-      const actual = actualByWeapon.get(weapon.pid);
-      add(
-        `combat: ${weapon.name} primary and secondary use distinct attack modes`,
-        actual?.primary !== undefined && actual?.secondary !== undefined && actual.primary !== actual.secondary,
-        `primary=${actual?.primary ?? 'unseen'}, secondary=${actual?.secondary ?? 'unseen'}`,
-      );
-    }
-    const finishObs = observeNow();
-    const stillInCombat = String(finishObs?.screen ?? '').startsWith('combat');
-    if (stillInCombat) {
-      run('terminate_combat;');
-      f2('wait', '1');
-    }
-    raw({ cmd: 'set_gvar', id: 605, value: 4 }, 'gvar');
-
-    const combatRecs = readRecord().slice(beforeCombat);
-    const combatLines = combatRecs
-      .filter((m) => m?.type === 'monitor')
-      .map((m) => String(m.text ?? ''));
-    const stage4Monitor = combatLines.join('\n');
-    const postCombatObs = assertInGame('combat');
-    const combatLeftOpen = String(postCombatObs.screen ?? '').startsWith('combat');
-    const fleeCount = combatRecs.filter((m) => m?.type === 'event' && m?.name === 'flee').length;
-    add(
-      'combat: shooting range finished cleanly without stalling in combat',
-      !combatLeftOpen,
-      combatLeftOpen ? `still on ${postCombatObs.screen} (flee=${fleeCount})` : `screen=${postCombatObs.screen}, flee=${fleeCount}`,
-    );
-    for (const line of combatLines) {
-      const okM = line.match(/^CE_OK (.+)$/);
-      if (okM) add(okM[1], true, 'ok');
-      const failM = line.match(/^CE_FAIL (.+)$/);
-      if (failM) add(failM[1], false, failM[1]);
-    }
-    add('get_last_attacker returns combat attacker during combat', /Test: get_last_attacker ok=1/.test(stage4Monitor), /Test: get_last_attacker ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
-    add('get_last_target returns combat target during combat', /Test: get_last_target ok=1/.test(stage4Monitor), /Test: get_last_target ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
-
-  const allHooks = hooksInRecord();
-  const of = (id: number) => allHooks.filter((e) => e.hook === id);
-
-  // Fork combat hooks
-  checkHook('Fork: HOOK_ROLLCHECK (46, event 1)', of(46).filter((e) => e.args[0] === 1), (e) => e.args.length === 5 && e.args[2] - e.args[4] >= 1 && e.args[2] - e.args[4] <= 100, '5 args');
-  checkHook('Fork: HOOK_SUBCOMBATDAMAGE (37, 12 args)', of(37), (e) => e.args.length === 12 && e.args[4] >= 1 && [75, 100, 125].includes(e.args[9]) && e.args[8] > 0, '12 args');
-  checkHook('Fork: HOOK_FINDTARGET (7, 5 args)', of(7), (e) => e.args.length === 5);
-  checkHook('Fork: HOOK_BESTWEAPON (47, 5 args)', of(47), (e) => e.args.length === 5 && (JSON.stringify(e.args[1]) === JSON.stringify(e.args[2]) || JSON.stringify(e.args[1]) === JSON.stringify(e.args[3])));
-  checkHook('Fork: HOOK_TARGETOBJECT (42, 3 args)', of(42), (e) => e.args.length === 3 && [0, 1].includes(e.args[0]) && [0, 1].includes(e.args[1]));
-  checkHook('Fork: HOOK_DEATHANIM1 (3, 5 args, arg4=-1)', of(3), (e) => e.args.length === 5 && e.args[4] === -1);
-    checkHook('Fork: HOOK_BUILDSFXWEAPON (61)', of(61), (e) => e.args.length >= 3);
-
-    // Core upstream CE combat hooks (free in the same fight!)
-    checkHook('CE core: HOOK_TOHIT (0)', of(0), (e) => e.args.length >= 4);
-    checkHook('CE core: HOOK_AFTERHITROLL (1)', of(1), (e) => e.args.length >= 4);
-    checkHook('CE core: HOOK_CALCAPCOST (2)', of(2), (e) => e.args.length >= 4);
-    checkHook('CE core: HOOK_DEATHANIM2 (4)', of(4), (e) => e.args.length >= 4);
-    checkHook('CE core: HOOK_COMBATDAMAGE (5)', of(5), (e) => e.args.length >= 6);
-    checkHook('CE core: HOOK_ONDEATH (6)', of(6), (e) => e.args.length >= 1);
-    checkHook('CE core: HOOK_MOVECOST (11)', of(11), (e) => e.args.length >= 3);
-    checkHook('CE core: HOOK_ITEMDAMAGE (16)', of(16), (e) => e.args.length >= 4);
-    checkHook('CE core: HOOK_AMMOCOST (17)', of(17), (e) => e.args.length >= 3);
-    checkHook('CE core: HOOK_COMBATTURN (27)', of(27), (e) => e.args.length >= 2);
-    checkHook('CE core: HOOK_CANUSEWEAPON (48)', of(48), (e) => e.args.length >= 3);
-    finishStage('combat');
   }
 
   // =========================================================================

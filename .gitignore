@@ -10,14 +10,13 @@ f2.local.json
 reports/
 
 # Target-mod campaign maps and executable routes are local test data, not public repo content.
+# Specs are local, so a mod's test never slips into the repo.
+/specs/*.json
 /specs/campaign/
-/specs/cedbase-fight.json
-/specs/dayglow-*.json
-/specs/fork-combat.json
 /specs/planned/
 /specs/story/
-/specs/level-up*.json
 
 # Mutants Rising audit evidence and local autorunner output.
 /MUTANTS-RISING-AUDIT.md
 /_runs/
+.f2-runner.jsonl*

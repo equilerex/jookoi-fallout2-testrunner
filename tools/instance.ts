@@ -49,11 +49,12 @@ export function ensureInstance(source: string, sessionId: string) {
     const src = path.join(from, entry.name);
     const target = path.join(dest, entry.name);
     if (entry.name.toLowerCase() === 'findings.md' || entry.name.toLowerCase() === 'runtime-source.txt') continue;
+    // In an instance "mods" is already a link, which a directory entry does not report as a directory.
+    if (entry.name.toLowerCase() === 'mods' && fs.statSync(src).isDirectory()) {
+      fs.symlinkSync(fs.realpathSync(src), target, 'junction');
+      continue;
+    }
     if (entry.isDirectory()) {
-      if (entry.name.toLowerCase() === 'mods') {
-        fs.symlinkSync(fs.realpathSync(src), target, 'junction');
-        continue;
-      }
       copyTree(src, target);
       continue;
     }

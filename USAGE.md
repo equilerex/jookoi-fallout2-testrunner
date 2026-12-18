@@ -400,3 +400,17 @@ The first line of `session.jsonl` names the run: `start --label TEXT`, else `F2_
 ## Manual mode
 
 `node tools/f2.ts manual on|off --session ID`: real mouse and keyboard work, speed 100, the session is held, and every command from a test is refused (`interrupted: manual takeover`, exit 75). That ends a running `run`, `crawl` or probe. `stop --force yes` ends the session while it is on. Needs the fork engine with the `control` command.
+
+## Stopping a running test
+
+`node tools/f2.ts interrupt` makes the `run`, `crawl`, `sweep` or probe driving the session quit (exit 75). The viewer's **Run test** uses it before it starts the picked test.
+
+A `fight` step picks the torso when an aimed hit mode opens the body part window (screen `combat-called-shot`, engine key codes 0-7 pick a part).
+
+## Specs and mods
+
+A spec names the mod it needs with `"profile": "<name from f2.local.json>"`. `run` starts that profile and refuses a session running another game. Without `profile` the viewer treats the spec as `vanilla`. `specs/*.json` is gitignored unless unignored by name, so a mod's specs stay local.
+
+## Runner log
+
+`.f2-runner.jsonl` (gitignored) records what the test tools do: game starts, start failures, test verdicts, manual mode, interrupts, stops. The viewer shows these as **RUNNER** rows. A runner whose game closed exits 30s later.
