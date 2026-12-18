@@ -86,7 +86,20 @@ const emitSuiteProgress = (stage: string, state: 'running' | 'done') => {
     suite: { stage, state, doneStages: completedStages.size, totalStages: activeStagesList.length, passed, failed, unseen, remaining, checks: results },
   }));
 };
-const beginStage = (name: StageName) => emitSuiteProgress(name, 'running');
+const assertInGame = (stage: string) => {
+  const obs = observeNow();
+  const dead = typeof obs?.player?.hp?.[0] === 'number' && obs.player.hp[0] <= 0;
+  if (!obs || obs.screen === 'main-menu' || dead) {
+    const why = dead ? `player died (hp=${obs.player.hp[0]})` : `not in game (screen=${obs?.screen ?? 'none'})`;
+    add(`${stage}: player alive and in game`, false, why);
+    emitSuiteProgress(stage, 'done');
+    throw new Error(`Aborted at stage ${stage}: ${why}`);
+  }
+};
+const beginStage = (name: StageName) => {
+  assertInGame(name);
+  emitSuiteProgress(name, 'running');
+};
 const finishStage = (name: StageName) => {
   completedStages.add(name);
   emitSuiteProgress(name, 'done');
@@ -134,7 +147,8 @@ const readRecord = () => {
 const hooksInRecord = (): HookEvent[] => readRecord().filter((m) => m?.name === 'hook');
 
 const observeNow = (): any => {
-  f2('observe');
+  const out = f2('observe');
+  if (/"message"\s*:\s*"not in game"/.test(out)) return { screen: 'main-menu', error: 'not in game' };
   const recs = readRecord();
   for (let i = recs.length - 1; i >= 0; i--) {
     if (recs[i]?.type === 'observe') return recs[i];
@@ -161,6 +175,11 @@ end
 `;
 
 const normalHookScript = (letter: string, extraHooks: boolean) => `
+variable light_obj_seen := 0;
+variable light_map_seen := 0;
+variable attacker_seen := 0;
+variable target_seen := 0;
+variable exp_seen := 0;
 procedure start;
 procedure gvar_hook;
 ${extraHooks ? `
@@ -227,12 +246,21 @@ end
 procedure light_hook begin
    variable obj; variable intensity; variable radius;
    obj := get_sfall_arg; intensity := get_sfall_arg; radius := get_sfall_arg;
-   display_msg("Test: HOOK_SETLIGHTING map=" + (obj == -1) + " int=" + intensity + " rad=" + radius);
+   if (obj == -1 and light_map_seen == 0) then begin
+      light_map_seen := 1;
+      display_msg("Test: HOOK_SETLIGHTING map=1 int=" + intensity + " rad=" + radius);
+   end else if (obj != -1 and intensity == 32768 and radius == 4 and light_obj_seen == 0) then begin
+      light_obj_seen := 1;
+      display_msg("Test: HOOK_SETLIGHTING map=0 int=" + intensity + " rad=" + radius);
+   end
 end
 procedure explosion_hook begin
    variable event; variable attacker; variable tile; variable checked; variable obj;
    event := get_sfall_arg; attacker := get_sfall_arg; tile := get_sfall_arg; checked := get_sfall_arg; obj := get_sfall_arg;
-   if obj then display_msg("Test: HOOK_ONEXPLOSION ev=" + event + " tile=" + tile + " checked=" + checked + " obj=" + obj_name(obj));
+   if (obj and exp_seen == 0) then begin
+      exp_seen := 1;
+      display_msg("Test: HOOK_ONEXPLOSION ev=" + event + " tile=" + tile + " checked=" + checked + " obj=" + obj_name(obj));
+   end
 end
 procedure sneak_hook begin
    variable res; variable dur;
@@ -249,13 +277,24 @@ procedure hex_hook begin
    display_msg("Test: HOOK_HEX_BLOCKING fired");
 end
 procedure combat_ref_hook begin
-   if (get_last_attacker(dude_obj) != 0) then display_msg("Test: get_last_attacker ok=1");
-   if (get_last_target(dude_obj) != 0) then display_msg("Test: get_last_target ok=1");
+   if (attacker_seen == 0 and get_last_attacker(dude_obj) != 0) then begin
+      attacker_seen := 1;
+      display_msg("Test: get_last_attacker ok=1");
+   end
+   if (target_seen == 0 and get_last_target(dude_obj) != 0) then begin
+      target_seen := 1;
+      display_msg("Test: get_last_target ok=1");
+   end
 end
 ` : ''}
 `;
 
 const specHookScript = (tag: string) => `
+variable light_obj_seen := 0;
+variable light_map_seen := 0;
+variable attacker_seen := 0;
+variable target_seen := 0;
+variable exp_seen := 0;
 procedure start;
 procedure gvar_spec;
 procedure start begin
@@ -324,9 +363,11 @@ try {
       install('gl_f2fd', specHookScript('S2'));
     }
     if (hasStage('features')) {
-    beginStage('features');
       install('gl_f2features', fs.readFileSync(path.join(root, 'specs/fork-features/gl_f2features.ssl'), 'utf8'));
       install('gl_f2nullprobe', fs.readFileSync(path.join(root, 'specs/fork-features/gl_f2nullprobe.ssl'), 'utf8'));
+    }
+    if (hasStage('ce-core') || hasStage('gear') || hasStage('combat')) {
+      install('gl_f2ce', fs.readFileSync(path.join(root, 'specs/fork-features/gl_f2ce.ssl'), 'utf8'));
     }
 
     // ONE game start on DESERT2.MAP (safe empty map for all stages).
@@ -501,7 +542,14 @@ try {
     'explosion(expTile, elevation(dude_obj), 20);',
   );
   f2('wait', '3');
-  run('variable expTile; variable e; expTile := tile_num_in_direction(tile_num(dude_obj), 2, 2); e := tile_get_next_critter(expTile, elevation(dude_obj), 0); if (e and e != dude_obj) then destroy_object(e);');
+  // Clean up explosion target, cure poison/rads, and restore full HP so later stages never start injured.
+  run(
+    'variable expTile; variable e;',
+    'expTile := tile_num_in_direction(tile_num(dude_obj), 2, 2);',
+    'e := tile_get_next_critter(expTile, elevation(dude_obj), 0);',
+    'if (e and e != dude_obj) then destroy_object(e);',
+    'poison(dude_obj, -100); radiation_dec(dude_obj, 100); critter_heal(dude_obj, 999);',
+  );
 
   // Trigger one-shot HEX*BLOCKING check outside gvar_hook (register -> engine path_query -> unregister).
   banner('Tier 3 HOOK_HEX*BLOCKING (12-15)');
@@ -648,95 +696,55 @@ try {
   }
 
   // =========================================================================
-  // STAGE: ce-core (Core upstream CE sfall APIs)
+  // STAGE: ce-core (Core upstream CE sfall APIs via precompiled gl_f2ce.ssl)
   // =========================================================================
   if (hasStage('ce-core')) {
     beginStage('ce-core');
-    banner('Upstream CE Core sfall APIs');
-    run(
-      'variable arr; variable parts; variable w; variable hand0; variable hand1; variable cur0; variable ap0; variable bp0; variable objs;',
-      // sfall globals (int & float; sfall global names must be exactly 8 chars)
-      'set_sfall_global("up_gint1", 777); set_sfall_global("up_gflt1", 2.5);',
-      'display_msg("CE sfall_global int=" + get_sfall_global_int("up_gint1") + " flt=" + get_sfall_global_float("up_gflt1"));',
-      // Arrays: create, set, get, len, resize, scan, free
-      'arr := create_array(3, 0); arr[0] := 11; arr[1] := 22; arr[2] := 33; resize_array(arr, 4); arr[3] := 44;',
-      'display_msg("CE array len=" + len_array(arr) + " scan=" + scan_array(arr, 33) + " v3=" + arr[3]);',
-      'free_array(arr);',
-      // Strings: string_split, substr, strlen, sprintf
-      'parts := string_split("alpha,beta,gamma", ",");',
-      'display_msg("CE strings cnt=" + len_array(parts) + " sub=" + substr("fallout2", 4, 3) + " fmt=" + sprintf("v=%d", 42));',
-      // Weapons & ammo: get/set_weapon_ammo_pid & count
-      'w := create_object_sid(8, 0, 0, -1);',
-      'set_weapon_ammo_pid(w, 29); set_weapon_ammo_count(w, 12);',
-      'display_msg("CE ammo pid=" + get_weapon_ammo_pid(w) + " cnt=" + get_weapon_ammo_count(w));',
-      'destroy_object(w);',
-      // Outline & proto/object data & lists
-      'sfall_func2("set_outline", dude_obj, 1);',
-      'display_msg("CE outline=" + sfall_func1("get_outline", dude_obj) + " proto_pid=" + (get_proto_data(16777224, 0) > 0));',
-      'sfall_func2("set_outline", dude_obj, 0);',
-      'objs := list_as_array(0);',
-      'display_msg("CE list_as_array critters=" + (len_array(objs) >= 1) + " ver=" + sfall_ver_major + "." + sfall_ver_minor + "." + sfall_ver_build);',
-      // Hands, cursor, AP/bodypart tweaks, uptime/year
-      'hand0 := active_hand; toggle_active_hand; hand1 := active_hand; toggle_active_hand;',
-      'cur0 := sfall_func0("get_cursor_mode");',
-      'bp0 := get_bodypart_hit_modifier(0); set_bodypart_hit_modifier(0, bp0);',
-      'ap0 := sfall_func0("get_inven_ap_cost"); sfall_func1("set_inven_ap_cost", ap0);',
-      'display_msg("CE ui hand_toggled=" + (hand0 != hand1) + " cursor_ok=" + (cur0 >= 0) + " year=" + (get_year >= 2241) + " uptime=" + (get_uptime > 0));',
-    );
-    const ceText = readRecord()
+    banner('Upstream CE Core sfall APIs (full sweep)');
+    const beforeCe = readRecord().length;
+    raw({ cmd: 'set_gvar', id: 605, value: 1 }, 'gvar');
+    f2('wait', '1');
+    const ceLines = readRecord()
+      .slice(beforeCe)
       .filter((m) => m?.type === 'monitor')
-      .map((m) => String(m.text ?? ''))
-      .join('\n');
-
-    add('CE core: set_sfall_global / get_sfall_global_int & float', /CE sfall_global int=777 flt=2\.5/.test(ceText), ceText.match(/CE sfall_global.*/)?.[0] ?? 'missing');
-    add('CE core: arrays (create, resize, len, scan, free)', /CE array len=4 scan=2 v3=44/.test(ceText), ceText.match(/CE array.*/)?.[0] ?? 'missing');
-    add('CE core: strings (string_split, substr, sprintf)', /CE strings cnt=3 sub=out fmt=v=42/.test(ceText), ceText.match(/CE strings.*/)?.[0] ?? 'missing');
-    add('CE core: weapon ammo pid & count round-trip', /CE ammo pid=29 cnt=12/.test(ceText), ceText.match(/CE ammo.*/)?.[0] ?? 'missing');
-    add('CE core: set_outline / get_outline & get_proto_data', /CE outline=1 proto_pid=1/.test(ceText), ceText.match(/CE outline.*/)?.[0] ?? 'missing');
-    add('CE core: list_as_array & sfall_ver_*', /CE list_as_array critters=1 ver=\d+\.\d+\.\d+/.test(ceText), ceText.match(/CE list_as_array.*/)?.[0] ?? 'missing');
-    add('CE core: active_hand toggle, cursor_mode, get_year, get_uptime', /CE ui hand_toggled=1 cursor_ok=1 year=1 uptime=1/.test(ceText), ceText.match(/CE ui.*/)?.[0] ?? 'missing');
+      .map((m) => String(m.text ?? ''));
+    const ceChecks = new Map<string, [boolean, string]>();
+    for (const line of ceLines) {
+      const okM = line.match(/^CE_OK (.+)$/);
+      if (okM) ceChecks.set(okM[1], [true, 'ok']);
+      const failM = line.match(/^CE_FAIL (.+)$/);
+      if (failM) ceChecks.set(failM[1], [false, failM[1]]);
+    }
+    add('CE core: gl_f2ce.ssl full sweep completed', ceLines.some((l) => l.includes('CE_CORE_DONE')), `${ceChecks.size} opcode groups`);
+    for (const [name, [ok, detail]] of ceChecks) add(`CE core: ${name}`, ok, detail);
     finishStage('ce-core');
   }
 
   // =========================================================================
-  // STAGE: gear (Armor equip/unequip, weapon classes, aimed/burst, drug use)
+  // STAGE: gear (Wardrobe parade, reg_anim_*, field walk, tiles/viewport, drug use)
   // =========================================================================
   if (hasStage('gear')) {
     beginStage('gear');
-    banner('Gear: Armor, Weapon Classes, Aimed/Burst & Drug Use');
-    run(
-      'variable ac0; variable ac1; variable dr0; variable dr1; variable fid0; variable fid1; variable arm; variable w1; variable w3; variable w4; variable w5; variable w6;',
-      // 1. Armor equip: Power Armor (PID 3) raises AC & DR, changes FID (and unlocks all heavy/rifle weapon animations).
-      'ac0 := get_critter_stat(dude_obj, 9); dr0 := get_critter_stat(dude_obj, 17); fid0 := obj_art_fid(dude_obj);',
-      'arm := create_object_sid(3, 0, 0, -1); add_obj_to_inven(dude_obj, arm); wield_obj_critter(dude_obj, arm);',
-      'ac1 := get_critter_stat(dude_obj, 9); dr1 := get_critter_stat(dude_obj, 17); fid1 := obj_art_fid(dude_obj);',
-      'display_msg("GEAR armor ac_up=" + (ac1 > ac0) + " dr_up=" + (dr1 > dr0) + " fid_changed=" + (fid1 != fid0) + " worn=" + (critter_inven_obj(dude_obj, 0) == arm));',
-      // 2. Equip and cycle weapon classes while wearing Power Armor: melee (115 Super Sledge), SMG burst (9), energy (15 Plasma Rifle), flamer (11), throwing (25 Frag Grenade)
-      'w1 := create_object_sid(115, 0, 0, -1); w3 := create_object_sid(9, 0, 0, -1);',
-      'w4 := create_object_sid(15, 0, 0, -1); w5 := create_object_sid(11, 0, 0, -1); w6 := create_object_sid(25, 0, 0, -1);',
-      'add_obj_to_inven(dude_obj, w1); add_obj_to_inven(dude_obj, w3);',
-      'add_obj_to_inven(dude_obj, w4); add_obj_to_inven(dude_obj, w5); add_obj_to_inven(dude_obj, w6);',
-      'wield_obj_critter(dude_obj, w1);',
-      'display_msg("GEAR w_melee=" + (critter_inven_obj(dude_obj, 1) == w1 or critter_inven_obj(dude_obj, 2) == w1));',
-      'wield_obj_critter(dude_obj, w3);',
-      'display_msg("GEAR w_smg=" + (critter_inven_obj(dude_obj, 1) == w3 or critter_inven_obj(dude_obj, 2) == w3));',
-      'wield_obj_critter(dude_obj, w4);',
-      'display_msg("GEAR w_energy=" + (critter_inven_obj(dude_obj, 1) == w4 or critter_inven_obj(dude_obj, 2) == w4));',
-      'wield_obj_critter(dude_obj, w5);',
-      'display_msg("GEAR w_flamer=" + (critter_inven_obj(dude_obj, 1) == w5 or critter_inven_obj(dude_obj, 2) == w5));',
-      'wield_obj_critter(dude_obj, w6);',
-      'display_msg("GEAR w_throw=" + (critter_inven_obj(dude_obj, 1) == w6 or critter_inven_obj(dude_obj, 2) == w6));',
-      // 3. Unequip armor via unwield_slot(dude_obj, 0), verify AC restored.
-      'sfall_func2("unwield_slot", dude_obj, 0);',
-      'display_msg("GEAR unwield_armor worn=" + (critter_inven_obj(dude_obj, 0) == 0) + " ac_restored=" + (get_critter_stat(dude_obj, 9) == ac0));',
-      // 4. Burst disable, aimed shot overrides, item_weight
-      'set_critter_burst_disable(dude_obj, 1); set_critter_burst_disable(dude_obj, 0);',
-      'force_aimed_shots(8); disable_aimed_shots(9);',
-      'display_msg("GEAR weight_ok=" + (sfall_func1("item_weight", arm) > 0 and sfall_func1("item_weight", w1) > 0));',
-      // 5. Injure player first so Stimpak has missing HP to heal on next tick.
-      'critter_dmg(dude_obj, 15, 0);',
-    );
+    banner('Gear: 8-Outfit Parade, Animations, Auto-Walk & Drug Use');
+    const beforeGear = readRecord().length;
+    const walkStartTile = observeNow()?.player?.tile ?? playerTile;
+    raw({ cmd: 'set_gvar', id: 605, value: 2 }, 'gvar');
     f2('wait', '1');
+
+    // Automated field walk: center on destination 2 rows north (away from Stage 3's Deathclaw at +400), click, verify player moved.
+    const curMode = observeNow()?.player?.cursor ?? 0;
+    if (curMode !== 0) f2('key', 'm');
+    const walkDest = walkStartTile - 400;
+    f2('center', String(walkDest));
+    const walkPt = jsonLines(f2('point', String(walkDest))).find((l) => typeof l.x === 'number');
+    if (walkPt) {
+      f2('click', String(walkPt.x), String(walkPt.y));
+      f2('wait', '2');
+    }
+    const walkEndTile = observeNow()?.player?.tile ?? walkStartTile;
+    add('gear: automated field walk moves player to target hex', walkEndTile !== walkStartTile, `tile ${walkStartTile} -> ${walkEndTile}`);
+
+    // Stimpak healing via set_self(dude_obj) + use_obj_on_obj -> HOOK_USEOBJON (8)
     run(
       'variable stim;',
       'display_msg("GEAR stim_before=" + get_critter_stat(dude_obj, 35));',
@@ -746,22 +754,26 @@ try {
     f2('wait', '1');
     run('display_msg("GEAR stim_after=" + get_critter_stat(dude_obj, 35));');
 
-    const gearText = readRecord()
+    const gearLines = readRecord()
+      .slice(beforeGear)
       .filter((m) => m?.type === 'monitor')
-      .map((m) => String(m.text ?? ''))
-      .join('\n');
+      .map((m) => String(m.text ?? ''));
+    const gearText = gearLines.join('\n');
     const gearHooks = hooksInRecord();
     const stimBefore = Number(gearText.match(/GEAR stim_before=(\d+)/)?.[1] ?? NaN);
     const stimAfter = Number(gearText.match(/GEAR stim_after=(\d+)/)?.[1] ?? NaN);
 
-    add('gear: equipping Power Armor raises AC, DR, changes FID', /GEAR armor ac_up=1 dr_up=1 fid_changed=1 worn=1/.test(gearText), gearText.match(/GEAR armor.*/)?.[0] ?? 'missing');
-    add('gear: unwield_slot(dude_obj, 0) removes armor and restores AC', /GEAR unwield_armor worn=1 ac_restored=1/.test(gearText), gearText.match(/GEAR unwield_armor.*/)?.[0] ?? 'missing');
-    add('gear: weapon swap across melee/SMG/energy/flamer/throwing', /GEAR w_melee=1/.test(gearText) && /GEAR w_smg=1/.test(gearText) && /GEAR w_energy=1/.test(gearText) && /GEAR w_flamer=1/.test(gearText) && /GEAR w_throw=1/.test(gearText), '5 weapon classes');
-    add('gear: item_weight, burst disable & aimed shot controls', /GEAR weight_ok=1/.test(gearText), gearText.match(/GEAR weight_ok.*/)?.[0] ?? 'missing');
+    for (const line of gearLines) {
+      const okM = line.match(/^CE_OK (.+)$/);
+      if (okM) add(okM[1], true, 'ok');
+      const failM = line.match(/^CE_FAIL (.+)$/);
+      if (failM) add(failM[1], false, failM[1]);
+    }
     add('gear: Stimpak use_obj_on_obj heals player', Number.isFinite(stimBefore) && Number.isFinite(stimAfter) && stimAfter > stimBefore, `before=${stimBefore}, after=${stimAfter}`);
-    checkHook('CE core: HOOK_ADJUSTFID (26) on armor equip', gearHooks.filter((h) => h.hook === 26), (h) => h.args.length >= 2);
+    checkHook('CE core: HOOK_ADJUSTFID (26) on armor parade', gearHooks.filter((h) => h.hook === 26), (h) => h.args.length >= 2);
     checkHook('CE core: HOOK_INVENWIELD (25) on armor/weapon swaps', gearHooks.filter((h) => h.hook === 25), (h) => h.args.length >= 3);
     checkHook('CE core: HOOK_USEOBJON (8) on Stimpak use', gearHooks.filter((h) => h.hook === 8), (h) => h.args.length >= 3);
+    checkHook('CE core: HOOK_MOUSECLICK (20) on field walk click', gearHooks.filter((h) => h.hook === 20), (h) => h.args.length >= 2);
     finishStage('gear');
   }
 
@@ -802,18 +814,29 @@ try {
       if (observeNow()?.screen === 'pipboy') f2('key', 'esc');
     }
 
-    // 1c. Arm Dynamite (PID 51) in active hand slot -> eventCode -20 activates active hand -> timer dialog -> 'enter' -> HOOK_EXPLOSIVETIMER (33)
+    // 1c. Arm Dynamite (PID 51) in active hand via active-hand HUD button -> timer dialog -> 'enter' -> HOOK_EXPLOSIVETIMER (33)
     run(
       'variable dyn;',
+      'display_msg("WI screen_wh=" + get_screen_width + "x" + get_screen_height);',
       'dyn := create_object_sid(51, 0, 0, -1); add_obj_to_inven(dude_obj, dyn); wield_obj_critter(dude_obj, dyn);',
-      // Ensure active_hand points to the slot holding Dynamite (slot 1 = right hand = active_hand 1, slot 2 = left hand = active_hand 0)
       'if (critter_inven_obj(dude_obj, 2 - active_hand) != dyn) then toggle_active_hand;',
     );
-    f2('key', '-20');
+    const screenWhMatch = readRecord().filter((m) => m?.type === 'monitor').map((m) => String(m.text ?? '')).join('\n').match(/WI screen_wh=(\d+)x(\d+)/);
+    const hudW = Number(screenWhMatch?.[1] ?? 1024);
+    const hudH = Number(screenWhMatch?.[2] ?? 768);
+    const activeHandX = Math.floor((hudW - 640) / 2) + 360;
+    const activeHandY = hudH - 40;
+    f2('click', String(activeHandX), String(activeHandY));
     f2('wait', '1');
     f2('key', 'enter');
     f2('wait', '1');
-    // Remove armed/unarmed dynamite so it doesn't explode later
+    // Step away 3 tiles after arming, then clean up armed/unarmed dynamite before leaving
+    const dynPt = jsonLines(f2('point', String(playerTile + 3))).find((l) => typeof l.x === 'number');
+    if (dynPt) {
+      if ((observeNow()?.player?.cursor ?? 0) !== 0) f2('key', 'm');
+      f2('click', String(dynPt.x), String(dynPt.y));
+      f2('wait', '1');
+    }
     run('variable d; d := obj_carrying_pid_obj(dude_obj, 51); if (d) then destroy_object(d); d := obj_carrying_pid_obj(dude_obj, 206); if (d) then destroy_object(d);');
 
     // 2. Skilldex First Aid on self -> triggers HOOK_USESKILL (21), HOOK_USESKILLON (35), HOOK_ROLLCHECK skill event
@@ -837,29 +860,51 @@ try {
     const townObjs: any[] = townObs?.objects ?? [];
     add('world-interact: entered Klamath Downtown (kladwtwn.map)', /kladwtwn|downtown/i.test(townObs?.map ?? ''), `map=${townObs?.map}, objects=${townObjs.length}`);
 
-    // Lockpick on a nearby door (key 2 -> click door) + repeat with Luck 1 to try jamming, then unjam_lock
+    // Examine nearby scenery (pointer mode click -> look_at_p_proc + description_p_proc -> HOOK_DESCRIPTIONOBJ 34)
+    const scenery = townObjs.find((o) => o.kind === 'scenery' && Array.isArray(o.at) && o.steps >= 0 && o.steps <= 15) ?? townObjs.find((o) => o.kind === 'scenery' && Array.isArray(o.at));
+    if (scenery) {
+      f2('center', String(scenery.tile));
+      const sObs = observeNow();
+      const freshScen = (sObs?.objects ?? []).find((o: any) => o.tile === scenery.tile && Array.isArray(o.at));
+      if (freshScen) {
+        if ((sObs?.player?.cursor ?? 0) !== 1) f2('key', 'm');
+        f2('click', String(freshScen.at[0]), String(freshScen.at[1]));
+        f2('wait', '1');
+      }
+    }
+
+    // Use & Lockpick on a nearby door: first open/use (HOOK_USEOBJ 18, HOOK_USEANIMOBJ 32), then lock + deterministic Lockpick + unjam
     const door = townObjs.find((o) => o.kind === 'door' && Array.isArray(o.at) && o.steps >= 0 && o.steps <= 20) ?? townObjs.find((o) => o.kind === 'door' && Array.isArray(o.at));
     if (door) {
       f2('center', String(door.tile));
       const dObs = observeNow();
       const freshDoor = (dObs?.objects ?? []).find((o: any) => o.tile === door.tile && Array.isArray(o.at));
       if (freshDoor) {
-        // Lock the door if unlocked and lower Luck to 1 to encourage a critical failure (jam)
+        // Ensure unlocked and pointer-click to open/use the door (HOOK_USEOBJ + HOOK_USEANIMOBJ)
+        run(`variable objs; variable i; variable d; objs := tile_get_objs(${door.tile}, elevation(dude_obj)); for (i := 0; i < len_array(objs); i++) begin d := objs[i]; if (obj_type(d) == 2) then begin obj_unlock(d); obj_close(d); end end`);
+        if ((observeNow()?.player?.cursor ?? 0) !== 1) f2('key', 'm');
+        f2('click', String(freshDoor.at[0]), String(freshDoor.at[1]));
+        f2('wait', '2');
+        // Re-center and lock the door, lower Luck to 1 + seed_rng, try Lockpick, then unjam
+        f2('center', String(door.tile));
+        const dObs2 = observeNow();
+        const freshDoor2 = (dObs2?.objects ?? []).find((o: any) => o.tile === door.tile && Array.isArray(o.at)) ?? freshDoor;
         raw({ cmd: 'set_stat', stat: 6, value: 1 }, 'stat');
-        run(`variable objs; variable i; variable d; objs := tile_get_objs(${door.tile}, elevation(dude_obj)); for (i := 0; i < len_array(objs); i++) begin d := objs[i]; if (obj_type(d) == 2) then obj_lock(d); end`);
-        for (let attempt = 0; attempt < 6; attempt++) {
+        raw({ cmd: 'seed_rng', seed: 1337 }, 'rng');
+        run(`variable objs; variable i; variable d; objs := tile_get_objs(${door.tile}, elevation(dude_obj)); for (i := 0; i < len_array(objs); i++) begin d := objs[i]; if (obj_type(d) == 2) then begin obj_close(d); obj_lock(d); end end`);
+        for (let attempt = 0; attempt < 3; attempt++) {
           f2('key', '2');
-          f2('click', String(freshDoor.at[0]), String(freshDoor.at[1]));
+          f2('click', String(freshDoor2.at[0]), String(freshDoor2.at[1]));
           f2('wait', '1');
         }
-        // Unjam any jammed door at that tile and restore Luck
         run(`variable objs; variable i; variable d; objs := tile_get_objs(${door.tile}, elevation(dude_obj)); for (i := 0; i < len_array(objs); i++) begin d := objs[i]; if (obj_type(d) == 2 and sfall_func1("lock_is_jammed", d)) then begin display_msg("WI lock_jammed=1"); sfall_func1("unjam_lock", d); display_msg("WI lock_unjammed=" + (sfall_func1("lock_is_jammed", d) == 0)); end end`);
         raw({ cmd: 'set_stat', stat: 6, value: 5 }, 'stat');
       }
     }
 
-    // Steal on a nearby friendly NPC (key 3 -> click NPC -> drag item from victim's right column to player's left column)
-    const npc = townObjs.find((o) => o.kind === 'critter' && Array.isArray(o.at) && o.steps >= 0 && o.steps <= 20) ?? townObjs.find((o) => o.kind === 'critter' && Array.isArray(o.at));
+    // Steal on a nearby friendly NPC: re-observe right now so we don't chase an NPC that walked away
+    const preStealObjs: any[] = observeNow()?.objects ?? [];
+    const npc = preStealObjs.find((o) => o.kind === 'critter' && Array.isArray(o.at) && o.steps >= 0 && o.steps <= 20) ?? preStealObjs.find((o) => o.kind === 'critter' && Array.isArray(o.at));
     let stealAttempted = false;
     if (npc) {
       // Ensure the target NPC carries an item to steal
@@ -886,13 +931,24 @@ try {
           f2('key', 'enter');
           f2('wait', '1');
         }
-        if (observeNow()?.screen !== 'field') f2('key', 'esc');
+        const postStealScreen = observeNow()?.screen ?? 'field';
+        if (postStealScreen.startsWith('combat')) {
+          run('terminate_combat;');
+          f2('wait', '1');
+        } else if (postStealScreen !== 'field') {
+          f2('key', 'esc');
+          f2('wait', '1');
+        }
       }
     }
     add('world-interact: targeted Steal on Klamath NPC', stealAttempted, npc ? `tile=${npc.tile}` : 'no nearby NPC');
 
     // Return to DESERT2.MAP if combat/worldmap stages follow in the same session.
     if (hasStage('combat') || hasStage('worldmap')) {
+      if ((observeNow()?.screen ?? '').startsWith('combat')) {
+        run('terminate_combat;');
+        f2('wait', '1');
+      }
       f2('goto', '--map', 'DESERT2.MAP');
       f2('wait', '1');
     }
@@ -907,48 +963,40 @@ try {
     checkHook('CE core: HOOK_STDPROCEDURE_END (41) in Klamath', wiHooks.filter((h) => h.hook === 41), (h) => h.args.length >= 2);
     checkHook('CE core: HOOK_STEAL (22) on Klamath NPC', wiHooks.filter((h) => h.hook === 22), (h) => h.args.length >= 3);
     checkHook('CE core: HOOK_INVENTORYMOVE (24) on steal/loot transfer', wiHooks.filter((h) => h.hook === 24), (h) => h.args.length >= 2);
+    checkHook('CE core: HOOK_USEOBJ (18) on Klamath door', wiHooks.filter((h) => h.hook === 18), (h) => h.args.length >= 2);
+    checkHook('CE core: HOOK_USEANIMOBJ (32) on Klamath door', wiHooks.filter((h) => h.hook === 32), (h) => h.args.length >= 2);
+    checkHook('CE core: HOOK_DESCRIPTIONOBJ (34) on Klamath scenery', wiHooks.filter((h) => h.hook === 34), (h) => h.args.length >= 1);
+    checkHook('CE core: HOOK_WITHINPERCEPTION (23) in Klamath', wiHooks.filter((h) => h.hook === 23), (h) => h.args.length >= 2);
     finishStage('world-interact');
   }
 
   // =========================================================================
-  // STAGE: combat (Fork + core CE hooks, get_last_attacker/target)
+  // STAGE: combat (Power Armor 6-weapon Shooting Range + all combat hooks)
   // =========================================================================
   if (hasStage('combat')) {
     beginStage('combat');
-  banner('Tier 3 Combat Hooks (ROLLCHECK, SUBCOMBATDAMAGE, BESTWEAPON, FINDTARGET, DEATHANIM1, BUILDSFXWEAPON)');
-  run(
-    'variable a1; variable a2; variable w; variable ammo;',
-    // Amp up player HP and Damage Resistance so the player survives enemy attacks reliably.
-    'set_pc_extra_stat(7, 500);',
-    'set_pc_extra_stat(24, 90);',
-    'critter_heal(dude_obj, 500);',
-    'set_hit_chance_max(100); set_base_hit_chance_mod(100, 100); set_critter_hit_chance_mod(dude_obj, 100, 100);',
-    // Equip player with 10mm Pistol (8) + 10mm JHP (29) so ranged hooks fire too
-    'w := create_object_sid(8, 0, 0, -1); ammo := create_object_sid(29, 0, 0, -1);',
-    'add_obj_to_inven(dude_obj, w); add_obj_to_inven(dude_obj, ammo); wield_obj_critter(dude_obj, w);',
-    // Enemy 1: Combat Knife (236) + Spear (280) -> triggers BESTWEAPON & FINDTARGET
-    'a1 := create_object_sid(16777246, tile_num(dude_obj) + 3, elevation(dude_obj), -1);',
-    'add_obj_to_inven(a1, create_object_sid(236, 0, 0, -1));',
-    'add_obj_to_inven(a1, create_object_sid(280, 0, 0, -1));',
-    'critter_add_trait(a1, 1, 6, 1);',
-    'critter_dmg(a1, get_critter_stat(a1, 35) - 2, 0);',
-      // Enemy 2: 10mm Pistol (8) + 10mm JHP (29) -> triggers ranged AI / BUILDSFXWEAPON / AMMOCOST / MOVECOST
-      'a2 := create_object_sid(16777246, tile_num(dude_obj) + 4, elevation(dude_obj), -1);',
-      'add_obj_to_inven(a2, create_object_sid(8, 0, 0, -1));',
-      'add_obj_to_inven(a2, create_object_sid(29, 0, 0, -1));',
-      'critter_add_trait(a2, 1, 6, 1);',
-      'critter_dmg(a2, get_critter_stat(a2, 35) - 2, 0);',
-      'attack_setup(a1, dude_obj);',
-    );
-
+    banner('Shooting Range: 6 Weapon Classes, Combat Walk & All Combat Hooks');
+    const beforeCombat = readRecord().length;
+    raw({ cmd: 'set_gvar', id: 605, value: 3 }, 'gvar');
+    f2('wait', '1');
     f2('run', 'specs/fork-combat-step.json', '--keep', 'yes');
+    raw({ cmd: 'set_gvar', id: 605, value: 4 }, 'gvar');
 
-  const stage4Monitor = readRecord()
-    .filter((m) => m?.type === 'monitor')
-    .map((m) => String(m.text ?? ''))
-    .join('\n');
-  add('get_last_attacker returns combat attacker during combat', /Test: get_last_attacker ok=1/.test(stage4Monitor), /Test: get_last_attacker ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
-  add('get_last_target returns combat target during combat', /Test: get_last_target ok=1/.test(stage4Monitor), /Test: get_last_target ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
+    const combatLines = readRecord()
+      .slice(beforeCombat)
+      .filter((m) => m?.type === 'monitor')
+      .map((m) => String(m.text ?? ''));
+    const stage4Monitor = combatLines.join('\n');
+    for (const line of combatLines) {
+      const okM = line.match(/^CE_OK (.+)$/);
+      if (okM) add(okM[1], true, 'ok');
+      const failM = line.match(/^CE_FAIL (.+)$/);
+      if (failM) add(failM[1], false, failM[1]);
+    }
+    const rangeKills = combatLines.filter((l) => l.startsWith('CE_RANGE_KILL '));
+    add('combat: shooting range cycled weapon classes across target dummies', rangeKills.length >= 4, `${rangeKills.length} kills`);
+    add('get_last_attacker returns combat attacker during combat', /Test: get_last_attacker ok=1/.test(stage4Monitor), /Test: get_last_attacker ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
+    add('get_last_target returns combat target during combat', /Test: get_last_target ok=1/.test(stage4Monitor), /Test: get_last_target ok=1/.test(stage4Monitor) ? 'non-zero' : 'missing');
 
   const allHooks = hooksInRecord();
   const of = (id: number) => allHooks.filter((e) => e.hook === id);
@@ -1028,6 +1076,9 @@ try {
     checkHook('CE core: HOOK_ENCOUNTER (43) via force_encounter', hooksInRecord().filter((e) => e.hook === 43), (e) => e.args.length >= 2);
     finishStage('worldmap');
   }
+} catch (err: any) {
+  console.error(err?.message ?? String(err));
+  process.exitCode = 1;
 } finally {
   if (!keepOpen && !reuseSession) {
     stop();

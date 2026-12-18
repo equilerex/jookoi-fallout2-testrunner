@@ -24,4 +24,4 @@ The viewer and offline telemetry browsing work on Linux, macOS, and Windows. Liv
 
 ## Initial scope
 
-Implement session discovery, file opening, live tailing, filters, raw event details, common action shortcuts, and a generic command entry. Defer map rendering, replay, and remote networking.
+Implement session discovery, file opening, live tailing, filters, readable event summaries, common action shortcuts, and observed-target controls. Defer map rendering, replay, and remote networking.

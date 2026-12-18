@@ -113,6 +113,7 @@ class F2Viewer:
         self._menu_types: tuple[str, ...] = ()
         self.follow = tk.BooleanVar(value=True)
         self.paused = tk.BooleanVar(value=False)
+        self.show_perception_hooks = tk.BooleanVar(value=False)
         self.key_choice = tk.StringVar(value="Toggle cursor (m)")
         self.wait_choice = tk.StringVar(value="1 second")
         self.target_choice = tk.StringVar()
@@ -178,6 +179,7 @@ class F2Viewer:
         self.type_menu = tk.Menu(filters, tearoff=0, background="#121212", foreground="#f2f0e8", activebackground="#14202a", activeforeground="#9fd2ff", selectcolor="#e3b61a", borderwidth=0, activeborderwidth=0, font=("Tahoma", 10))
         self.type_button = ttk.Menubutton(filters, text="Types · All", direction="below", menu=self.type_menu)
         self.type_button.pack(side="left", padx=(6, 12))
+        ttk.Checkbutton(filters, text="Show perception hooks", variable=self.show_perception_hooks, command=self.render_records).pack(side="left")
         ttk.Checkbutton(filters, text="Pause tail", variable=self.paused).pack(side="left")
         ttk.Checkbutton(filters, text="Follow latest", variable=self.follow, command=self._follow_latest_changed).pack(side="left", padx=(8, 0))
         ttk.Checkbutton(filters, text="Always on top", variable=self.topmost, command=self._apply_topmost).pack(side="left", padx=(8, 0))
@@ -451,6 +453,7 @@ class F2Viewer:
                     item = json.loads(raw)
                 except ValueError:
                     item = {"unreadable": raw}
+                item = self._normalize_item(item)
                 self.records.append((raw, item))
             self.last_size = size
         except OSError as exc:
@@ -489,6 +492,22 @@ class F2Viewer:
                 return key
         return "record"
 
+    @staticmethod
+    def _normalize_item(item: dict) -> dict:
+        """Recover valid game messages that the runner stored inside an unreadable wrapper."""
+        payload = item.get("unreadable") if isinstance(item, dict) else None
+        if not isinstance(payload, str):
+            return item
+        try:
+            decoded = json.loads(payload.strip())
+        except ValueError:
+            return item
+        if isinstance(decoded, dict) and decoded.get("type"):
+            recovered = {key: value for key, value in item.items() if key != "unreadable"}
+            recovered["received"] = decoded
+            return recovered
+        return item
+
     def render_records(self) -> None:
         types = sorted({self._kind(item) for _, item in self.records})
         self._sync_type_menu(types)
@@ -497,6 +516,8 @@ class F2Viewer:
         visible: list[tuple[str, dict]] = []
         for entry in self.records:
             raw, item = entry
+            if self._is_perception_hook(item) and not self.show_perception_hooks.get():
+                continue
             if self._kind(item) not in selected_types:
                 continue
             if needle and needle not in raw.casefold():
@@ -544,6 +565,8 @@ class F2Viewer:
         self._rendering_feed = True
         last_changed_iid = None
         for raw, item in self.records[start:]:
+            if self._is_perception_hook(item) and not self.show_perception_hooks.get():
+                continue
             if self._kind(item) not in selected_types:
                 continue
             if needle and needle not in raw.casefold():
@@ -612,7 +635,7 @@ class F2Viewer:
             for kind in types:
                 self.type_menu.add_checkbutton(label=kind, variable=self.type_filter_vars[kind], command=self._type_filter_changed)
             self._menu_types = type_key
-        selected = sum(variable.get() for variable in self.type_filter_vars.values())
+        selected = sum(self.type_filter_vars[kind].get() for kind in types)
         self.type_button.configure(text=f"Types · {selected}/{len(types)}")
 
     def _choose_all_types(self) -> None:
@@ -657,6 +680,14 @@ class F2Viewer:
         return None
 
     @staticmethod
+    def _is_perception_hook(item: dict) -> bool:
+        message = item.get("received")
+        if not isinstance(message, dict) or message.get("type") != "log":
+            return False
+        hook = F2Viewer._parse_hook_trace(str(message.get("text", "")))
+        return bool(hook and hook["id"] == 23)
+
+    @staticmethod
     def _parse_hook_trace(text: str) -> dict | None:
         match = HOOK_TRACE.search(text)
         if not match:
@@ -682,10 +713,55 @@ class F2Viewer:
                 if not name and pid >= 16777216:
                     name = f"critter prototype {pid - 16777216}"
                 return f"{name or f'prototype {pid}'} (PID {pid})"
-            return ", ".join(f"{key}: {self._format_hook_value(item)}" for key, item in value.items())
+            return " · ".join(f"{self._humanize_key(key)}: {self._format_hook_value(item)}" for key, item in value.items())
         if isinstance(value, list):
-            return "[" + ", ".join(self._format_hook_value(item) for item in value) + "]"
+            if not value:
+                return "none"
+            rendered = [self._format_hook_value(item) for item in value]
+            if any(isinstance(item, (dict, list)) for item in value):
+                return "; ".join(f"{index}. {item}" for index, item in enumerate(rendered, 1))
+            return ", ".join(rendered)
+        if isinstance(value, bool):
+            return "yes" if value else "no"
+        if value is None:
+            return "none"
         return str(value)
+
+    @staticmethod
+    def _humanize_key(key) -> str:
+        return str(key).replace("_", " ").strip().capitalize()
+
+    def _human_record(self, value, indent: int = 0) -> str:
+        """Render nested telemetry as labeled fields instead of Python/JSON containers."""
+        pad = "  " * indent
+        if isinstance(value, dict):
+            if "pid" in value:
+                return pad + self._format_hook_value(value)
+            return "\n".join(
+                f"{pad}{self._humanize_key(key)}: " +
+                ("\n" + self._human_record(item, indent + 1) if isinstance(item, (dict, list)) else self._format_hook_value(item))
+                for key, item in value.items()
+            )
+        if isinstance(value, list):
+            if not value:
+                return pad + "None"
+            return "\n".join(
+                f"{pad}{index}. " + self._human_record(item, indent + 1).lstrip()
+                for index, item in enumerate(value, 1)
+            )
+        return pad + self._format_hook_value(value)
+
+    def _display_text(self, value) -> str:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if stripped.startswith(("{", "[")):
+                try:
+                    value = json.loads(stripped)
+                except ValueError:
+                    return value
+            else:
+                return value
+        return self._format_hook_value(value)
 
     def _format_hook_trace(self, hook: dict) -> str:
         labels = HOOK_ARGUMENTS.get(hook["id"], ())
@@ -734,31 +810,38 @@ class F2Viewer:
                 hook = self._parse_hook_trace(str(message.get("text", "")))
                 if hook:
                     return f"HOOK {hook['name']}", self._format_hook_trace(hook)
-                return "LOG", str(message.get("text", ""))
+                text = self._display_text(message.get("text", "")).strip()
+                ambient = re.match(r"Gsound:\s*playing ambient map sfx:\s*(.+)", text, re.IGNORECASE)
+                music = re.match(r"Gsound:\s*playing (?:music|music track):\s*(.+)", text, re.IGNORECASE)
+                if ambient:
+                    return "MUSIC", f"Ambient map sound · {ambient.group(1)}"
+                if music:
+                    return "MUSIC", f"Music track · {music.group(1)}"
+                return "LOG", text
             if kind == "dialog":
-                return "DIALOG", str(message.get("reply", "Dialog opened"))
+                return "DIALOG", self._display_text(message.get("reply", "Dialog opened"))
             if kind == "event":
                 name = str(message.get("name", "event"))
                 if name == "script":
-                    return "SCRIPT HOOK", f"{message.get('script', '?')}.{message.get('proc', '?')} · {message.get('target', 'no target')} · tile {message.get('tile', '?')}"
+                    return "SCRIPT HOOK", f"{message.get('script', '?')}.{message.get('proc', '?')} · {self._display_text(message.get('target', 'no target'))} · tile {self._display_text(message.get('tile', '?'))}"
                 if name in ("script_error", "script_error_summary"):
-                    return "SCRIPT ERROR", f"{message.get('script', '?')}.{message.get('proc', '?')} · {message.get('message', '')} · x{message.get('count', 1)}"
+                    return "SCRIPT ERROR", f"{message.get('script', '?')}.{message.get('proc', '?')} · {self._display_text(message.get('message', ''))} · x{message.get('count', 1)}"
                 if name == "variable":
-                    return "VARIABLE", f"Global {message.get('id', '?')}: {message.get('from', '?')} → {message.get('to', '?')}"
+                    return "VARIABLE", f"Global {message.get('id', '?')}: {self._display_text(message.get('from', '?'))} → {self._display_text(message.get('to', '?'))}"
                 if name == "attack":
                     target = message.get("at") if isinstance(message.get("at"), dict) else {}
-                    return "ATTACK", f"{message.get('by', '?')} → {target.get('name', '?')} · {'hit' if message.get('hit') else 'miss'} · {message.get('damage', 0)} damage"
+                    return "ATTACK", f"{self._display_text(message.get('by', '?'))} → {target.get('name', '?')} · {'hit' if message.get('hit') else 'miss'} · {self._display_text(message.get('damage', 0))} damage"
                 fields = ("script", "proc", "target", "tile", "who", "id", "from", "to", "damage", "hit")
-                summary = " · ".join(f"{field} {message[field]}" for field in fields if message.get(field) is not None)
-                return name.replace("-", " ").upper(), summary or " · ".join(f"{key}: {value}" for key, value in message.items() if key not in ("type", "name")) or name
+                summary = " · ".join(f"{self._humanize_key(field)} {self._format_hook_value(message[field])}" for field in fields if message.get(field) is not None)
+                return name.replace("-", " ").upper(), summary or " · ".join(f"{self._humanize_key(key)}: {self._format_hook_value(value)}" for key, value in message.items() if key not in ("type", "name")) or name
             if kind in ("monitor", "float", "popup", "issue", "error", "crash", "log"):
                 prefix = str(message.get("name", ""))
                 content = str(message.get("text", message.get("reply", message.get("message", ""))))
-                return kind.upper(), f"{prefix}: {content}" if prefix else content or json.dumps(message, ensure_ascii=False)
-            return kind.upper(), str(message.get("text", message.get("name", ""))) or json.dumps(message, ensure_ascii=False)
+                return kind.upper(), f"{prefix}: {content}" if prefix else content or self._format_hook_value(message)
+            return kind.upper(), str(message.get("text", message.get("name", ""))) or self._format_hook_value(message)
         if "sent" in item:
             sent = item["sent"]
-            details = " · ".join(f"{key} {value}" for key, value in sent.items() if key != "cmd")
+            details = " · ".join(f"{self._humanize_key(key)} {self._format_hook_value(value)}" for key, value in sent.items() if key != "cmd")
             return "COMMAND", str(sent.get("cmd", "command")) + (f" · {details}" if details else "")
         if "intent" in item:
             return "INTENT", str(item["intent"])
@@ -768,8 +851,8 @@ class F2Viewer:
         for field in ("warning", "patched", "checkpoint", "hang", "exit", "unreadable"):
             if field in item:
                 value = item[field]
-                return field.upper(), str(value)
-        return "RECORD", json.dumps(item, ensure_ascii=False)
+                return field.upper(), self._format_hook_value(value)
+        return "RECORD", self._format_hook_value(item)
 
     def _insert_event(self, parent: str, raw: str, item: dict) -> str:
         kind, summary = self._record_summary(item)
@@ -832,7 +915,7 @@ class F2Viewer:
         else:
             _raw, item = node["entries"][0]
             kind, summary = self._record_summary(item)
-            text = f"{self._record_time(item)} · {kind}\n\n{summary}\n\nRaw record:\n{json.dumps(item, ensure_ascii=False, indent=2)}"
+            text = f"{self._record_time(item)} · {kind}\n\n{summary}\n\nTelemetry fields:\n{self._human_record(item)}"
         self.details.configure(state="normal")
         self.details.delete("1.0", "end")
         self.details.insert("1.0", text)

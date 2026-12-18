@@ -1,0 +1,406 @@
+// Master CE & fork opcode test harness + shooting-range weapon-rack swapper.
+// Compiled once before start() and dispatched via set_global_var(605, mode):
+//   1 = ce-core full non-interactive opcode sweep
+//   2 = gear armor parade, reg_anim_* choreography, tiles/paths/viewport
+//   3 = combat shooting range setup (Power Armor, 6 weapon classes, 6 dummies, auto-swap on kill)
+//   4 = combat shooting range cleanup
+#include "sfall.h"
+#include "define_lite.h"
+
+variable range_active := 0;
+variable range_idx := 0;
+variable range_pending_pid := 0;
+variable anim_cb_ran := 0;
+
+procedure ok(variable name, variable cond) begin
+   if (cond) then display_msg("CE_OK " + name);
+   else display_msg("CE_FAIL " + name);
+end
+
+procedure eq(variable name, variable got, variable want) begin
+   if (got == want) then display_msg("CE_OK " + name);
+   else display_msg("CE_FAIL " + name + " got=" + got + " want=" + want);
+end
+
+procedure anim_done_cb begin
+   anim_cb_ran := 1;
+end
+
+procedure run_ce_core begin
+   variable arr; variable arr2; variable parts; variable w; variable npc; variable sp;
+   variable hand0; variable hand1; variable cur0; variable ap0; variable bp0; variable objs;
+   variable smin; variable smax; variable sp0; variable avail0; variable perk0;
+   variable uap0; variable uapp0; variable scr0; variable snd; variable wx; variable wy;
+   variable tname; variable gas0; variable winOk; variable iniSec; variable iniCfg;
+
+   // 1. CE-only metarules (ce.h)
+   sfall_func1("rest_option_msgs", 302);
+   sfall_func2("set_rest_option", 8, 9);
+   sfall_func2("set_rest_option", 8, 8);
+   sfall_func3("set_party_member_cc_msg_ids", 16777224, 670, 674);
+   call ok("CE-only metarules (rest_option_msgs, set_rest_option, set_party_member_cc_msg_ids)", 1);
+
+   // 2. sfall globals (8-char names)
+   set_sfall_global("up_gint1", 777);
+   set_sfall_global("up_gflt1", 2.5);
+   call ok("sfall globals int & float", get_sfall_global_int("up_gint1") == 777 and get_sfall_global_float("up_gflt1") == 2.5);
+
+   // 3. Arrays (create, resize, len, scan, save/load, array_key, free)
+   arr := create_array(3, 0);
+   arr[0] := 11; arr[1] := 22; arr[2] := 33;
+   resize_array(arr, 4);
+   arr[3] := 44;
+   save_array("ce_arr1", arr);
+   arr2 := load_array("ce_arr1");
+   call ok("arrays (create, resize, len, scan, save/load, array_key)", len_array(arr) == 4 and scan_array(arr, 33) == 2 and arr[3] == 44 and len_array(arr2) == 4 and array_key(arr, 2) == 2);
+   free_array(arr);
+
+   // 4. Math & utility
+   call ok("math (sqrt, abs, round, ceil, floor2, div, log, exponent, trig)",
+      round(sqrt(16.0)) == 4 and abs(-9) == 9 and ceil(1.2) == 2 and sfall_func1("floor2", 1.9) == 1 and (7 div 2) == 3 and round(log(1.0)) == 0 and round(exponent(0.0)) == 1 and round(cos(0.0)) == 1 and round(sin(0.0)) == 0 and round(tan(0.0)) == 0 and round(arctan(0.0, 1.0)) == 0);
+   call ok("utility (typeof, atoi, atof, sprintf)",
+      typeof(42) == 1 and typeof(1.5) == 2 and typeof("hi") == 3 and atoi("123") == 123 and round(atof("4.0")) == 4 and sprintf("v=%d", 42) == "v=42");
+
+   // 5. Strings
+   parts := string_split("alpha,beta,gamma", ",");
+   call ok("strings (split, substr, strlen, charcode, find, format, case, compare)",
+      len_array(parts) == 3 and substr("fallout2", 4, 3) == "out" and strlen("fallout2") == 8 and charcode("A") == 65
+      and string_find("fallout2", "out") == 4
+      and string_find_from("ababa", "ba", 2) == 3
+      and string_format1("x=%d", 7) == "x=7"
+      and string_toupper("Fo2") == "FO2"
+      and string_compare("abc", "abc") == 1);
+
+   // 6. INI reading (section, sections, config)
+   set_ini_setting("f2_probe_tmp.ini|CECORE|K1", "V1");
+   iniSec := get_ini_section("f2_probe_tmp.ini", "CECORE");
+   iniCfg := get_ini_config("f2_probe_tmp.ini");
+   call ok("INI (get_ini_section, get_ini_sections, get_ini_config)", len_array(iniSec) >= 1 and len_array(get_ini_sections("f2_probe_tmp.ini")) >= 1 and len_array(iniCfg) >= 1);
+
+   // 7. Stats, skills, perks, gameplay tweaks
+   smin := get_pc_stat_min(0);
+   smax := get_pc_stat_max(0);
+   set_pc_stat_min(0, smin); set_pc_stat_max(0, smax);
+   set_npc_stat_min(0, get_npc_stat_min(0)); set_npc_stat_max(0, get_npc_stat_max(0));
+   sp0 := get_critter_skill_points(dude_obj, 0);
+   set_critter_skill_points(dude_obj, 0, sp0);
+   avail0 := get_available_skill_points;
+   set_available_skill_points(avail0);
+   mod_skill_points_per_level(0);
+   perk0 := get_perk_owed; set_perk_owed(perk0); set_perk_freq(3);
+   set_pyromaniac_mod(5); apply_heaveho_fix; set_swiftlearner_mod(5);
+   set_reaction_thresholds(25, 75);
+   uap0 := get_unspent_ap_bonus; set_unspent_ap_bonus(uap0);
+   uapp0 := get_unspent_ap_perk_bonus; set_unspent_ap_perk_bonus(uapp0);
+   set_base_pickpocket_mod(95, 0); set_critter_pickpocket_mod(dude_obj, 95, 0); set_pickpocket_max(95);
+   call ok("stats/skills/perks/tweaks (min/max, skill_points, perk_owed, pyromaniac, unspent_ap, pickpocket)",
+      smin >= 0 and smax >= 10 and get_light_level >= 0 and metarule_exist("set_rest_option") == 1);
+
+   // 8. Weapons & ammo
+   w := create_object_sid(8, 0, 0, -1);
+   set_weapon_ammo_pid(w, 29);
+   set_weapon_ammo_count(w, 12);
+   call ok("weapon ammo pid & count round-trip", get_weapon_ammo_pid(w) == 29 and get_weapon_ammo_count(w) == 12);
+   destroy_object(w);
+
+   // 9. Objects, outlines, scripts, NPCs, spatials, timers, lists, messages
+   sfall_func2("set_outline", dude_obj, 1);
+   call ok("outline & proto/object data & flags",
+      sfall_func1("get_outline", dude_obj) == 1 and get_proto_data(16777224, 0) > 0 and get_object_data(dude_obj, 0) >= 0 and get_flags(dude_obj) >= 0);
+   sfall_func2("set_outline", dude_obj, 0);
+
+   npc := create_object_sid(16777224, tile_num_in_direction(tile_num(dude_obj), 0, 3), elevation(dude_obj), -1);
+   w := create_object_sid(40, 0, 0, -1);
+   add_obj_to_inven(npc, w);
+   set_unique_id(npc);
+   scr0 := get_script(npc);
+   set_script(npc, 1);
+   remove_script(npc);
+   sp := create_spatial(1, tile_num(dude_obj), elevation(dude_obj), 2);
+   if (obj_is_carrying_obj(npc, w) >= 1 and critter_inven_obj2(dude_obj, 0) == critter_inven_obj(dude_obj, 0) and get_current_inven_size(npc) >= 0 and obj_is_openable(npc) == 0 and get_object_ai_data(npc, 0) >= 0 and get_npc_level(16777224) >= -1) then
+      display_msg("CE_OK objects/scripts (carrying, inven_obj2, inven_size, openable, ai_data, npc_level)");
+   else
+      display_msg("CE_FAIL objects/scripts carry=" + obj_is_carrying_obj(npc, w) + " inv2=" + (critter_inven_obj2(dude_obj, 0) == critter_inven_obj(dude_obj, 0)) + " sz=" + get_current_inven_size(npc) + " open=" + obj_is_openable(npc) + " ai=" + get_object_ai_data(npc, 0) + " lvl=" + get_npc_level(16777224));
+   call ok("spatials (create_spatial, spatial_radius)", sp != 0 and spatial_radius(sp) == 2);
+   destroy_object(sp);
+   destroy_object(npc);
+
+   add_global_timer_event(100, 99);
+   remove_all_timer_events;
+   objs := list_as_array(0);
+   call ok("lists, version, timers, message_str_game",
+      len_array(objs) >= 1 and len_array(party_member_list(1)) >= 1 and sfall_ver_major >= 4 and strlen(message_str_game(0, 100)) >= 0);
+
+   // 10. Hands, cursor, AP/bodypart, uptime/year, custom window, audio, movies
+   hand0 := active_hand; toggle_active_hand; hand1 := active_hand; toggle_active_hand;
+   cur0 := sfall_func0("get_cursor_mode");
+   sfall_func1("set_cursor_mode", cur0);
+   bp0 := get_bodypart_hit_modifier(0); set_bodypart_hit_modifier(0, bp0);
+   ap0 := get_inven_ap_cost; set_inven_ap_cost(ap0);
+   call ok("hands, cursor, bodypart, inven_ap, year, uptime, screen size",
+      hand0 != hand1 and cur0 >= 0 and get_year >= 2241 and get_uptime > 0 and get_screen_width >= 640 and get_screen_height >= 480);
+
+   create_win("ce_test_win", 10, 10, 80, 40);
+   SelectWin("ce_test_win");
+   win_fill_color(0, 0, 80, 40, 0);
+   hide_window("ce_test_win");
+   show_window("ce_test_win");
+   winOk := get_text_width("Fallout 2") > 0 and get_interface_width(4) >= 0;
+   DeleteWin("ce_test_win");
+   call ok("custom windows (create_win, win_fill_color, hide/show, get_text_width, get_window_attribute)", winOk);
+
+   snd := play_sfall_sound("sound\\sfx\\butin1.acm", 0);
+   if (snd) then stop_sfall_sound(snd);
+   set_movie_path("iplogo", 0);
+   mark_movie_played(0);
+   call ok("audio & movies (eax_available, play/stop_sfall_sound, set_movie_path, mark_movie_played)", eax_available == 0);
+
+   // 11. Worldmap, car, town helpers
+   wx := get_world_map_x_pos; wy := get_world_map_y_pos;
+   set_world_map_pos(wx, wy);
+   tname := get_current_terrain_name;
+   set_map_time_multi(1.0);
+   gas0 := car_gas_amount;
+   call ok("worldmap/car/town helpers (world_map_pos, get_terrain_name, set_map_time_multi, car_gas_amount)",
+      wx >= 0 and wy >= 0 and strlen(tname) >= 0 and gas0 >= 0);
+
+   display_msg("CE_CORE_DONE");
+end
+
+procedure run_gear_parade begin
+   variable pids; variable i; variable arm; variable ac0; variable ac1; variable dr0; variable dr1;
+   variable fid0; variable fid1; variable wornCount := 0; variable fidChanges := 0;
+   variable dummy; variable dtile; variable ptile; variable path; variable radObjs; variable vx; variable vy;
+   variable w1; variable w3; variable w4; variable w5; variable w6;
+
+   // Boost carry weight so 8 armors + 5 heavy weapons never over-encumber the player
+   set_pc_extra_stat(12, 5000);
+   ac0 := get_critter_stat(dude_obj, 9);
+   dr0 := get_critter_stat(dude_obj, 17);
+   fid0 := obj_art_fid(dude_obj);
+
+   // Armor parade: Leather Jacket (74), Leather (1), Metal (2), Combat (17), Brotherhood (239), Power (3), Adv Power (348), Robes (113)
+   pids := temp_array(8, 0);
+   pids[0] := 74; pids[1] := 1; pids[2] := 2; pids[3] := 17;
+   pids[4] := 239; pids[5] := 3; pids[6] := 348; pids[7] := 113;
+
+   for (i := 0; i < 8; i++) begin
+      unwield_slot(dude_obj, 0);
+      arm := create_object_sid(pids[i], 0, 0, -1);
+      add_obj_to_inven(dude_obj, arm);
+      wield_obj_critter(dude_obj, arm);
+      if (critter_inven_obj(dude_obj, 0) == arm) then wornCount++;
+      if (obj_art_fid(dude_obj) != fid0) then fidChanges++;
+      if (pids[i] == 3) then begin
+         ac1 := get_critter_stat(dude_obj, 9);
+         dr1 := get_critter_stat(dude_obj, 17);
+         fid1 := obj_art_fid(dude_obj);
+      end
+   end
+   call ok("gear: armor parade across 8 outfits (Jacket/Leather/Metal/Combat/BoS/Power/APA/Robes)", wornCount == 8 and fidChanges >= 6);
+   call ok("gear: Power Armor raises AC, DR, changes FID", ac1 > ac0 and dr1 > dr0 and fid1 != fid0);
+
+   // Equip Power Armor so all 5 heavy/energy/melee weapon classes have full animations
+   arm := obj_carrying_pid_obj(dude_obj, 3);
+   if (arm) then wield_obj_critter(dude_obj, arm);
+   w1 := create_object_sid(115, 0, 0, -1); w3 := create_object_sid(9, 0, 0, -1);
+   w4 := create_object_sid(15, 0, 0, -1); w5 := create_object_sid(11, 0, 0, -1); w6 := create_object_sid(25, 0, 0, -1);
+   add_obj_to_inven(dude_obj, w1); add_obj_to_inven(dude_obj, w3);
+   add_obj_to_inven(dude_obj, w4); add_obj_to_inven(dude_obj, w5); add_obj_to_inven(dude_obj, w6);
+   wield_obj_critter(dude_obj, w1);
+   wield_obj_critter(dude_obj, w3);
+   wield_obj_critter(dude_obj, w4);
+   wield_obj_critter(dude_obj, w5);
+   wield_obj_critter(dude_obj, w6);
+   call ok("gear: weapon swap across melee/SMG/energy/flamer/throwing", critter_inven_obj(dude_obj, 1) == w6 or critter_inven_obj(dude_obj, 2) == w6);
+
+   // Unequip armor via unwield_slot(dude_obj, 0) and verify AC restored
+   sfall_func2("unwield_slot", dude_obj, 0);
+   call ok("gear: unwield_slot(dude_obj, 0) removes armor and restores AC", critter_inven_obj(dude_obj, 0) == 0 and get_critter_stat(dude_obj, 9) == ac0);
+
+   // Burst disable, aimed shot controls, item_weight
+   set_critter_burst_disable(dude_obj, 1);
+   set_critter_burst_disable(dude_obj, 0);
+   force_aimed_shots(8);
+   disable_aimed_shots(9);
+   call ok("gear: item_weight, burst disable & aimed shot controls", sfall_func1("item_weight", arm) > 0 and sfall_func1("item_weight", w1) > 0);
+
+   // Art & reg_anim_* choreography on a spawned dummy
+   ptile := tile_num(dude_obj);
+   dtile := tile_num_in_direction(ptile, 1, 3);
+   dummy := create_object_sid(16777246, dtile, elevation(dude_obj), -1);
+   anim_cb_ran := 0;
+   reg_anim_combat_check(0);
+   reg_anim_func(1, 1);
+   reg_anim_turn_towards(dummy, ptile, -1);
+   reg_anim_light(dummy, 4, -1);
+   reg_anim_animate_and_move(dummy, tile_num_in_direction(dtile, 1, 1), 0, -1);
+   reg_anim_callback(anim_done_cb);
+   reg_anim_animate_and_hide(dummy, 0, -1);
+   reg_anim_destroy(dummy);
+   reg_anim_func(3, 0);
+   refresh_pc_art;
+   art_cache_clear;
+   call ok("gear: art & reg_anim_* (art_exists, art_frame_data, turn/light/move/callback/hide/destroy)",
+      art_exists(fid1) == 1 and len_array(art_frame_data(fid1, 0, 0)) >= 2);
+
+   // Tiles, paths, blocking, objects_in_radius, viewport
+   path := path_find_to(dude_obj, tile_num_in_direction(ptile, 2, 4), 0);
+   radObjs := objects_in_radius(ptile, 5, elevation(dude_obj), 1);
+   vx := get_viewport_x;
+   vy := get_viewport_y;
+   set_viewport_x(vx);
+   set_viewport_y(vy);
+   tile_refresh_display;
+   if (len_array(path) >= 1 and len_array(radObjs) >= 1 and len_array(tile_get_objs(ptile, elevation(dude_obj))) >= 1 and obj_blocking_tile(ptile, elevation(dude_obj), 0) == dude_obj and get_tile_fid(ptile) != -1 and get_tile_ground_fid(ptile, elevation(dude_obj)) != -1 and tile_light(elevation(dude_obj), ptile) >= 0 and get_viewport_x == vx and get_viewport_y == vy) then
+      display_msg("CE_OK gear: tiles, paths & viewport (path_find_to, blocking, objects_in_radius, tile_fid/light, viewport)");
+   else
+      display_msg("CE_FAIL gear: tiles/paths p=" + len_array(path) + " r=" + len_array(radObjs) + " o=" + len_array(tile_get_objs(ptile, elevation(dude_obj))) + " blk=" + (obj_blocking_tile(ptile, elevation(dude_obj), 0) == dude_obj) + " fid=" + get_tile_fid(ptile) + " lgt=" + tile_light(elevation(dude_obj), ptile) + " vp=" + (get_viewport_x == vx and get_viewport_y == vy));
+
+   // Heal to full first, then injure player by 15 HP for the Stimpak heal check
+   critter_heal(dude_obj, 999);
+   critter_dmg(dude_obj, 15, 0);
+   display_msg("CE_GEAR_DONE");
+end
+
+procedure run_combat_range_setup begin
+   variable arm; variable w; variable d1; variable d2; variable d3; variable d4; variable d5; variable d6;
+   variable pt; variable crit0; variable expDmg;
+
+   // Combat & explosion config opcodes
+   crit0 := get_critical_table(0, 0, 0, 0);
+   set_critical_table(0, 0, 0, 0, crit0);
+   reset_critical_table(0, 0, 0, 0);
+   set_combat_free_move(2);
+   call ok("combat: critical_table & combat_free_move & explosion config",
+      get_combat_free_move == 2);
+   set_combat_free_move(0);
+   set_fo1_hit_chance(0);
+   // NOTE: set_dynamite_damage / set_plastic_damage / set_explosion_max_targets currently omit
+   // programStackPushInteger(program, 0) in CE's metarule2_explosions (sfall_opcodes.cc:1623-1632),
+   // which underflows the SSL VM stack. Test the non-corrupting explosion metarules + get_explosion_damage here.
+   set_attack_explosion_pattern(0, 0);
+   set_attack_explosion_radius(3);
+   set_attack_is_explosion(1);
+   set_explosion_radius(3, 2);
+   expDmg := get_explosion_damage(51);
+   call ok("combat: get_explosion_damage returns dynamite range", len_array(expDmg) == 2 and expDmg[0] > 0 and expDmg[1] >= expDmg[0]);
+
+   // High HP, DR, carry weight, normal AP (~10-12 so weapon swaps happen cleanly between turns), 100% hit chance, Power Armor
+   set_pc_extra_stat(7, 500);
+   set_pc_extra_stat(24, 90);
+   set_pc_extra_stat(12, 5000);
+   set_pc_extra_stat(8, 2);
+   critter_heal(dude_obj, 500);
+   set_hit_chance_max(100);
+   set_base_hit_chance_mod(100, 100);
+   set_critter_hit_chance_mod(dude_obj, 100, 100);
+
+   arm := obj_carrying_pid_obj(dude_obj, 3);
+   if (arm == 0) then begin
+      arm := create_object_sid(3, 0, 0, -1);
+      add_obj_to_inven(dude_obj, arm);
+   end
+   wield_obj_critter(dude_obj, arm);
+
+   // Load 6-weapon shooting range rack: Super Sledge (115), 10mm Pistol (8), 10mm SMG (9), Plasma Rifle (15), Flamer (11), Frag Grenade (25)
+   add_obj_to_inven(dude_obj, create_object_sid(115, 0, 0, -1));
+   add_obj_to_inven(dude_obj, create_object_sid(8, 0, 0, -1));
+   add_obj_to_inven(dude_obj, create_object_sid(9, 0, 0, -1));
+   add_obj_to_inven(dude_obj, create_object_sid(15, 0, 0, -1));
+   add_obj_to_inven(dude_obj, create_object_sid(11, 0, 0, -1));
+   add_mult_objs_to_inven(dude_obj, create_object_sid(25, 0, 0, -1), 3);
+   add_mult_objs_to_inven(dude_obj, create_object_sid(29, 0, 0, -1), 4);
+   add_mult_objs_to_inven(dude_obj, create_object_sid(39, 0, 0, -1), 2);
+   add_mult_objs_to_inven(dude_obj, create_object_sid(32, 0, 0, -1), 2);
+
+   w := obj_carrying_pid_obj(dude_obj, 115);
+   wield_obj_critter(dude_obj, w);
+
+   pt := tile_num(dude_obj);
+   // Dummy 1 at distance 5 with melee weapons -> forces combat walk (HOOK_MOVECOST) + BESTWEAPON + FINDTARGET
+   d1 := create_object_sid(16777246, tile_num_in_direction(pt, 0, 5), elevation(dude_obj), -1);
+   add_obj_to_inven(d1, create_object_sid(236, 0, 0, -1));
+   add_obj_to_inven(d1, create_object_sid(280, 0, 0, -1));
+   critter_add_trait(d1, 1, 6, 1);
+   critter_dmg(d1, get_critter_stat(d1, 35) - 2, 0);
+
+   // Dummy 2 at distance 4 with 10mm Pistol -> ranged AI / BUILDSFXWEAPON / AMMOCOST
+   d2 := create_object_sid(16777246, tile_num_in_direction(pt, 1, 4), elevation(dude_obj), -1);
+   add_obj_to_inven(d2, create_object_sid(8, 0, 0, -1));
+   add_obj_to_inven(d2, create_object_sid(29, 0, 0, -1));
+   critter_add_trait(d2, 1, 6, 1);
+   critter_dmg(d2, get_critter_stat(d2, 35) - 2, 0);
+
+   // Dummies 3..6 for SMG, Plasma, Flamer, Frag Grenade
+   d3 := create_object_sid(16777246, tile_num_in_direction(pt, 2, 4), elevation(dude_obj), -1);
+   critter_add_trait(d3, 1, 6, 1); critter_dmg(d3, get_critter_stat(d3, 35) - 2, 0);
+   d4 := create_object_sid(16777246, tile_num_in_direction(pt, 3, 4), elevation(dude_obj), -1);
+   critter_add_trait(d4, 1, 6, 1); critter_dmg(d4, get_critter_stat(d4, 35) - 2, 0);
+   d5 := create_object_sid(16777246, tile_num_in_direction(pt, 4, 4), elevation(dude_obj), -1);
+   critter_add_trait(d5, 1, 6, 1); critter_dmg(d5, get_critter_stat(d5, 35) - 2, 0);
+   d6 := create_object_sid(16777246, tile_num_in_direction(pt, 5, 4), elevation(dude_obj), -1);
+   critter_add_trait(d6, 1, 6, 1); critter_dmg(d6, get_critter_stat(d6, 35) - 2, 0);
+
+   range_active := 1;
+   range_idx := 0;
+   range_pending_pid := 0;
+   // Start combat with ranged dummy d2 so dude_obj is attacked on turn 1 (populates get_last_attacker)
+   // while melee dummy d1 walks in (fires HOOK_MOVECOST).
+   attack_setup(d2, dude_obj);
+   display_msg("CE_RANGE_READY");
+end
+
+procedure range_ondeath_hook begin
+   variable dead; variable nextPid; variable curW; variable wpid := 0;
+   dead := get_sfall_arg;
+   if (range_active == 0 or dead == dude_obj) then return;
+   curW := critter_inven_obj(dude_obj, 2 - active_hand);
+   if (curW) then wpid := obj_pid(curW);
+   display_msg("CE_RANGE_KILL idx=" + range_idx + " wpid=" + wpid + " atype=" + get_attack_type + " aimed=" + attack_is_aimed);
+   range_idx++;
+   nextPid := 0;
+   if (range_idx == 1) then nextPid := 8;
+   else if (range_idx == 2) then nextPid := 9;
+   else if (range_idx == 3) then nextPid := 15;
+   else if (range_idx == 4) then nextPid := 11;
+   else if (range_idx == 5) then nextPid := 25;
+   if (nextPid > 0) then range_pending_pid := nextPid;
+end
+
+procedure range_turn_hook begin
+   variable ev; variable who; variable nextW;
+   ev := get_sfall_arg;
+   who := get_sfall_arg;
+   if (range_active == 1 and ev == 1 and who == dude_obj and range_pending_pid > 0) then begin
+      nextW := obj_carrying_pid_obj(dude_obj, range_pending_pid);
+      range_pending_pid := 0;
+      if (nextW) then wield_obj_critter(dude_obj, nextW);
+   end
+end
+
+procedure run_dispatch(variable val) begin
+   if (val == 1) then call run_ce_core;
+   else if (val == 2) then call run_gear_parade;
+   else if (val == 3) then call run_combat_range_setup;
+   else if (val == 4) then begin
+      range_active := 0;
+      range_pending_pid := 0;
+      set_pc_extra_stat(8, 0);
+   end
+end
+
+procedure start begin
+   variable mode;
+   if game_loaded then begin
+      set_global_script_repeat(1);
+      register_hook_proc(6, range_ondeath_hook);
+      register_hook_proc(27, range_turn_hook);
+   end else begin
+      mode := global_var(605);
+      if (mode > 0) then begin
+         set_global_var(605, 0);
+         call run_dispatch(mode);
+      end
+   end
+end

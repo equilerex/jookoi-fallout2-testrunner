@@ -30,7 +30,7 @@ export const install = (name: string, source: string) => {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(path.join(build, `${name}.ssl`), source);
   try {
-    execFileSync(path.resolve(root, config.compiler), ['-q', ...(config.headers ? [`-I${path.resolve(root, config.headers)}`] : []), `${name}.ssl`, '-o', `${name}.int`], { cwd: build, stdio: 'pipe', windowsHide: true });
+    execFileSync(path.resolve(root, config.compiler), ['-p', '-q', ...(config.headers ? [`-I${path.resolve(root, config.headers)}`] : []), `${name}.ssl`, '-o', `${name}.int`], { cwd: build, stdio: 'pipe', windowsHide: true });
   } catch (error: any) {
     throw new Error(`${name} does not compile: ${error.stdout}`);
   }
