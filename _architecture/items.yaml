@@ -225,7 +225,11 @@ items:
     body: |-
       Feed is columns (`FEED_COLUMNS`, `_record_cells` in `tools/f2-viewer.py`); structured `event`/`hook` records now decoded and grouped like log hook traces. Manual control without a live game starts session `manual` (last run folder+map, or vanilla). Viewer commands put the session on hold (`hold on|off` in `tools/f2.ts`): no timeout kill, no auto-stop.
       Checked: columns over 174k recorded rows; live vanilla start + key + forced timeout survived. Not live-tested: "Last run" launch, auto-stop refusal after `run`/`crawl`, GUI looked at by eye.
+
+      Also: run label is first record line (start --label / F2_RUN_LABEL), viewer shows it. probe-lib install() replaces its own leftover scripts from killed probe runs; rng wait type fixed to seed_rng. test:ce 2026-12-18: 210 pass, 3 fail (range SPECIAL readback, Combat Shotgun secondary; range tests were being edited concurrently), 8 unseen.
+
+      Manual mode: OBSERVE/MANUAL toggle in viewer, `manual on|off` in f2.ts, engine `control` command (fork commit 57cfc49f + follow-up). Manual refuses test commands (exit 75), which interrupts run/crawl/probes. Viewer has test picker and spawn row. Live-checked: toggle, refusal, spawn, crawl interrupt. Not checked: real mouse/keyboard in the game window (needs a person), test picker from GUI.
     ts_created: 2026-12-18T16:28:43Z
     ts_started: 2026-12-18T16:28:43Z
     ts_done: 2026-12-18T16:28:43Z
-    ts_touched: 2026-12-18T16:28:43Z
+    ts_touched: 2026-12-18T16:51:50Z

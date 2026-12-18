@@ -19,6 +19,8 @@ export const f2 = (...args: string[]) => {
   try {
     return execFileSync(process.execPath, [path.join(root, 'tools/f2.ts'), ...args], { cwd: root, encoding: 'utf8', windowsHide: true, stdio: 'pipe' });
   } catch (error: any) {
+    // Exit 75: a person took over the game. Stop the probe, its cleanup still runs.
+    if (error.status === 75) throw new Error('interrupted: manual takeover');
     return `${error.stdout ?? ''}${error.stderr ?? ''}`;
   }
 };
@@ -70,6 +72,11 @@ export const report = (what: string, also = /(?!)/) => {
 
 export const stop = () => {
   if (!record) return;
-  f2('stop');
+  // In manual mode the stop is refused. The files still have to go.
+  try {
+    f2('stop');
+  } catch (error) {
+    console.error((error as Error).message);
+  }
   for (const file of installed) fs.rmSync(file, { force: true });
 };

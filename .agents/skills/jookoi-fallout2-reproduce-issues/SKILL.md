@@ -48,7 +48,7 @@ Read the indexed stat definitions before changing stats. Fallout 2 uses `STAT_ma
 
 Damage can trigger a hit-flinch animation that interrupts the next field click. In automated scenarios, finish and verify field movement before applying damage, or wait for the flinch to end before clicking.
 
-For isolated weapon hit tests, cap the player's SPECIAL stats at 10 and set the hit-chance ceiling/modifiers to 100. Read back Perception, Agility, and Luck before firing so a miss is not mistaken for a weapon-mode failure.
+For isolated weapon hit tests, cap the player's SPECIAL stats at 10, relevant weapon skills at 300, and the hit-chance ceiling/modifiers at 100. Read back Perception, Agility, Luck, and weapon skills before firing so a miss is not mistaken for a weapon-mode failure.
 
 ## Specs
 

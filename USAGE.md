@@ -392,3 +392,11 @@ Plan and order: `_architecture/plans/2026-12-16-in-game-test-runner.md`.
 ## Manual control hold
 
 `node tools/f2.ts hold on|off` (viewer manual controls turn it on) stops the runner from ending a session by itself: no kill on timeout or hang, no automatic stop after `run` or `crawl`. `stop` still works. `status` shows `held`. See [docs/desktop-helper.md](docs/desktop-helper.md).
+
+## Run labels
+
+The first line of `session.jsonl` names the run: `start --label TEXT`, else `F2_RUN_LABEL`, else the session id. `run` uses `spec: <name>`, `npm run test:ce` uses `test:ce`, viewer starts use `manual`. The viewer lists sessions by this label and start time.
+
+## Manual mode
+
+`node tools/f2.ts manual on|off --session ID`: real mouse and keyboard work, speed 100, the session is held, and every command from a test is refused (`interrupted: manual takeover`, exit 75). That ends a running `run`, `crawl` or probe. `stop --force yes` ends the session while it is on. Needs the fork engine with the `control` command.

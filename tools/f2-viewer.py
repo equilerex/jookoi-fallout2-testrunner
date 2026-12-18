@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 
 VIEWER_IPC_PORT = 43821
 MANUAL_SESSION = "manual"
+SUITE_TEST = "test:ce (fork probe suite)"
 LAUNCH_LAST, LAUNCH_VANILLA = "Last run (folder and map)", "Vanilla"
 HOOK_NAMES = {
     0: "TOHIT", 1: "AFTERHITROLL", 2: "CALCAPCOST", 3: "DEATHANIM1", 4: "DEATHANIM2",
@@ -295,6 +296,12 @@ class F2Viewer:
         self.launch_choice = tk.StringVar(value=LAUNCH_LAST)
         self._starting = False
         self._after_start: list = []
+        self.mode = tk.StringVar(value="observe")
+        self.test_choice = tk.StringVar()
+        self.spawn_kind = tk.StringVar(value="Item")
+        self.spawn_name = tk.StringVar()
+        self.spawn_count = tk.StringVar(value="1")
+        self.spawnable: dict[str, int] = {}
 
         self._apply_theme()
         self._build_ui()
@@ -381,6 +388,16 @@ class F2Viewer:
         workspace.bind("<Return>", lambda _event: (self._load_pid_catalog(), self.refresh_sessions()))
         ttk.Button(header, text="Browse…", command=self.choose_workspace).grid(row=1, column=2, padx=(px(6), 0), pady=(px(6), 0))
         ttk.Button(header, text="Refresh", command=self.refresh_sessions).grid(row=1, column=3, padx=(px(6), 0), pady=(px(6), 0))
+
+        mode_row = ttk.Frame(self.root, style="Plate.TFrame", padding=(px(10), 0, px(10), px(8)))
+        mode_row.pack(fill="x")
+        for label, value in (("OBSERVE", "observe"), ("MANUAL", "manual")):
+            tk.Radiobutton(mode_row, text=label, value=value, variable=self.mode, indicatoron=False, command=self.mode_requested,
+                           font=("Tahoma", 11, "bold"), width=12, pady=px(4), borderwidth=0, highlightthickness=1, highlightbackground=AMBER_EDGE,
+                           background=RAISED, foreground=DIM, selectcolor=AMBER, activebackground=BLUE_FILL, activeforeground=BLUE, cursor="hand2").pack(side="left")
+        self.mode_label = ttk.Label(mode_row, style="Plate.TLabel")
+        self.mode_label.pack(side="left", padx=(px(12), 0))
+        self._show_mode("observe")
 
         # Bottom parts are packed before the feed so a small window shrinks the feed only.
         ttk.Label(self.root, textvariable=self.status_text, style="Status.TLabel", anchor="w").pack(side="bottom", fill="x")
@@ -489,7 +506,28 @@ class F2Viewer:
         ttk.Label(launch_row, text="Game", width=7).pack(side="left")
         ttk.Combobox(launch_row, textvariable=self.launch_choice, state="readonly", width=26, values=(LAUNCH_LAST, LAUNCH_VANILLA), font=UI_FONT).pack(side="left")
         ttk.Button(launch_row, text="Start game", command=self.start_requested).pack(side="left", padx=(px(6), 0))
-        ttk.Label(launch_row, text="Manual control keeps the session alive: no timeout kill, no automatic stop.").pack(side="left", padx=(px(12), 0))
+        ttk.Button(launch_row, text="Stop game", command=self.stop_game).pack(side="left", padx=(px(6), 0))
+
+        test_row = ttk.Frame(body)
+        test_row.pack(fill="x", pady=(px(6), 0))
+        ttk.Label(test_row, text="Test", width=7).pack(side="left")
+        ttk.Button(test_row, text="Run test", command=self.run_test).pack(side="right", padx=(px(6), 0))
+        self.test_box = ttk.Combobox(test_row, textvariable=self.test_choice, state="readonly", font=UI_FONT, postcommand=self._load_tests)
+        self.test_box.pack(side="left", fill="x", expand=True)
+        self._load_tests()
+
+        spawn_row = ttk.Frame(body)
+        spawn_row.pack(fill="x", pady=(px(6), 0))
+        ttk.Label(spawn_row, text="Spawn", width=7).pack(side="left")
+        kind_box = ttk.Combobox(spawn_row, textvariable=self.spawn_kind, state="readonly", width=8, values=("Item", "Enemy"), font=UI_FONT)
+        kind_box.pack(side="left")
+        kind_box.bind("<<ComboboxSelected>>", lambda _event: self._load_spawnable())
+        ttk.Button(spawn_row, text="Spawn", command=self.spawn).pack(side="right", padx=(px(6), 0))
+        ttk.Entry(spawn_row, textvariable=self.spawn_count, width=5, font=UI_FONT).pack(side="right", padx=(px(6), 0))
+        ttk.Label(spawn_row, text="Count").pack(side="right", padx=(px(6), 0))
+        self.spawn_box = ttk.Combobox(spawn_row, textvariable=self.spawn_name, state="readonly", font=UI_FONT)
+        self.spawn_box.pack(side="left", fill="x", expand=True, padx=(px(6), 0))
+        self._load_spawnable()
 
         key_row = ttk.Frame(body)
         key_row.pack(fill="x", pady=(px(6), 0))
@@ -503,6 +541,94 @@ class F2Viewer:
 
         self.result_label = self._text_box(body, 3)
         self.result_label.pack(fill="x", pady=(px(6), 0))
+
+    def _show_mode(self, mode: str) -> None:
+        self.mode.set(mode)
+        self.mode_label.configure(text="You play: use the game window directly. Tests are refused." if mode == "manual" else "Watching. Tests and agents drive the game.")
+
+    def mode_requested(self) -> None:
+        wanted = self.mode.get()
+        if not self._use_live_session():
+            if wanted == "manual":
+                self.start_game(lambda: self.set_manual(True))
+            return
+        self.set_manual(wanted == "manual")
+
+    def set_manual(self, on: bool) -> None:
+        self._show_mode("manual" if on else "observe")
+        self.send_request({"command": "manual", "arguments": ["on" if on else "off"], "options": {}})
+
+    def stop_game(self) -> None:
+        if self._use_live_session():
+            self.send_request({"command": "stop", "arguments": [], "options": {}})
+
+    def _load_tests(self) -> None:
+        folder = Path(self.workspace.get()).expanduser() / "specs"
+        tests = [SUITE_TEST] + sorted(f"specs/{spec.name}" for spec in folder.glob("*.json"))
+        self.test_box.configure(values=tests)
+        if self.test_choice.get() not in tests:
+            self.test_choice.set(tests[0])
+
+    def run_test(self) -> None:
+        workspace = Path(self.workspace.get()).expanduser()
+        test = self.test_choice.get()
+        if test == SUITE_TEST:
+            command = ["node", "tools/run-fork-probes.ts", "--no-build"]
+        else:
+            game = self._launch_arguments()
+            if "--map" in game:  # the spec says where it starts
+                del game[game.index("--map"):game.index("--map") + 2]
+            command = ["node", "tools/f2.ts", "run", test, "--session", MANUAL_SESSION, "--keep", "yes", *game]
+        self._show_mode("observe")
+        self._set_output("Running " + test + "… press MANUAL to interrupt and take over.")
+        session = dict(self.session) if self._use_live_session() else None
+
+        def work() -> None:
+            try:
+                if session:
+                    self._post(session, {"command": "manual", "arguments": ["off"], "options": {"manual": "yes"}})
+                done = subprocess.run(command, cwd=workspace, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                output = (done.stdout + done.stderr).strip()
+                if "manual takeover" in output:
+                    self.worker_results.put((True, f"{test}: interrupted, you have the game.", "test"))
+                else:
+                    self.worker_results.put((done.returncode == 0, output[-4000:], "test"))
+            except (OSError, URLError, ValueError) as exc:
+                self.worker_results.put((False, str(exc), "test"))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _load_spawnable(self) -> None:
+        catalog_file = Path(self.workspace.get()).expanduser() / "tools" / "f2-vanilla-catalog.json"
+        try:
+            catalog = json.loads(catalog_file.read_text(encoding="utf-8"))
+            if self.spawn_kind.get() == "Item":
+                self.spawnable = {f"{item['name']} ({item['pid']})": int(item["pid"]) for item in catalog["items"]}
+            else:
+                self.spawnable = {f"{critter['name']} ({critter['proto']})": 16777216 + int(critter["proto"]) for critter in catalog["critters"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            self.spawnable = {}
+        names = sorted(self.spawnable)
+        self.spawn_box.configure(values=names)
+        self.spawn_name.set(names[0] if names else "")
+
+    def spawn(self) -> None:
+        pid = self.spawnable.get(self.spawn_name.get())
+        count = self.spawn_count.get().strip()
+        if pid is None or not count.isdigit() or not 0 < int(count) <= 999:
+            messagebox.showinfo("Spawn", "Pick a name and a count from 1 to 999.")
+            return
+        if self.spawn_kind.get() == "Item":
+            setup = {"items": [[pid, int(count)]]}
+        else:
+            # A few hexes away, on another team than the player.
+            script = []
+            for index in range(min(int(count), 6)):
+                script += [f"item := create_object_sid({pid}, tile_num_in_direction(tile_num(dude_obj), {index}, 4), elevation(dude_obj), -1);",
+                           "critter_add_trait(item, 1, 6, 1);"]
+            setup = {"script": script}
+        self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps(setup)}})
 
     def choose_workspace(self) -> None:
         folder = filedialog.askdirectory(initialdir=self.workspace.get() or str(Path.cwd()))
@@ -562,8 +688,8 @@ class F2Viewer:
             if not entry.get("offline") and (not metadata or self._record_has_game_exit(record)):
                 state = data["status"] = "ended"
             entry["session"], entry["metadata"] = data, metadata
-            sid = data.get("sessionId")
-            name = f"{sid} · {record.parent.name}" if sid else f"{record.parent.name} / {record.name}"
+            label = self._run_label(record) or data.get("sessionId") or record.name
+            name = f"{label} · {record.parent.name}"
             found.append((f"{name} · {state}", record))
         found.sort(key=lambda item: (item[1].parent.name, str(item[1])), reverse=True)
         self._found_sessions = found
@@ -585,6 +711,16 @@ class F2Viewer:
             index = 0
         self.session_choice.set(labels[index])
         self._use_session(records[index])
+
+    @staticmethod
+    def _run_label(record: Path) -> str:
+        """The runner writes the run's name as the first line. Older records have none."""
+        try:
+            with record.open(encoding="utf-8", errors="replace") as stream:
+                run = json.loads(stream.readline(4096)).get("run")
+            return str(run["label"]) if run else ""
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return ""
 
     @staticmethod
     def _record_has_game_exit(record: Path) -> bool:
@@ -615,6 +751,7 @@ class F2Viewer:
         live = not entry.get("offline")
         self.session = entry["session"] if live else None
         self.session_metadata_path = entry["metadata"]
+        self._show_mode("manual" if self.session and self.session.get("manual") and self.session.get("status") != "ended" else "observe")
         if not self.record_path or self.record_path.resolve() != record.resolve():
             self.set_record(record)
 
@@ -749,7 +886,7 @@ class F2Viewer:
                 return f"HOOK {hook['name']}"
             kind = str(received.get("type", "record"))
             return f"event: {received.get('name', 'event')}" if kind == "event" else kind
-        for key in ("type", "event", "heartbeat", "sent", "intent", "received", "warning", "exit", "patched", "checkpoint", "hang", "unreadable"):
+        for key in ("type", "event", "run", "heartbeat", "sent", "intent", "received", "warning", "exit", "patched", "checkpoint", "hang", "unreadable"):
             if key in item:
                 value = item[key]
                 if key == "type" and isinstance(value, str):
@@ -1089,6 +1226,9 @@ class F2Viewer:
         if isinstance(item.get("suite"), dict):
             suite = item["suite"]
             return {"kind": "SUITE", "source": suite.get("stage", ""), "result": suite.get("state", ""), "description": " · ".join(f"{suite.get(key, 0)} {key}" for key in ("passed", "failed", "unseen"))}
+        if isinstance(item.get("run"), dict):
+            run = item["run"]
+            return {"kind": "RUN", "source": run.get("label", ""), "description": self._fields_text(run, ("label",))}
         for field in ("warning", "patched", "checkpoint", "hang", "exit", "unreadable"):
             if field in item:
                 return {"kind": field.upper(), "description": self._format_hook_value(item[field])}
@@ -1404,7 +1544,7 @@ class F2Viewer:
             return
         self._starting = True
         workspace = Path(self.workspace.get()).expanduser()
-        command = ["node", str(workspace / "tools" / "f2.ts"), "start", "--session", MANUAL_SESSION, "--viewer", "no", *self._launch_arguments()]
+        command = ["node", str(workspace / "tools" / "f2.ts"), "start", "--session", MANUAL_SESSION, "--label", "manual", "--viewer", "no", *self._launch_arguments()]
         self._set_output("Starting game… " + " ".join(command[3:]))
 
         def work() -> None:
@@ -1461,23 +1601,32 @@ class F2Viewer:
         session = dict(self.session)
         # Tells the runner a person is using the session, so it stops ending it on its own.
         payload = {**payload, "options": {**payload["options"], "manual": "yes"}}
+        # Acting on the game is a takeover: switch first, so a running test stops.
+        take_over = payload["command"] in ("key", "click", "setup") and self.mode.get() != "manual"
+        if take_over:
+            self._show_mode("manual")
         self._set_output(f"Sending {payload['command']}…")
 
         def work() -> None:
             try:
-                request = Request(
-                    f"http://127.0.0.1:{session['port']}/",
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={"Content-Type": "application/json", "x-f2-token": session["token"]},
-                    method="POST",
-                )
-                with urlopen(request, timeout=30) as response:
-                    result = json.loads(response.read().decode("utf-8"))
-                self.worker_results.put((True, result, payload["command"]))
+                if take_over:
+                    self._post(session, {"command": "manual", "arguments": ["on"], "options": {"manual": "yes"}})
+                self.worker_results.put((True, self._post(session, payload), payload["command"]))
             except (OSError, URLError, ValueError) as exc:
                 self.worker_results.put((False, str(exc), payload["command"]))
 
         threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def _post(session: dict, payload: dict) -> dict:
+        request = Request(
+            f"http://127.0.0.1:{session['port']}/",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "x-f2-token": session["token"]},
+            method="POST",
+        )
+        with urlopen(request, timeout=40) as response:
+            return json.loads(response.read().decode("utf-8"))
 
     def _set_output(self, text: str) -> None:
         self.result_label.configure(state="normal")

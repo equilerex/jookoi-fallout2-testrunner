@@ -310,8 +310,16 @@ procedure run_combat_range_setup begin
    set_critter_stat(dude_obj, 4, 10);
    set_critter_stat(dude_obj, 5, 10);
    set_critter_stat(dude_obj, 6, 10);
+   // Cap every weapon skill so fixture misses do not come from low skill values.
+   set_skill_max(300);
+   set_critter_skill_points(dude_obj, SKILL_SMALL_GUNS, 300);
+   set_critter_skill_points(dude_obj, SKILL_BIG_GUNS, 300);
+   set_critter_skill_points(dude_obj, SKILL_ENERGY_WEAPONS, 300);
+   set_critter_skill_points(dude_obj, SKILL_MELEE, 300);
+   set_critter_skill_points(dude_obj, SKILL_THROWING, 300);
    display_msg("CE_RANGE_AP " + get_critter_stat(dude_obj, 8));
    display_msg("CE_RANGE_SPECIAL " + get_critter_stat(dude_obj, 1) + "/" + get_critter_stat(dude_obj, 5) + "/" + get_critter_stat(dude_obj, 6));
+   display_msg("CE_RANGE_SKILLS " + get_critter_skill_points(dude_obj, SKILL_SMALL_GUNS) + "/" + get_critter_skill_points(dude_obj, SKILL_BIG_GUNS) + "/" + get_critter_skill_points(dude_obj, SKILL_ENERGY_WEAPONS) + "/" + get_critter_skill_points(dude_obj, SKILL_MELEE) + "/" + get_critter_skill_points(dude_obj, SKILL_THROWING));
    set_hit_chance_max(100);
    set_base_hit_chance_mod(100, 100);
    set_critter_hit_chance_mod(dude_obj, 100, 100);

@@ -41,9 +41,12 @@ const help = `node tools/f2.ts <command>
                        chaos monkey over several maps. Verbs: talk use items heal walk maps fight, skills sneak lockpick
                        steal traps firstaid doctor science repair. Default talk use items walk maps. Report: crawl.report.json
   hold on|off          manual control: no timeout kill and no automatic stop. The viewer turns it on
+  manual on|off        a person plays: real mouse and keyboard work, speed 100, commands from tests are refused
+                       (that interrupts any running run, crawl or probe). "stop --force yes" ends it anyway
   stop
 
-start also takes --setup FILE.json and --speed PERCENT (100 to 1000, default
+start also takes --label TEXT (what this run is, shown in the viewer; default F2_RUN_LABEL or the session id),
+--setup FILE.json and --speed PERCENT (100 to 1000, default
 1000 or "speed" in f2.local.json; 100 for watching). The game always runs
 windowed in the background (windowed=1, --test-window=shown, never hidden or fullscreen).
 The desktop telemetry viewer opens by default after a session starts; use --viewer no to skip it.
@@ -84,6 +87,8 @@ const keyCodes: Record<string, number> = { f6: 320, f7: 321, space: 32, enter: 1
 const feedTypes = new Set(['monitor', 'float', 'popup', 'dialog', 'event', 'error', 'crash']);
 // Engine debug lines worth showing. The rest only goes to the session record.
 const issuePattern = /error|fatal|exception|can't find|cannot|could not|unable|invalid/i;
+const takeoverText = 'interrupted: manual takeover';
+const takeoverExit = 75;
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 type Message = { type: string; [field: string]: any };
@@ -226,6 +231,10 @@ async function serve(request: Request) {
   const recordFile = path.join(runDir, 'session.jsonl');
   const record = (entry: object) => fs.appendFileSync(recordFile, JSON.stringify({ time: new Date().toISOString(), ...entry }) + '\n');
 
+  // What this run is, so records can be told apart later.
+  const label = request.options.label ?? process.env.F2_RUN_LABEL ?? activeSessionId ?? 'unlabelled';
+  record({ run: { label, session: activeSessionId ?? 'default', profile: process.env.F2_PROFILE } });
+
   let agent: net.Socket | undefined;
   let game: ChildProcess | undefined;
   let screen = 'starting';
@@ -234,6 +243,9 @@ async function serve(request: Request) {
   // Manual control: a person is using this session, so the runner must not end it.
   let held = false;
   let hangReported = false;
+  let manual = false;
+  // Counts takeovers, so a command that was waiting on the game can tell it was interrupted.
+  let takeovers = 0;
   const hold = (on: boolean) => {
     if (held === on) return;
     held = on;
@@ -370,7 +382,9 @@ async function serve(request: Request) {
     return ended;
   };
   const reply = async (type: string, seconds = type === 'action-done' ? 32 : 3): Promise<Message> => {
+    const startedAt = takeovers;
     for (let attempt = 0; attempt < seconds * 20; attempt++) {
+      if (takeovers !== startedAt) throw new Error(takeoverText);
       const index = inbox.findIndex((message) => message.type === type);
       if (index >= 0) return inbox.splice(index, 1)[0];
       const errorIndex = feed.findIndex((message) => message.type === 'error');
@@ -382,7 +396,9 @@ async function serve(request: Request) {
     throw new Error(await failTimeout(`no "${type}" from the game in ${seconds} s (screen ${screen})`));
   };
   const reach = async (wanted: string, seconds = 8) => {
+    const startedAt = takeovers;
     for (let attempt = 0; attempt < seconds * 10 && screen !== wanted; attempt++) {
+      if (takeovers !== startedAt) throw new Error(takeoverText);
       if (ended) throw new Error(ended);
       await sleep(100);
     }
@@ -509,6 +525,26 @@ async function serve(request: Request) {
     return warnings.length ? { ...loaded, warnings } : loaded;
   };
 
+  const setManual = async (on: boolean) => {
+    if (on === manual) return { manual };
+    if (on) {
+      hold(true);
+      takeovers++;
+    }
+    manual = on;
+    record({ warning: on ? 'manual mode: a person is playing' : 'observation mode: tests may drive the game again' });
+    for (let i = inbox.length - 1; i >= 0; i--) if (inbox[i].type === 'action-done' || inbox[i].type === 'control') inbox.splice(i, 1);
+    send({ cmd: 'control', manual: on ? 1 : 0 });
+    send({ cmd: 'speed', percent: on ? 100 : speed });
+    writeSession('ready', { manual });
+    const startedAt = Date.now();
+    while (!inbox.some((message) => message.type === 'control')) {
+      if (Date.now() - startedAt > 3000) throw new Error('the engine did not answer: it is older than manual mode, restart the game');
+      await sleep(50);
+    }
+    return { manual };
+  };
+
   const run = async ({ command, arguments: values, options }: Request) => {
     switch (command) {
       case 'observe':
@@ -617,6 +653,8 @@ async function serve(request: Request) {
       case 'hold':
         hold(values[0] !== 'off');
         return { held };
+      case 'manual':
+        return setManual(values[0] !== 'off');
       case 'stop':
         // "auto" is the runner cleaning up after a run or crawl. A person's stop always works.
         return options.auto && held ? { stopped: false, kept: 'manual control, use "stop" to end it' } : { stopped: true };
@@ -685,17 +723,26 @@ async function serve(request: Request) {
       const request: Request = JSON.parse(body);
       // Takes effect at once, also while an earlier command is still waiting on the game.
       if (request.options.manual) hold(true);
-      // One command at a time, the game has one cursor.
-      queue = queue.then(async () => {
-        let answer: { ok: boolean; result?: any; error?: string };
-        try {
-          answer = { ok: true, result: await run(request) };
-        } catch (error) {
-          answer = { ok: false, error: (error as Error).message };
+      const handle = async () => {
+        let answer: { ok: boolean; result?: any; error?: string; takeover?: boolean };
+        // In manual mode only the person's own tools get through.
+        if (manual && !request.options.manual && !request.options.force && request.command !== 'manual' && request.command !== 'hold') {
+          answer = { ok: false, error: takeoverText, takeover: true };
+        } else {
+          try {
+            answer = { ok: true, result: await run(request) };
+          } catch (error) {
+            const message = (error as Error).message;
+            answer = { ok: false, error: message, takeover: message === takeoverText };
+          }
         }
         outgoing.end(JSON.stringify({ ...answer, feed: feed.splice(0), screen }));
         if (request.command === 'stop' && answer.result?.stopped !== false) shutdown();
-      });
+      };
+      // The switch must not wait behind the command it is meant to interrupt.
+      // Otherwise one command at a time, the game has one cursor.
+      if (request.command === 'manual') void handle();
+      else queue = queue.then(handle);
     });
   });
 
@@ -768,6 +815,8 @@ async function serve(request: Request) {
       writeDigest(runDir);
     } catch {}
     feed.push({ type: 'crash', text: ended });
+    // The process stays for reports, but it no longer counts as a running session.
+    writeSession('ended');
   });
 
   // A game stuck in a script loop stops sending heartbeats.
@@ -858,7 +907,8 @@ function isRunning(pid: number) {
 
 async function start(argv: string[], quiet = false) {
   const existing = readSession();
-  if (existing && isRunning(existing.pid)) {
+  if (existing?.status === 'ended' && isRunning(existing.pid)) process.kill(existing.pid);
+  else if (existing && isRunning(existing.pid)) {
     if (parse(argv).options.viewer !== 'no') launchViewer();
     throw new Error(
       `session "${existing.sessionId ?? 'default'}" is already running (pid ${existing.pid}); use "stop" or pass --session <new-id>`,
@@ -955,7 +1005,13 @@ async function ask(request: Request): Promise<Answer> {
     headers: { 'x-f2-token': session.token },
     body: JSON.stringify(request),
   });
-  return (await response.json()) as Answer;
+  const answer = (await response.json()) as Answer & { takeover?: boolean };
+  // A person took over: whatever was driving the game ends here.
+  if (answer.takeover) {
+    process.exitCode = takeoverExit;
+    throw new Error(takeoverText);
+  }
+  return answer;
 }
 
 const command: Ask = (name, values = [], options = {}) => ask({ command: name, arguments: values.map(String), options });
@@ -1009,7 +1065,7 @@ async function runSpecFile(request: Request) {
       const passed = ['speed', 'window', 'session', 'profile', 'game-dir', 'engine'].flatMap((name) =>
         request.options[name] ? [`--${name}`, request.options[name]] : [],
       );
-      await start(['start', ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...passed], true);
+      await start(['start', '--label', `spec: ${path.basename(file, '.json')}`, ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...passed], true);
     } else if (spec.start.checkpoint) {
       await must(command('load', [spec.start.checkpoint]));
     } else if (spec.start.map) {
@@ -1085,5 +1141,5 @@ try {
   }
 } catch (error) {
   console.error(`error: ${(error as Error).message}`);
-  process.exitCode = 1;
+  process.exitCode ||= 1;
 }

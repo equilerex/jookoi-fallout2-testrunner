@@ -930,7 +930,7 @@ try {
         const dObs2 = observeNow();
         const freshDoor2 = (dObs2?.objects ?? []).find((o: any) => o.tile === door.tile && Array.isArray(o.at)) ?? freshDoor;
         raw({ cmd: 'set_stat', stat: 6, value: 1 }, 'stat');
-        raw({ cmd: 'seed_rng', seed: 1337 }, 'rng');
+        raw({ cmd: 'seed_rng', seed: 1337 }, 'seed_rng');
         run(`variable objs; variable i; variable d; objs := tile_get_objs(${door.tile}, elevation(dude_obj)); for (i := 0; i < len_array(objs); i++) begin d := objs[i]; if (obj_type(d) == 2) then begin obj_close(d); obj_lock(d); end end`);
         for (let attempt = 0; attempt < 3; attempt++) {
           f2('key', '2');
@@ -1047,6 +1047,10 @@ try {
       .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_SPECIAL '))?.text;
     add('combat: Perception, Agility, and Luck are capped for hit reliability',
       specialReadback === 'CE_RANGE_SPECIAL 10/10/10', String(specialReadback ?? 'SPECIAL readback missing'));
+    const skillReadback = readRecord().slice(beforeCombat)
+      .find((message) => message?.type === 'monitor' && String(message.text ?? '').startsWith('CE_RANGE_SKILLS '))?.text;
+    add('combat: weapon skills are capped for hit reliability',
+      skillReadback === 'CE_RANGE_SKILLS 300/300/300/300/300', String(skillReadback ?? 'weapon skill readback missing'));
 
     const shotPlan = rangeWeapons.flatMap((weapon) => [
       { ...weapon, mode: 'primary' as const },

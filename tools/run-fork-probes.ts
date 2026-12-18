@@ -34,7 +34,7 @@ if (!argv.includes('--no-build')) {
   console.log('Build ok.');
 }
 
-const env = { F2_PROFILE: 'vanilla', ...process.env, F2_ENGINE_EXE: engineExe };
+const env = { F2_PROFILE: 'vanilla', F2_RUN_LABEL: 'test:ce', ...process.env, F2_ENGINE_EXE: engineExe };
 const keepOpen = argv.includes('--keep');
 const reuseSession = argv.includes('--reuse');
 
