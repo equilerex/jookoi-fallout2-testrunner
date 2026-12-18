@@ -2,11 +2,15 @@
 // Format: see USAGE.md and specs/.
 
 import { Player, StepFailed, refusal, skillValue, spendOfferedLevel, type Ask, type Leveling, type Skill, type TakenPerk } from './play.ts';
+import { DriverTimeoutError, ManualTakeoverError } from './driver.ts';
+import { diagnoseFailure } from './diagnostics.ts';
 
 export type Step = {
-  do: 'talk' | 'leave' | 'choose' | 'use' | 'walk' | 'exit' | 'travel' | 'goto' | 'key' | 'wait' | 'fight' | 'save' | 'load' | 'skill';
+  do: 'talk' | 'leave' | 'choose' | 'use' | 'walk' | 'exit' | 'travel' | 'goto' | 'key' | 'wait' | 'fight' | 'save' | 'load' | 'skill' | 'takeAll' | 'equip' | 'useItem' | 'throwItem' | 'switchHand' | 'switchAttackMode';
   // Skilldex skill for a "skill" step.
   skill?: Skill;
+  pid?: number;
+  slot?: 'left' | 'right' | 'armor';
   to?: string;
   note?: string;
   who?: string;
@@ -121,6 +125,24 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
       break;
     case 'fight':
       await player.fight(step.sturdy ?? true, step.limits);
+      break;
+    case 'takeAll':
+      await player.takeAll();
+      break;
+    case 'equip':
+      await player.equip(step.pid!, step.slot ?? 'right');
+      break;
+    case 'useItem':
+      await player.useItem(step.pid!, step.tile);
+      break;
+    case 'throwItem':
+      await player.throwItem(step.pid!, step.tile!);
+      break;
+    case 'switchHand':
+      await player.switchHand();
+      break;
+    case 'switchAttackMode':
+      await player.switchAttackMode();
       break;
     default:
       throw new StepFailed(`unknown step "${step.do}"`);
@@ -264,6 +286,8 @@ export async function runSpec(ask: Ask, spec: Spec, evidence: (name: string) => 
   for (const [index, step] of spec.steps.entries()) {
     if (failed) break;
     const label = `${index + 1}/${spec.steps.length} ${step.do} ${step.who ?? step.script ?? step.name ?? step.to ?? step.option ?? step.tile ?? step.map ?? ''}`.trim();
+    const stepStartedAt = Date.now();
+    await player.send('note', [], { json: JSON.stringify({ 'step-start': { index: index + 1, title: label, do: step.do } }) });
     // Not possible in combat, dialog or on the world map: the last one stays.
     if (spec.checkpoints === true && player.screen === 'field') {
       const name = `${id}-step-${index + 1}`;
@@ -274,9 +298,32 @@ export async function runSpec(ask: Ask, spec: Spec, evidence: (name: string) => 
     }
     try {
       await runStepWithInterruptions(player, spec, step, { file, index });
+      const scriptError = player.said.find((message) => message.type === 'event' && message.name === 'script_error');
+      if (scriptError) throw new StepFailed(`script error during step: ${scriptError.message ?? scriptError.script ?? 'unknown script error'}`);
+      const animationFailure = player.said.find((message) => /Something went wrong with a ranged attack sequence!/i.test(String(message.text ?? '')));
+      if (animationFailure) throw new StepFailed('ranged attack animation failure');
+      await player.send('note', [], { json: JSON.stringify({ StepResult: { title: label, status: 'pass', ms: Date.now() - stepStartedAt } }) });
       console.log(`pass ${label}`);
       results.push({ step, status: 'pass', heard: player.heard(), dialog: player.dialog });
     } catch (error) {
+      if (error instanceof ManualTakeoverError || /manual takeover/i.test(String((error as Error)?.message))) throw error;
+      const stepRows = player.said.map((received) => ({ received }));
+      const diagnosis = diagnoseFailure(error, stepRows);
+      const message = String((error as Error)?.message ?? error);
+      const status = error instanceof DriverTimeoutError || /watchdog|timeout|timed out/i.test(message)
+        ? 'hang'
+        : /ranged attack animation failure/i.test(message)
+          ? 'anim_fail'
+          : /crash|ECONNREFUSED|fetch failed/i.test(message) || stepRows.some((row) => row.received.type === 'crash')
+            ? 'crash'
+            : 'fail';
+      const stepResultNote = { json: JSON.stringify({ StepResult: { title: label, status, ms: Date.now() - stepStartedAt, detail: message, ...diagnosis } }) };
+      const writeStepResult = ask.bestEffort
+        ? ask.bestEffort('note', [], stepResultNote, 1000)
+        : ask('note', [], stepResultNote);
+      await writeStepResult.catch((writeError) => {
+        if (writeError instanceof ManualTakeoverError || /manual takeover/i.test(String((writeError as Error)?.message))) throw writeError;
+      });
       if (!(error instanceof StepFailed)) throw error;
       failed = true;
       const picture = await evidence(`fail-step-${index + 1}.png`).catch(() => undefined);

@@ -77,8 +77,10 @@ const runProbe = (file: string, extraArgs: string[] = [], manageLifecycle = true
   });
   if (manageLifecycle && !keepOpen && !reuseSession) stopSession();
   const sec = ((Date.now() - started) / 1000).toFixed(1);
-  console.log(`[${file}] finished in ${sec}s (exit ${probe.status})`);
-  return `${probe.stdout}${probe.stderr}`;
+  console.log(`[${file}] finished in ${sec}s (exit ${probe.status}${probe.signal ? `, signal ${probe.signal}` : ''})`);
+  const output = `${probe.stdout ?? ''}${probe.stderr ?? ''}`;
+  const spawnFailure = probe.error ? `\n[child process error: ${probe.error.message}]` : '';
+  return `${output}${spawnFailure}`;
 };
 
 const suiteArgs: string[] = [];

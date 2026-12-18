@@ -1,5 +1,23 @@
 # Writing tests: specs, long walkthroughs, gated places
 
+## Generated playthroughs and explicit gates
+
+For TypeScript driven playthroughs, use `tools/harness.ts` and describe every action as a step with an observable postcondition where one is available. The step wrapper records a start marker, applies a watchdog, checks crash/death/script/animation failure gates, evaluates declared expectations against only that step's telemetry, and records a structured result.
+
+```ts
+await ctx.step({
+  title: 'earn the Klamath greeting',
+  run: async ({ player }) => {
+    await player.act({ who: 'Seth', kind: 'critter' });
+  },
+  expect: { monitor: /tribe|chosen/i, noScriptErrors: true },
+});
+```
+
+Supported expectation gates include monitor text, hook ID (optionally filtered), global variable transitions, no script errors, and no ranged animation failures. A generated route should name the goal and its evidence, not merely list actions; failure reports then identify whether travel, interaction, or the expected game-state change failed.
+
+Route discovery already indexes dependency graph producers and requirements in `tools/route.ts`. Keep the location chain explicit in generated scenarios: graph goal → map/local owner → town entrance or world-map marker → local target tile. World-map markers and map entrances are available in the game data and runner observations, so ordinary routes should use physical `exit` / `travel` and local `walk`/interaction. `goto` is an isolated diagnostic fallback when a route cannot be reached reliably; it must not be presented as earned play.
+
 Commands and step fields are in `USAGE.md`. This is how to decide what to write.
 
 For a campaign-length route, use the [campaign route planning skill](.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md).

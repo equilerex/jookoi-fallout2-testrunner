@@ -3,7 +3,9 @@
 
 export type Message = { type: string; [field: string]: any };
 export type Answer = { ok: boolean; result?: any; error?: string; feed: Message[]; screen: string };
-export type Ask = (command: string, values?: (string | number)[], options?: Record<string, string>) => Promise<Answer>;
+export type Ask = ((command: string, values?: (string | number)[], options?: Record<string, string>) => Promise<Answer>) & {
+  bestEffort?: (command: string, values?: (string | number)[], options?: Record<string, string>, timeoutMs?: number) => Promise<Answer>;
+};
 
 export const CURSOR = { walk: 0, pointer: 1, attack: 2 } as const;
 // Skilldex buttons (key s) in button order. The values are button y at 1024x768.
@@ -309,7 +311,7 @@ export class Player {
     if (view.party.walking || !view.party.at) throw new StepFailed(`did not arrive at ${to}`);
     // Prefer keyboard 't' (Town map) to enter a visited location regardless of UI layout;
     // fall back to clicking the party triangle for unvisited/wilderness destinations.
-    await this.send('key', ['t']);
+    await this.openTown();
     await this.send('wait', [1]);
     if (this.screen === 'worldmap') {
       await this.send('click', [view.party.at[0], view.party.at[1]]);
@@ -327,6 +329,39 @@ export class Player {
       throw new StepFailed(`did not get into ${to}, screen is ${this.screen}`);
     }
   }
+
+  async openTown() {
+    if (this.screen !== 'worldmap') throw new StepFailed(`cannot open the town map on ${this.screen}`);
+    await this.send('key', ['t']);
+  }
+
+  async takeAll() {
+    await this.send('key', ['a']);
+  }
+
+  async equip(pid: number, slot: 'left' | 'right' | 'armor') {
+    if (!Number.isInteger(pid) || pid <= 0) throw new StepFailed('equip requires a valid item PID');
+    const result = await this.send('inventory_equip', [pid, slot]);
+    if (result?.ok === false) throw new StepFailed(result.error ?? `could not equip PID ${pid}`);
+    return result;
+  }
+
+  async useItem(pid: number, target?: number) {
+    if (!Number.isInteger(pid) || pid <= 0) throw new StepFailed('useItem requires a valid item PID');
+    const result = await this.send('inventory_use', [pid, ...(target === undefined ? [] : [target])], { action: 'use' });
+    if (result?.ok === false) throw new StepFailed(result.error ?? `could not use PID ${pid}`);
+    return result;
+  }
+
+  async throwItem(pid: number, tile: number) {
+    if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(tile) || tile < 0) throw new StepFailed('throwItem requires a valid item PID and tile');
+    const result = await this.send('inventory_use', [pid, tile], { action: 'throw' });
+    if (result?.ok === false) throw new StepFailed(result.error ?? `could not throw PID ${pid}`);
+    return result;
+  }
+
+  async switchHand() { return this.send('key', ['b']); }
+  async switchAttackMode() { return this.send('key', ['n']); }
 
   // Opens the skilldex, picks the skill, then clicks the target like a player. Sneak has no target.
   // What it opens next (a loot window for steal, a message for lockpick) is left for the caller.

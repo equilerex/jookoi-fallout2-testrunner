@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import colorsys
 import ctypes
 import json
 import os
@@ -16,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 from datetime import datetime, timezone
 import tkinter as tk
 from pathlib import Path
@@ -54,8 +56,12 @@ HOOK_ARGUMENTS = {
     7: ("attacker", "candidate 1", "candidate 2", "candidate 3", "candidate 4"),
     8: ("target", "user", "object"),
     9: ("owner", "item", "count", "reason", "destination"),
-    10: ("critter", "target", "default value", "requested goods", "caps", "goods value"),
+    10: ("critter", "target", "default value", "requested goods", "caps", "goods value", "offered goods", "offered cost", "offers button", "party member"),
     11: ("critter", "hexes", "default AP cost"),
+    12: ("critter", "tile", "elevation", "blocker"),
+    13: ("critter", "tile", "elevation", "blocker"),
+    14: ("critter", "tile", "elevation", "blocker"),
+    15: ("critter", "tile", "elevation", "blocker"),
     16: ("minimum damage", "maximum damage", "weapon", "attacker", "hit mode", "melee attack"),
     17: ("weapon", "bullets", "ammo used", "check type"),
     18: ("user", "object"),
@@ -79,6 +85,7 @@ HOOK_ARGUMENTS = {
     36: ("explosion event", "attacker", "target tile", "check tile", "object", "target", "check flag"),
     37: ("attacker", "target", "weapon", "hit mode", "rounds", "armor DR", "armor DT", "bonus damage", "damage multiplier", "difficulty", "damage", "attack data"),
     38: ("object", "intensity", "radius"),
+    39: ("sneak result", "duration", "critter"),
     40: ("procedure number", "owner", "caller", "is end", "target", "parameter"),
     41: ("procedure number", "owner", "caller", "is end", "target", "parameter"),
     42: ("hover or click", "target validity", "target"),
@@ -93,7 +100,10 @@ HOOK_ARGUMENTS = {
 # Hook arguments that go to a feed column instead of the description.
 HOOK_ARGUMENT_COLUMNS = {
     "attacker": "source", "critter": "source", "user": "source", "thief": "source", "watcher": "source", "owner": "source",
-    "target": "target", "defender": "target", "source tile": "tile", "target tile": "tile",
+    "target": "target", "defender": "target", "source tile": "tile", "target tile": "tile", "tile": "tile",
+}
+PID_TYPE_NAMES = {
+    0: "item", 1: "critter", 2: "scenery", 3: "wall", 4: "tile", 5: "misc",
 }
 HIT_MODES = {
     0: "left weapon primary", 1: "left weapon secondary", 2: "right weapon primary", 3: "right weapon secondary",
@@ -105,16 +115,26 @@ HOOK_TRACE = re.compile(r"hook:\s*(\d+)\s*\.\s*scripts:\s*(\d+)\s*\.\s*args:\s*(
 
 
 # Palette of the dependency graph viewer (jookoi-fallout2-modder/assets).
-# Feed columns: (id, heading, width, minimum width, stretches). A cell stays blank when the record has no such field.
+# Feed columns: (id, heading, width, max_chars, stretches). Fixed columns clip at max_chars so tab stops stay aligned; Description wraps.
 FEED_COLUMNS = (
-    ("time", "Time", 130, 70, False), ("kind", "Type", 170, 90, False), ("source", "Source", 160, 60, False),
-    ("target", "Target", 120, 50, False), ("tile", "Tile", 60, 45, False), ("result", "Result", 150, 60, False),
-    ("description", "Description", 200, 120, True), ("count", "Count", 80, 60, False),
+    ("time", "Time", 115, 17, False), ("kind", "Type", 135, 18, False), ("source", "Source", 165, 22, False),
+    ("target", "Target", 110, 14, False), ("tile", "Tile", 55, 6, False), ("result", "Result", 120, 16, False),
+    ("count", "Count", 70, 9, False), ("description", "Description", 200, 0, True),
 )
 
 
 def feed_row(**cells) -> tuple[str, ...]:
-    return tuple(str(cells.get(column[0], "")).replace("\n", " ") for column in FEED_COLUMNS)
+    return tuple(str(cells.get(column[0], "")).replace("\t", " ").replace("\n", " ") for column in FEED_COLUMNS)
+
+
+def format_feed_line(values: tuple[str, ...]) -> str:
+    formatted: list[str] = []
+    for value, (_col, _title, _width, max_chars, _stretch) in zip(values, FEED_COLUMNS):
+        text = str(value).replace("\t", " ").replace("\n", " ")
+        if max_chars and len(text) > max_chars:
+            text = text[:max_chars - 1] + "…"
+        formatted.append(text)
+    return "\t".join(formatted)
 
 
 BG, PLATE, RAISED, INPUT, EDGE = "#080808", "#121212", "#1a1a18", "#0b0b0b", "#2c2a22"
@@ -122,6 +142,192 @@ TEXT, DIM, OLIVE = "#f2f0e8", "#a3a293", "#b5a020"
 AMBER, AMBER_BRIGHT, AMBER_FILL, AMBER_EDGE = "#e3b61a", "#ffd229", "#2b2408", "#7a630c"
 BLUE, BLUE_EDGE, BLUE_FILL = "#9fd2ff", "#3b6e96", "#14202a"
 UI_FONT, BOLD_FONT, MONO_FONT = ("Tahoma", 10), ("Tahoma", 10, "bold"), ("Consolas", 10)
+MONO_BOLD_FONT, ERROR_FONT = ("Consolas", 10, "bold"), ("Consolas", 11, "bold")
+UNEXPECTED_LOG_RE = re.compile(
+    r"error during execution|undefined opcode|script error|something went wrong with a ranged attack sequence|\bfatal\b|\bexception\b|\bassert\b",
+    re.IGNORECASE,
+)
+
+# Unique foreground color per event type on #080808 dark background.
+# Red (#ff5252 on #381010) is reserved strictly for unexpected errors, crashes, hangs, and test failures ("bad").
+EVENT_TYPE_COLORS: dict[str, str] = {
+    # Dialogue, floats, messages, audio, logs
+    "dialog": "#62e87d",           # Pip-Boy green
+    "float": "#f5d84c",            # Fallout yellow
+    "popup": "#ffe878",            # Pale lemon gold
+    "monitor": "#d9c566",          # Warm amber-gold
+    "music": "#d89cf6",            # Soft orchid
+    "log": "#94a9c4",              # Cool slate blue
+
+    # Movement, teleportation, navigation
+    "teleport": "#c084fc",         # Vivid purple
+    "map": "#a87ffb",              # Medium violet
+    "travel": "#b695f8",           # Periwinkle violet
+    "path": "#7fd49b",             # Meadow green
+    "point": "#a3b5fc",            # Soft indigo
+    "center": "#91a4f0",           # Periwinkle
+    "toward": "#8498e6",           # Cornflower
+    "action-done": "#79a8ba",      # Slate teal
+
+    # Combat events
+    "attack": "#f28c45",           # Rust orange
+    "combat start": "#ff9e57",     # Bright tangerine
+    "combat end": "#d99b52",       # Warm bronze
+    "flee": "#e6ae65",             # Ochre sand
+
+    # World & state changes
+    "variable": "#5fd4e8",         # Vault-Tec cyan
+    "branch": "#7dd3fc",           # Light sky blue
+    "door opened": "#6ee7b7",      # Mint green
+    "door closed": "#4db89c",      # Seafoam teal
+    "level up": "#a3e635",         # Lime green
+    "checkpoint": "#38bdf8",       # Cerulean
+    "patched": "#fbbf24",          # Amber gold
+
+    # State inspection & character queries
+    "observe": "#86ba98",          # Muted sage
+    "state": "#6cc4d6",            # Aqua
+    "state_delta": "#59b5c4",      # Deep cyan
+    "actions": "#7db5df",          # Powder blue
+    "action_result": "#69a6d4",    # Steel azure
+    "gvar": "#66cdaa",             # Medium aquamarine
+    "mvar": "#5cc29b",             # Jade mint
+    "stat": "#9cc8e0",             # Ice blue
+    "skill": "#8bbfd3",            # Glacier blue
+    "skill_add": "#78d1a2",        # Spring green
+    "perk": "#b7d889",             # Pistachio
+    "traits": "#a6cc78",           # Moss green
+    "editor": "#c4b482",           # Khaki sand
+    "slot": "#afa7c8",             # Dusty lilac
+    "speed": "#e8d27c",            # Champagne
+    "seed_rng": "#d4b483",         # Warm tan
+    "control": "#e6a6d6",          # Rose orchid
+    "eval": "#63d2b7",             # Turquoise
+    "eval-done": "#54b8a0",        # Teal
+    "trace_branch": "#98b7d2",     # Horizon blue
+    "loaded": "#a8e3b1",           # Pastel green
+    "hello": "#b4c3d0",            # Silver blue
+    "heartbeat": "#8d9aae",        # Cool pewter
+    "screenshot-done": "#c9b39a",  # Warm taupe
+
+    # Script hooks & engine hooks (every hook gets its own distinct color)
+    "script hook": "#80c7d4",      # Cerulean mist
+    "hook setlighting": "#f0b86e", # Warm beige-orange (lighting/daylight)
+    "hook setglobalvar": "#4cc9f0",# Electric cyan
+    "hook tohit": "#f4a261",       # Sandy orange
+    "hook afterhitroll": "#eda86c",# Apricot
+    "hook calcapcost": "#e0b579",  # Buff gold
+    "hook deathanim1": "#df9678",  # Terracotta peach
+    "hook deathanim2": "#d68c72",  # Clay rose
+    "hook combatdamage": "#eb8a4f",# Copper orange
+    "hook ondeath": "#e39582",     # Dusty coral
+    "hook findtarget": "#cfa776",  # Camel
+    "hook useobjon": "#8fd9a8",    # Soft emerald
+    "hook removeinvenobj": "#b6c982", # Olive lime
+    "hook barterprice": "#e3c567", # Brass gold
+    "hook movecost": "#78c6b5",    # Lagoon teal
+    "hook hexmoveblocking": "#8db8a8", # Eucalyptus
+    "hook hexaiblocking": "#82ad9e",   # Pine mist
+    "hook hexshootblocking": "#9bc29e",# Lichen
+    "hook hexsightblocking": "#a5c799",# Sage leaf
+    "hook itemdamage": "#e89d58",  # Marigold copper
+    "hook ammocost": "#d9a962",    # Mustard brass
+    "hook useobj": "#7fd4ae",      # Sea mint
+    "hook keypress": "#94c4fc",    # Periwinkle sky
+    "hook mouseclick": "#7cb1f4",  # Azure sky
+    "hook useskill": "#74d4c6",    # Mint aqua
+    "hook steal": "#c79ce8",       # Wisteria
+    "hook withinperception": "#8faac4", # Steel mist
+    "hook inventorymove": "#c4cf80",   # Chartreuse mist
+    "hook invenwield": "#d1c977",  # Pale olive gold
+    "hook adjustfid": "#c6a4e8",   # Lavender
+    "hook combatturn": "#f2a65a",  # Tangerine gold
+    "hook cartravel": "#a799f2",   # Iris violet
+    "hook resttimer": "#b8b0de",   # Soft periwinkle
+    "hook gamemodechange": "#b990ff",  # Bright lavender
+    "hook useanimobj": "#8cd4c0",  # Seafoam
+    "hook explosivetimer": "#f59e56",  # Flame amber
+    "hook descriptionobj": "#b5d1a8",  # Celadon
+    "hook useskillon": "#68ccb8",  # Jade cyan
+    "hook onexplosion": "#f5934c", # Ember orange
+    "hook subcombatdamage": "#e59255", # Rust amber
+    "hook sneak": "#9fa8da",       # Twilight indigo
+    "hook stdprocedure": "#88b8d6",# Slate sky
+    "hook stdprocedure_end": "#7ba9c7",# Dusky sky
+    "hook targetobject": "#e6b873",# Honey ochre
+    "hook encounter": "#c996e0",   # Amethyst mist
+    "hook adjustpoison": "#9be06c",# Acid green
+    "hook adjustrads": "#c8e858",  # Rad yellow-green
+    "hook rollcheck": "#80c4e8",   # Ice cyan
+    "hook bestweapon": "#d9a273",  # Cinnamon
+    "hook canuseweapon": "#cca078",# Warm sand
+    "hook buildsfxweapon": "#e3a688",  # Peach bronze
+
+    # Runner, commands, warnings, lifecycle
+    "command": "#93b5e1",          # Default command blue
+    "cmd:teleport": "#c084fc",     # Vivid purple (matches teleport)
+    "cmd:click": "#7ec8f2",        # Bright sky
+    "cmd:mouse": "#72bae8",        # Soft azure
+    "cmd:key": "#a3b8f5",          # Light indigo
+    "cmd:eval": "#63d2b7",         # Turquoise (matches eval)
+    "cmd:observe": "#86ba98",      # Muted sage (matches observe)
+    "cmd:speed": "#e8d27c",        # Champagne (matches speed)
+    "cmd:slot": "#afa7c8",         # Dusty lilac (matches slot)
+    "cmd:center": "#91a4f0",       # Periwinkle (matches center)
+    "cmd:point": "#a3b5fc",        # Soft indigo (matches point)
+    "cmd:toward": "#8498e6",       # Cornflower (matches toward)
+    "cmd:set_gvar": "#66cdaa",     # Aquamarine
+    "cmd:get_gvar": "#75d4b4",     # Light aquamarine
+    "cmd:set_mvar": "#5cc29b",     # Jade mint
+    "cmd:get_mvar": "#6bcba6",     # Light jade
+    "cmd:set_stat": "#9cc8e0",     # Ice blue
+    "cmd:get_stat": "#aad2e8",     # Pale ice blue
+    "cmd:get_skill": "#8bbfd3",    # Glacier blue
+    "cmd:skill_add": "#78d1a2",    # Spring green
+    "cmd:get_perk": "#b7d889",     # Pistachio
+    "cmd:get_traits": "#a6cc78",   # Moss green
+    "cmd:set_traits": "#9bc46c",   # Fern green
+    "cmd:read_state": "#6cc4d6",   # Aqua
+    "cmd:state_delta": "#59b5c4",  # Deep cyan
+    "cmd:list_actions": "#7db5df", # Powder blue
+    "cmd:perform_action": "#69a6d4",   # Steel azure
+    "cmd:path_query": "#7fd49b",   # Meadow green
+    "cmd:screenshot": "#c9b39a",   # Warm taupe
+    "cmd:seed_rng": "#d4b483",     # Warm tan
+    "cmd:control": "#e6a6d6",      # Rose orchid
+    "cmd:editor": "#c4b482",       # Khaki sand
+    "cmd:trace_branch": "#98b7d2", # Horizon blue
+    "cmd:hello": "#b4c3d0",        # Silver blue
+    "cmd:loaded": "#a8e3b1",       # Pastel green
+    "intent": "#74b9ff",           # Bright sky blue
+    "run": "#68a8e8",              # Cobalt sky
+    "runner": "#8ab4d6",           # Steel blue
+    "suite": "#64b5f6",            # Azure
+    "test result": "#80d8ff",      # Light cyan
+    "expected error": "#78b4c8",   # Calm teal-blue (intentional negative test)
+    "expected-errors": "#78b4c8",  # Calm teal-blue (expected-error rule declaration)
+    "warning": "#f0a83a",          # Amber
+    "error": "#f59e0b",            # Deep amber (soft refusal, not crash red)
+    "issue": "#e89b3c",            # Marigold
+    "unreadable": "#d98a4e",       # Burnt ochre
+    "exit": "#a39e93",             # Warm stone
+    "record": "#b8b5ad",           # Neutral parchment
+    "details": "#9a9588",          # Soft warm stone
+}
+
+
+def event_color_for(key: str) -> str:
+    """Return a unique, readable foreground color for an event type key on #080808."""
+    normalized = key.strip().casefold()
+    if normalized in EVENT_TYPE_COLORS:
+        return EVENT_TYPE_COLORS[normalized]
+    # Deterministic fallback across hues [24°, 336°], avoiding error-red near 0°/360°.
+    digest = zlib.crc32(normalized.encode("utf-8"))
+    hue_deg = 24.0 + (digest % 312)
+    sat = 0.52 + ((digest >> 9) % 24) / 100.0
+    light = 0.68 + ((digest >> 16) % 10) / 100.0
+    r, g, b = colorsys.hls_to_rgb(hue_deg / 360.0, light, sat)
+    return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
 
 
 class TypeFilter:
@@ -434,8 +640,10 @@ class F2Viewer:
         self.filter_text = tk.StringVar()
         self._found_sessions: list[tuple[str, Path]] = []
         self._search_job: str | None = None
-        self.feed_nodes: dict[str, dict] = {}
-        self._top_nodes: list[dict] = []
+        self._feed_rows: list[dict] = []
+        self._active_line: int | None = None
+        self._expected_errors: list[dict] = []
+        self._configured_tags: set[str] = set()
         self._hook_groups: dict[tuple[str, str], dict] = {}
         self._single_hooks: dict[tuple[str, str], dict] = {}
         self._visible_records: list[tuple[str, dict]] = []
@@ -617,26 +825,56 @@ class F2Viewer:
 
         stream_frame = ttk.Frame(panes)
         panes.add(stream_frame, weight=2)
-        self.stream = ttk.Treeview(stream_frame, columns=[column[0] for column in FEED_COLUMNS], show="tree headings", selectmode="browse", height=10)
-        self.stream.column("#0", width=px(28), minwidth=px(28), stretch=False)
-        for column, title, width, minimum, stretch in FEED_COLUMNS:
-            self.stream.heading(column, text=title, anchor="w")
-            self.stream.column(column, width=px(width), minwidth=px(minimum), stretch=stretch, anchor="w")
-        for tag, color in (("bad", "#ff6b5e"), ("warn", "#f0b64a"), ("dim", "#737267"), ("event", BLUE), ("dialog", BLUE), ("monitor", "#a9d892")):
-            self.stream.tag_configure(tag, foreground=color)
-        yscroll = ttk.Scrollbar(stream_frame, orient="vertical", command=self.stream.yview)
+        tab_stops: list[int] = []
+        offset = 0
+        for _column, _title, width, _minimum, _stretch in FEED_COLUMNS[:-1]:
+            offset += px(width)
+            tab_stops.append(offset)
+        header_row = ttk.Frame(stream_frame)
+        header_row.pack(fill="x")
+        self.stream_header = tk.Text(
+            header_row, height=1, width=1, wrap="none", font=MONO_BOLD_FONT, state="normal",
+            background=PLATE, foreground=DIM, selectbackground=AMBER_FILL, selectforeground=AMBER_BRIGHT,
+            borderwidth=0, highlightthickness=0, padx=px(8), pady=px(4), tabs=tuple(tab_stops),
+            cursor="xterm", takefocus=0,
+        )
+        self.stream_header.insert("1.0", format_feed_line(tuple(title for _column, title, *_ in FEED_COLUMNS)))
+        self.stream_header.configure(state="disabled")
+        self.stream_header.pack(side="left", fill="x", expand=True)
+
+        body_frame = ttk.Frame(stream_frame)
+        body_frame.pack(fill="both", expand=True)
+        self.stream = tk.Text(
+            body_frame, height=10, width=1, wrap="word", font=MONO_FONT, state="disabled",
+            background=INPUT, foreground=TEXT, selectbackground=AMBER_FILL, selectforeground=AMBER_BRIGHT,
+            borderwidth=0, highlightthickness=0, padx=px(8), pady=px(4), tabs=tuple(tab_stops),
+            spacing3=px(2), cursor="xterm",
+        )
+        # Hanging indent aligns wrapped Description continuations under the Description column.
+        self.stream.tag_configure("feed_wrap", lmargin2=tab_stops[-1])
+        # Fallout-inspired feed colors: red is reserved strictly for unexpected errors/failures.
+        # Every individual event type gets its own color tag configured on demand via _ensure_type_tag.
+        self.stream.tag_configure("bad", foreground="#ff5252", background="#381010", font=ERROR_FONT)
+        self.stream.tag_configure("ok", foreground="#5ee877", background="#0f2414", font=MONO_BOLD_FONT)
+        self._configured_tags = {"bad", "ok", "feed_wrap"}
+        yscroll = ttk.Scrollbar(body_frame, orient="vertical", command=self.stream.yview)
         self.stream.configure(yscrollcommand=yscroll.set)
         yscroll.pack(side="right", fill="y")
         self.stream.pack(side="left", fill="both", expand=True)
-        self.empty_label = ttk.Label(stream_frame, style="Empty.TLabel")
-        self.stream.bind("<<TreeviewSelect>>", self.show_selected)
-        self.stream.bind("<<TreeviewOpen>>", self.expand_group)
-        self.stream.bind("<Control-c>", self.copy_selected_records)
+        self.empty_label = ttk.Label(body_frame, style="Empty.TLabel")
+        self.stream.bind("<ButtonRelease-1>", self._on_stream_cursor, add="+")
+        self.stream.bind("<KeyRelease-Up>", self._on_stream_cursor, add="+")
+        self.stream.bind("<KeyRelease-Down>", self._on_stream_cursor, add="+")
+        self.stream.bind("<Control-c>", self.copy_feed_selection)
+        self.stream.bind("<Control-C>", self.copy_feed_selection)
+        self.stream.bind("<Control-a>", self.select_all_feed)
+        self.stream.bind("<Control-A>", self.select_all_feed)
         # Only the user's own scrolling switches "Follow latest".
         for widget in (self.stream, yscroll):
             for event in ("<MouseWheel>", "<Button-4>", "<Button-5>", "<ButtonRelease-1>", "<KeyRelease-Up>", "<KeyRelease-Down>", "<KeyRelease-Prior>", "<KeyRelease-Next>", "<KeyRelease-Home>", "<KeyRelease-End>"):
                 widget.bind(event, lambda _event: self.root.after(50, self._read_follow_position), add="+")
         self.feed_menu = self._menu(stream_frame)
+        self.feed_menu.add_command(label="Copy selected text", command=self.copy_feed_selection)
         self.feed_menu.add_command(label="Copy row summary", command=self.copy_row_summary)
         self.feed_menu.add_command(label="Copy raw event record(s)", command=self.copy_selected_records)
         self.stream.bind("<Button-3>", self._show_feed_menu)
@@ -1433,7 +1671,7 @@ class F2Viewer:
                 return f"HOOK {hook['name']}"
             kind = str(received.get("type", "record"))
             return f"event: {received.get('name', 'event')}" if kind == "event" else kind
-        for key in ("type", "event", "runner", "run", "result", "heartbeat", "sent", "intent", "received", "warning", "exit", "patched", "checkpoint", "hang", "unreadable"):
+        for key in ("type", "event", "runner", "run", "result", "StepResult", "step-start", "expected-errors", "heartbeat", "sent", "intent", "received", "warning", "exit", "patched", "checkpoint", "hang", "unreadable"):
             if key in item:
                 value = item[key]
                 if key == "type" and isinstance(value, str):
@@ -1457,12 +1695,86 @@ class F2Viewer:
             return recovered
         return item
 
+    def _append_stream_line(self, values: tuple[str, ...], tag: str) -> int:
+        line = len(self._feed_rows) + 1
+        prefix = "\n" if line > 1 else ""
+        text = format_feed_line(values)
+        self.stream.insert("end", prefix + text)
+        self.stream.tag_add("feed_wrap", f"{line}.0", f"{line}.end")
+        if tag:
+            self.stream.tag_add(tag, f"{line}.0", f"{line}.end")
+        return line
+
+    def _replace_stream_line(self, line: int, values: tuple[str, ...], tag: str) -> None:
+        start, end = f"{line}.0", f"{line}.end"
+        for existing in self.stream.tag_names(start):
+            if existing != "sel":
+                self.stream.tag_remove(existing, start, end)
+        self.stream.delete(start, end)
+        self.stream.insert(start, format_feed_line(values))
+        self.stream.tag_add("feed_wrap", start, f"{line}.end")
+        if tag:
+            self.stream.tag_add(tag, start, f"{line}.end")
+
+    def _collect_expected_errors(self, entries: list[tuple[str, dict]]) -> bool:
+        added = False
+        for _raw, item in entries:
+            rules = []
+            if isinstance(item.get("expected-errors"), list):
+                rules.extend(r for r in item["expected-errors"] if isinstance(r, dict))
+            step_start = item.get("step-start")
+            if isinstance(step_start, dict) and isinstance(step_start.get("expectedErrors"), list):
+                rules.extend(r for r in step_start["expectedErrors"] if isinstance(r, dict))
+            for rule in rules:
+                if rule not in self._expected_errors:
+                    self._expected_errors.append(rule)
+                    added = True
+        return added
+
+    def _match_expected_error(self, item: dict) -> dict | None:
+        if not self._expected_errors:
+            return None
+        message = item.get("received")
+        if not isinstance(message, dict):
+            return None
+        msg_type = str(message.get("type", "")).casefold()
+        msg_name = str(message.get("name", "")).casefold()
+        is_script_err = msg_type == "event" and msg_name in ("script_error", "script_error_summary")
+        is_log_err = msg_type == "log" and bool(UNEXPECTED_LOG_RE.search(str(message.get("text", ""))))
+        if not (is_script_err or is_log_err):
+            return None
+        script = str(message.get("script", "")).casefold()
+        proc = str(message.get("proc", "")).casefold()
+        text = str(message.get("message") or message.get("text") or "")
+        for rule in self._expected_errors:
+            rule_script = str(rule.get("script") or "").casefold()
+            if rule_script and rule_script not in script:
+                continue
+            rule_proc = str(rule.get("proc") or "").casefold()
+            if rule_proc and rule_proc not in proc:
+                continue
+            pattern = str(rule.get("pattern") or "")
+            if not pattern:
+                continue
+            try:
+                if re.search(pattern, text, re.IGNORECASE):
+                    return rule
+            except re.error:
+                if pattern.casefold() in text.casefold():
+                    return rule
+        return None
+
+    def _item_kind(self, item: dict) -> str:
+        if self._match_expected_error(item):
+            return "expected error"
+        return self._kind(item)
+
     def render_records(self, new_record: bool = False) -> None:
         self._search_job = None
-        selection = self.stream.selection()
-        selected = None if new_record or not selection else self.feed_nodes.get(selection[0])
-        open_groups = set() if new_record else {node["signature"] for node in self._top_nodes if node["kind"] == "group" and self.stream.item(node["iid"], "open")}
-        self.types.sync({self._kind(item) for _, item in self.records}, replace_list=True)
+        selected = None if new_record else self._active_feed_row()
+        self._expected_errors = []
+        self._collect_expected_errors(self.records)
+        self.types.sync({self._item_kind(item) for _, item in self.records}, replace_list=True)
         needle = self.filter_text.get().strip().casefold()
         selected_types = self.types.selected()
         visible: list[tuple[str, dict]] = []
@@ -1470,16 +1782,12 @@ class F2Viewer:
             raw, item = entry
             if self._is_perception_hook(item) and not self.show_perception_hooks.get():
                 continue
-            if self._kind(item) not in selected_types:
+            if self._item_kind(item) not in selected_types:
                 continue
             if needle and needle not in raw.casefold():
                 continue
             visible.append(entry)
-        existing_rows = self.stream.get_children()
-        if existing_rows:
-            self.stream.delete(*existing_rows)
-        self.feed_nodes = {}
-        self._top_nodes = []
+        self._feed_rows = []
         self._hook_groups = {}
         self._single_hooks = {}
         self._visible_records = visible
@@ -1489,99 +1797,102 @@ class F2Viewer:
             if signature:
                 grouped.setdefault(signature, []).append((raw, item))
         emitted: set[tuple[str, str]] = set()
-        index = 0
-        while index < len(visible):
-            signature = self._hook_signature(visible[index][1])
-            if signature and len(grouped.get(signature, [])) > 1:
-                if signature not in emitted:
-                    entries = grouped[signature]
-                    self._insert_group(entries, signature)
-                    emitted.add(signature)
-            else:
-                raw, item = visible[index]
-                self._insert_event("", raw, item)
-            index += 1
-        for node in self._top_nodes:
-            if node["signature"] in open_groups and node["kind"] == "group":
-                self.stream.item(node["iid"], open=True)
-                self._populate_group(node["iid"], self.feed_nodes[node["iid"]])
+        self.stream.configure(state="normal")
+        self.stream.delete("1.0", "end")
+        try:
+            for raw, item in visible:
+                signature = self._hook_signature(item)
+                if signature and len(grouped.get(signature, [])) > 1:
+                    if signature not in emitted:
+                        self._insert_group(grouped[signature], signature)
+                        emitted.add(signature)
+                else:
+                    self._insert_event(raw, item)
+        finally:
+            self.stream.configure(state="disabled")
+        self._active_line = None
         if selected:
-            for iid, node in self.feed_nodes.items():
-                if node["kind"] == selected["kind"] and node["entries"][0][1] is selected["entries"][0][1]:
-                    self.stream.selection_set(iid)
-                    self.stream.see(iid)
+            for row in self._feed_rows:
+                if row["kind"] == selected["kind"] and row["entries"][0][1] is selected["entries"][0][1]:
+                    self._active_line = row["line"]
+                    self.stream.see(f"{row['line']}.0")
                     break
         if self.follow.get():
             self._follow_latest_changed()
         self._update_status()
 
     def _append_feed(self, start: int) -> None:
+        if self._collect_expected_errors(self.records[start:]):
+            self.render_records(new_record=True)
+            return
         needle = self.filter_text.get().strip().casefold()
-        self.types.sync({self._kind(record) for _raw, record in self.records[start:]})
+        self.types.sync({self._item_kind(record) for _raw, record in self.records[start:]})
         selected_types = self.types.selected()
-        last_changed_iid = None
-        for raw, item in self.records[start:]:
-            if self._is_perception_hook(item) and not self.show_perception_hooks.get():
-                continue
-            if self._kind(item) not in selected_types:
-                continue
-            if needle and needle not in raw.casefold():
-                continue
-            self._visible_records.append((raw, item))
-            signature = self._hook_signature(item)
-            if signature and signature in self._hook_groups:
-                previous = self._hook_groups[signature]
-                previous["entries"].append((raw, item))
-                node = self.feed_nodes[previous["iid"]]
-                node["entries"] = previous["entries"]
-                values = list(self.stream.item(previous["iid"], "values"))
-                values[0] = f"{self._record_time(previous['entries'][0][1])}–{self._record_time(item)}"
-                values[-1] = f"{len(previous['entries'])} calls"
-                self.stream.item(previous["iid"], values=values)
-                if node.get("loaded"):
-                    for child in self.stream.get_children(previous["iid"]):
-                        self.stream.delete(child)
-                    node["loaded"] = False
-                    self.stream.insert(previous["iid"], "end", text="", values=feed_row(description="Expand to inspect calls"))
-                    if self.stream.item(previous["iid"], "open"):
-                        self._populate_group(previous["iid"], node)
-                last_changed_iid = previous["iid"]
-            elif signature and signature in self._single_hooks:
-                previous = self._single_hooks.pop(signature)
-                was_selected = previous["iid"] in self.stream.selection()
-                position = self.stream.index(previous["iid"])
-                top_position = self._top_nodes.index(previous)
-                self._top_nodes.remove(previous)
-                self.stream.delete(previous["iid"])
-                self.feed_nodes.pop(previous["iid"], None)
-                last_changed_iid = self._insert_group(previous["entries"] + [(raw, item)], signature, position, top_position)
-                if was_selected:
-                    self.stream.selection_set(last_changed_iid)
-            else:
-                last_changed_iid = self._insert_event("", raw, item)
-        if self.follow.get() and last_changed_iid:
-            self.stream.see(last_changed_iid)
+        changed_line: int | None = None
+        self.stream.configure(state="normal")
+        try:
+            for raw, item in self.records[start:]:
+                if self._is_perception_hook(item) and not self.show_perception_hooks.get():
+                    continue
+                if self._item_kind(item) not in selected_types:
+                    continue
+                if needle and needle not in raw.casefold():
+                    continue
+                self._visible_records.append((raw, item))
+                signature = self._hook_signature(item)
+                if signature and signature in self._hook_groups:
+                    row = self._hook_groups[signature]
+                    row["entries"].append((raw, item))
+                    values = self._group_row_values(row["entries"], signature)
+                    row["values"] = values
+                    self._replace_stream_line(row["line"], values, row["tag"])
+                    changed_line = row["line"]
+                elif signature and signature in self._single_hooks:
+                    previous = self._single_hooks.pop(signature)
+                    entries = previous["entries"] + [(raw, item)]
+                    script, procedure = signature
+                    label = f"{script}.{procedure}" if procedure else script
+                    row_kind = "SCRIPT HOOK" if procedure else f"HOOK {script}"
+                    values = self._group_row_values(entries, signature)
+                    tag = self._ensure_type_tag(row_kind)
+                    previous.update(kind="group", entries=entries, values=values, label=label, hook_trace=not bool(procedure), tag=tag)
+                    self._hook_groups[signature] = previous
+                    self._replace_stream_line(previous["line"], values, tag)
+                    changed_line = previous["line"]
+                else:
+                    changed_line = self._insert_event(raw, item)
+        finally:
+            self.stream.configure(state="disabled")
+        if self.follow.get() and changed_line is not None:
+            self.stream.see("end")
         self._update_status()
 
-    def _insert_group(self, entries: list[tuple[str, dict]], signature: tuple[str, str], position: int = "end", top_position: int | None = None) -> str:
+    def _group_row_values(self, entries: list[tuple[str, dict]], signature: tuple[str, str]) -> tuple[str, ...]:
         script, procedure = signature
         label = f"{script}.{procedure}" if procedure else script
         row_kind = "SCRIPT HOOK" if procedure else f"HOOK {script}"
         time_range = self._record_time(entries[0][1]) if len(entries) == 1 else f"{self._record_time(entries[0][1])}–{self._record_time(entries[-1][1])}"
-        values = feed_row(time=time_range, kind=row_kind, source=label if procedure else "", count=f"{len(entries)} calls")
-        iid = self.stream.insert("", position, values=values, tags=("event",), open=False)
-        node = {"kind": "group", "entries": entries, "loaded": False, "label": label, "hook_trace": not bool(procedure)}
-        self.feed_nodes[iid] = node
-        self.stream.insert(iid, "end", text="", values=feed_row(description="Expand to inspect calls"))
-        top_node = {"iid": iid, "signature": signature, "entries": entries, "kind": "group"}
-        self._top_nodes.insert(top_position if top_position is not None else len(self._top_nodes), top_node)
-        self._hook_groups[signature] = top_node
-        return iid
+        latest_cells = self._record_cells(entries[-1][1])
+        latest_cells["kind"] = row_kind
+        if procedure and not latest_cells.get("source"):
+            latest_cells["source"] = label
+        return feed_row(time=time_range, count=f"{len(entries)} calls", **latest_cells)
+
+    def _insert_group(self, entries: list[tuple[str, dict]], signature: tuple[str, str]) -> int:
+        script, procedure = signature
+        label = f"{script}.{procedure}" if procedure else script
+        row_kind = "SCRIPT HOOK" if procedure else f"HOOK {script}"
+        values = self._group_row_values(entries, signature)
+        tag = self._ensure_type_tag(row_kind)
+        line = self._append_stream_line(values, tag)
+        row = {"kind": "group", "entries": entries, "values": values, "signature": signature, "line": line, "label": label, "hook_trace": not bool(procedure), "tag": tag}
+        self._feed_rows.append(row)
+        self._hook_groups[signature] = row
+        return line
 
     def _follow_latest_changed(self) -> None:
-        children = self.stream.get_children()
-        if self.follow.get() and children:
-            self.stream.see(children[-1])
+        if self.follow.get() and self._feed_rows:
+            self.stream.see("end")
 
     def _read_follow_position(self) -> None:
         self.follow.set(self.stream.yview()[1] >= 0.999)
@@ -1631,17 +1942,37 @@ class F2Viewer:
             return None
         return {"id": hook_id, "scripts": int(match.group(2)), "args": args, "returns": returns, "name": HOOK_NAMES.get(hook_id, f"UNKNOWN_{hook_id}")}
 
+    def _format_pid(self, raw_pid, explicit_name: str | None = None) -> str:
+        try:
+            pid = int(raw_pid)
+        except (TypeError, ValueError):
+            return f"{explicit_name} (PID {raw_pid})" if explicit_name else f"object (PID {raw_pid})"
+        if explicit_name:
+            return f"{explicit_name} (PID {pid})"
+        if pid < 0:
+            return f"none (PID {pid})"
+        name = self.pid_names.get(pid)
+        if not name:
+            if pid == 16777216:
+                name = "dude"
+            else:
+                obj_type = (pid >> 24) & 0xFF
+                proto_id = pid & 0xFFFFFF
+                type_label = PID_TYPE_NAMES.get(obj_type)
+                name = f"{type_label} prototype {proto_id}" if type_label else f"prototype {pid}"
+        return f"{name} (PID {pid})"
+
     def _format_hook_value(self, value) -> str:
         if isinstance(value, dict):
             if "pid" in value:
-                try:
-                    pid = int(value["pid"])
-                except (TypeError, ValueError):
-                    return f"object PID {value['pid']}"
-                name = self.pid_names.get(pid)
-                if not name and pid >= 16777216:
-                    name = f"critter prototype {pid - 16777216}"
-                return f"{name or f'prototype {pid}'} (PID {pid})"
+                explicit_name = str(value["name"]) if value.get("name") else None
+                base = self._format_pid(value["pid"], explicit_name)
+                extras = [
+                    f"{self._humanize_key(key)}: {self._format_hook_value(item)}"
+                    for key, item in value.items()
+                    if key not in ("pid", "name")
+                ]
+                return " · ".join([base, *extras]) if extras else base
             return " · ".join(f"{self._humanize_key(key)}: {self._format_hook_value(item)}" for key, item in value.items())
         if isinstance(value, list):
             if not value:
@@ -1695,6 +2026,8 @@ class F2Viewer:
     def _hook_cells(self, hook: dict) -> dict:
         labels = HOOK_ARGUMENTS.get(hook["id"], ())
         cells, fields = {}, []
+        light_intensity = None
+        light_radius = None
         for index, value in enumerate(hook["args"]):
             label = labels[index] if index < len(labels) else f"argument {index}"
             if label == "hit mode":
@@ -1704,6 +2037,26 @@ class F2Viewer:
                     value_text = self._format_hook_value(value)
             elif label in ("aimed attack", "use distance", "melee attack") and value in (0, 1):
                 value_text = "yes" if value else "no"
+            elif hook["name"] == "SETLIGHTING" and label == "object":
+                if value in (-1, 0, None):
+                    value_text = "map light"
+                else:
+                    value_text = self._format_hook_value(value)
+                cells["source"] = value_text
+                continue
+            elif hook["name"] == "SETLIGHTING" and label == "intensity":
+                try:
+                    intensity_int = int(value)
+                    pct = round((intensity_int / 65536.0) * 100)
+                    value_text = f"{intensity_int} ({pct}%)"
+                    light_intensity = value_text
+                except (TypeError, ValueError):
+                    value_text = self._format_hook_value(value)
+                    light_intensity = value_text
+            elif hook["name"] == "SETLIGHTING" and label == "radius":
+                value_text = self._format_hook_value(value)
+                if isinstance(value, int) and value >= 0:
+                    light_radius = str(value)
             else:
                 value_text = self._format_hook_value(value)
             column = HOOK_ARGUMENT_COLUMNS.get(label)
@@ -1713,6 +2066,14 @@ class F2Viewer:
                 cells[column] = value_text
             else:
                 fields.append(f"{label}: {value_text}")
+        if hook["name"] == "SETLIGHTING":
+            light_parts = []
+            if light_intensity is not None:
+                light_parts.append(f"intensity {light_intensity}")
+            if light_radius is not None:
+                light_parts.append(f"radius {light_radius}")
+            if light_parts:
+                cells["result"] = " · ".join(light_parts)
         if hook["returns"]:
             returns = "returns " + ", ".join(self._format_hook_value(value) for value in hook["returns"])
             cells["result"] = " · ".join(filter(None, (cells.get("result"), returns)))
@@ -1720,30 +2081,99 @@ class F2Viewer:
         cells["description"] = " · ".join(fields)
         return cells
 
+    def _ensure_type_tag(self, type_key: str) -> str:
+        """Configure and return a unique Treeview tag for an individual event type."""
+        normalized = type_key.strip().casefold() or "record"
+        tag = "ev_" + (re.sub(r"[^a-z0-9]+", "_", normalized).strip("_") or "record")
+        if tag not in self._configured_tags:
+            self.stream.tag_configure(tag, foreground=event_color_for(normalized))
+            self._configured_tags.add(tag)
+        return tag
+
     @classmethod
-    def _record_tag(cls, item: dict) -> str:
-        message = item.get("received", item)
-        kind = cls._kind(item).casefold()
-        if isinstance(message, dict) and (message.get("type") in ("crash", "error") or message.get("name") in ("script_error", "script_error_summary")):
+    def _record_tag_key(cls, item: dict) -> str:
+        """Return 'bad', 'ok', or a specific event-type color key (every event type is distinct)."""
+        # 1. Actual unexpected errors & test failures -> big bold red.
+        if "hang" in item or "timeout" in item:
             return "bad"
-        if cls._hook_of(item):
-            return "event"
-        if kind in ("warning", "hang", "unreadable", "issue"):
-            return "warn"
-        if kind == "heartbeat":
-            return "dim"
-        if kind.startswith("event:"):
-            return "event"
-        if kind == "dialog":
-            return "dialog"
-        if kind == "monitor":
-            return "monitor"
-        return ""
+        if "exit" in item:
+            code = item.get("exit")
+            if isinstance(code, int) and code not in (0, 75):
+                return "bad"
+            return "exit"
+        if isinstance(item.get("result"), dict):
+            outcome = str(item["result"].get("outcome", "")).upper()
+            if outcome == "FAILED":
+                return "bad"
+            if outcome == "PASSED":
+                return "ok"
+            return "test result"
+        if isinstance(item.get("StepResult"), dict):
+            status = str(item["StepResult"].get("status", "")).upper()
+            severity = str(item["StepResult"].get("severity", "")).lower()
+            if severity == "critical" or status in ("FAILED", "FAIL", "ERROR", "HANG", "CRASH", "ANIM_FAIL"):
+                return "bad"
+            if status in ("PASSED", "PASS", "OK"):
+                return "ok"
+            return f"step {status.casefold() or 'result'}"
+        if isinstance(item.get("step-start"), dict):
+            return "step start"
+        if isinstance(item.get("suite"), dict):
+            suite = item["suite"]
+            if int(suite.get("failed", 0) or 0) > 0:
+                return "bad"
+            if suite.get("state") == "done":
+                return "ok"
+            return "suite"
+
+        message = item.get("received")
+        if isinstance(message, dict):
+            msg_type = str(message.get("type", "")).casefold()
+            msg_name = str(message.get("name", "")).casefold()
+            if msg_type == "crash" or msg_name in ("script_error", "script_error_summary"):
+                return "bad"
+            hook = cls._hook_of(item)
+            if hook:
+                return f"hook {hook['name'].casefold()}"
+            if msg_type == "log":
+                text = str(message.get("text", ""))
+                if UNEXPECTED_LOG_RE.search(text):
+                    return "bad"
+                if re.match(r"Gsound:\s*playing (?:ambient map sfx|music|music track):", text.strip(), re.IGNORECASE):
+                    return "music"
+                return "log"
+            if msg_type == "event":
+                if msg_name == "script":
+                    return "script hook"
+                return msg_name.replace("-", " ").replace("_", " ") or "event"
+            return msg_type or "record"
+
+        # 2. Commands & top-level runner / session records.
+        if isinstance(item.get("sent"), dict):
+            cmd = str(item["sent"].get("cmd", "")).strip().casefold()
+            return f"cmd:{cmd}" if cmd else "command"
+        for field in ("warning", "unreadable", "patched", "checkpoint", "intent", "run", "runner", "heartbeat"):
+            if field in item:
+                return field
+        return cls._kind(item).casefold() or "record"
+
+    def _record_tag(self, item: dict) -> str:
+        if self._match_expected_error(item):
+            return self._ensure_type_tag("expected error")
+        key = self._record_tag_key(item)
+        if key in ("bad", "ok"):
+            return key
+        return self._ensure_type_tag(key)
 
     def _name_of(self, value) -> str:
-        """Short cell text for an actor or object."""
-        if isinstance(value, dict) and value.get("name"):
-            return str(value["name"])
+        """Short cell text for an actor or object, keeping PIDs visible when present."""
+        if isinstance(value, dict):
+            if value.get("name"):
+                if value.get("pid") is not None:
+                    return f"{value['name']} (PID {value['pid']})"
+                return str(value["name"])
+            if "pid" in value:
+                return self._format_pid(value["pid"])
         return self._display_text(value)
 
     def _fields_text(self, record: dict, used: tuple[str, ...]) -> str:
@@ -1759,17 +2189,24 @@ class F2Viewer:
             return self._message_cells(message)
         if "sent" in item:
             sent = item["sent"]
-            cells = {"kind": "COMMAND", "source": sent.get("cmd", "command"), "description": self._fields_text(sent, ("cmd", "tile", "value"))}
+            used = ["cmd", "tile", "value"]
+            cells = {"kind": "COMMAND", "source": sent.get("cmd", "command")}
+            if sent.get("map") is not None:
+                cells["target"] = str(sent["map"])
+                used.append("map")
             if sent.get("tile") is not None:
                 cells["tile"] = sent["tile"]
             if sent.get("value") is not None:
                 cells["result"] = self._format_hook_value(sent["value"])
+            cells["description"] = self._fields_text(sent, tuple(used))
             return cells
         if "intent" in item:
             return {"kind": "INTENT", "description": item["intent"]}
         if "heartbeat" in item:
             beat = item["heartbeat"]
-            return {"kind": "HEARTBEAT", "result": beat.get("screen", "?"), "description": f"sample {beat.get('count', '?')}"}
+            extra = self._fields_text(beat, ("screen", "count"))
+            desc = " · ".join(filter(None, (f"sample {beat.get('count', '?')}", extra)))
+            return {"kind": "HEARTBEAT", "result": beat.get("screen", "?"), "description": desc}
         if isinstance(item.get("suite"), dict):
             suite = item["suite"]
             return {"kind": "SUITE", "source": suite.get("stage", ""), "result": suite.get("state", ""), "description": " · ".join(f"{suite.get(key, 0)} {key}" for key in ("passed", "failed", "unseen"))}
@@ -1779,12 +2216,28 @@ class F2Viewer:
         if isinstance(item.get("result"), dict):
             result = item["result"]
             return {"kind": "TEST RESULT", "source": result.get("test", ""), "result": result.get("outcome", ""), "description": f"{result.get('ran', '?')} of {result.get('of', '?')} steps run. Test is over."}
+        if isinstance(item.get("step-start"), dict):
+            step = item["step-start"]
+            return {"kind": "STEP START", "source": f"step {step.get('index', '?')}", "description": step.get("title", "")}
+        if isinstance(item.get("StepResult"), dict):
+            result = item["StepResult"]
+            origin = str(result.get("origin", ""))
+            severity = str(result.get("severity", ""))
+            result_text = " · ".join(filter(None, (severity.upper(), f"{result.get('ms', '?')}ms")))
+            explanation = " · ".join(filter(None, (f"origin: {origin}" if origin else "", result.get("detail", ""), result.get("reason", ""))))
+            return {"kind": f"STEP {str(result.get('status', 'result')).upper()}", "source": result.get("title", ""), "result": result_text, "description": explanation}
+        if isinstance(item.get("expected-errors"), list):
+            rules = [r for r in item["expected-errors"] if isinstance(r, dict)]
+            summary = " · ".join(str(r.get("reason") or r.get("pattern") or "") for r in rules if r.get("reason") or r.get("pattern"))
+            return {"kind": "EXPECTED ERRORS", "result": f"{len(rules)} rule{'s' if len(rules) != 1 else ''}", "description": summary}
         if isinstance(item.get("run"), dict):
             run = item["run"]
             return {"kind": "RUN", "source": run.get("label", ""), "description": self._fields_text(run, ("label",))}
         for field in ("warning", "patched", "checkpoint", "hang", "exit", "unreadable"):
             if field in item:
-                return {"kind": field.upper(), "description": self._format_hook_value(item[field])}
+                extra = self._fields_text(item, ("time", field))
+                desc = " · ".join(filter(None, (self._format_hook_value(item[field]), extra)))
+                return {"kind": field.upper(), "description": desc}
         return {"kind": "RECORD", "description": self._format_hook_value(item)}
 
     def _message_cells(self, message: dict) -> dict:
@@ -1799,44 +2252,133 @@ class F2Viewer:
                 return {"kind": "MUSIC", "source": "music track", "description": music.group(1)}
             return {"kind": "LOG", "description": text}
         if kind == "dialog":
-            return {"kind": "DIALOG", "description": self._display_text(message.get("reply", "Dialog opened"))}
+            cells = {"kind": "DIALOG"}
+            used = ["type", "reply"]
+            for key in ("speaker", "name", "who"):
+                if message.get(key) is not None:
+                    cells["source"] = self._name_of(message[key])
+                    used.append(key)
+                    break
+            if message.get("tile") is not None:
+                cells["tile"] = message["tile"]
+                used.append("tile")
+            reply_text = self._display_text(message.get("reply", "Dialog opened"))
+            extra = self._fields_text(message, tuple(used))
+            cells["description"] = " · ".join(filter(None, (reply_text, extra)))
+            return cells
         if kind == "observe":
             player = message.get("player") if isinstance(message.get("player"), dict) else {}
             facts = [f"{label} {'/'.join(map(str, player[key]))}" for key, label in (("hp", "HP"), ("ap", "AP")) if isinstance(player.get(key), list)]
-            if isinstance(message.get("objects"), list):
-                facts.append(f"{len(message['objects'])} objects")
+            if player.get("pid") is not None:
+                facts.append(f"PID {player['pid']}")
+            if player.get("elevation") not in (None, 0):
+                facts.append(f"elev {player['elevation']}")
+            if player.get("combatants"):
+                facts.append(f"{player['combatants']} combatants")
+            objects = message.get("objects")
+            if isinstance(objects, list):
+                preview = [self._name_of(obj) for obj in objects[:4]]
+                if len(objects) > 4:
+                    preview.append(f"+{len(objects) - 4} more")
+                obj_text = f"{len(objects)} objects" + (f" ({', '.join(preview)})" if preview else "")
+                facts.append(obj_text)
+            extra = self._fields_text(message, ("type", "map", "screen", "player", "objects"))
+            if extra:
+                facts.append(extra)
             return {"kind": "OBSERVE", "source": message.get("map", ""), "tile": player.get("tile", ""), "result": message.get("screen", ""), "description": " · ".join(facts)}
 
         cells = {"kind": kind.upper()}
         used = ["type"]
+        extra_notes: list[str] = []
         if kind == "event":
             name = str(message.get("name", "event"))
             used.append("name")
             cells["kind"] = name.replace("-", " ").replace("_", " ").upper()
             if name == "script":
                 cells.update(kind="SCRIPT HOOK", source=f"{message.get('script', '?')}.{message.get('proc', '?')}")
-                used += ["script", "proc", "sid", "instance"]
+                used += ["script", "proc"]
             elif name in ("script_error", "script_error_summary"):
-                return {"kind": "SCRIPT ERROR", "source": f"{message.get('script', '?')}.{message.get('proc', '?')}", "result": f"x{message.get('count', 1)}", "description": self._display_text(message.get("message", ""))}
+                used += ["script", "proc", "count", "message"]
+                msg_text = self._display_text(message.get("message", ""))
+                extra = self._fields_text(message, tuple(used))
+                expected = self._match_expected_error({"received": message})
+                kind_label = "EXPECTED ERROR" if expected else "SCRIPT ERROR"
+                reason_note = f"expected: {expected['reason']}" if expected and expected.get("reason") else ("expected negative test" if expected else "")
+                return {
+                    "kind": kind_label,
+                    "source": f"{message.get('script', '?')}.{message.get('proc', '?')}",
+                    "result": f"x{message.get('count', 1)}",
+                    "description": " · ".join(filter(None, (reason_note, msg_text, extra))),
+                }
             elif name == "variable":
-                return {"kind": "VARIABLE", "source": f"global {message.get('id', '?')}", "result": f"{self._display_text(message.get('from', '?'))} → {self._display_text(message.get('to', '?'))}"}
+                used += ["id", "from", "to"]
+                extra = self._fields_text(message, tuple(used))
+                return {
+                    "kind": "VARIABLE",
+                    "source": f"global {message.get('id', '?')}",
+                    "result": f"{self._display_text(message.get('from', '?'))} → {self._display_text(message.get('to', '?'))}",
+                    "description": extra,
+                }
             elif name == "attack":
+                used += ["by", "at", "hit", "damage"]
+                attacker = message.get("by") if isinstance(message.get("by"), dict) else {}
                 victim = message.get("at") if isinstance(message.get("at"), dict) else {}
-                state = " · ".join(filter(None, (f"HP {victim['hp']}" if "hp" in victim else "", "dead" if victim.get("dead") else "")))
-                return {"kind": "ATTACK", "source": self._name_of(message.get("by", "?")), "target": self._name_of(message.get("at", "?")), "tile": victim.get("tile", ""),
-                        "result": f"{'hit' if message.get('hit') else 'miss'} · {self._display_text(message.get('damage', 0))} damage", "description": state}
+                parts = []
+                if "hp" in victim:
+                    parts.append(f"HP {victim['hp']}")
+                if victim.get("dead"):
+                    parts.append("dead")
+                if victim.get("side"):
+                    parts.append(f"side {victim['side']}")
+                if victim.get("team") is not None:
+                    parts.append(f"team {victim['team']}")
+                if attacker.get("tile") is not None and attacker.get("tile") != victim.get("tile"):
+                    parts.append(f"from tile {attacker['tile']}")
+                extra = self._fields_text(message, tuple(used))
+                if extra:
+                    parts.append(extra)
+                return {
+                    "kind": "ATTACK",
+                    "source": self._name_of(message.get("by", "?")),
+                    "target": self._name_of(message.get("at", "?")),
+                    "tile": victim.get("tile", ""),
+                    "result": f"{'hit' if message.get('hit') else 'miss'} · {self._display_text(message.get('damage', 0))} damage",
+                    "description": " · ".join(parts),
+                }
+        elif kind == "gvar":
+            if message.get("id") is not None:
+                cells["source"] = f"global {message['id']}"
+                used.append("id")
+        elif kind == "mvar":
+            if message.get("id") is not None:
+                cells["source"] = f"map var {message['id']}"
+                used.append("id")
         elif kind in ("float", "monitor", "popup", "issue", "error", "crash"):
             if message.get("name"):
-                cells["source"] = message["name"]
+                cells["source"] = self._format_pid(message["pid"], str(message["name"])) if message.get("pid") is not None else message["name"]
                 used.append("name")
+                if message.get("pid") is not None:
+                    used.append("pid")
 
-        for key, prefix in (("who", ""), ("script", ""), ("stat", "stat "), ("perk", "perk "), ("id", "id ")):
+        for key, prefix in (("who", ""), ("script", ""), ("stat", "stat "), ("skill", "skill "), ("perk", "perk "), ("id", "id ")):
             if "source" not in cells and message.get(key) is not None:
-                cells["source"] = prefix + self._name_of(message[key])
+                val = message[key]
+                cells["source"] = prefix + self._name_of(val)
                 used.append(key)
+                if isinstance(val, dict):
+                    if "tile" not in cells and message.get("tile") is None and val.get("tile") is not None:
+                        cells["tile"] = val["tile"]
+                    detail = self._fields_text(val, ("name", "pid", "tile"))
+                    if detail:
+                        extra_notes.append(detail)
         if message.get("target") is not None:
-            cells["target"] = self._name_of(message["target"])
+            val = message["target"]
+            cells["target"] = self._name_of(val)
             used.append("target")
+            if isinstance(val, dict):
+                detail = self._fields_text(val, ("name", "pid"))
+                if detail:
+                    extra_notes.append(f"target: {detail}")
         if message.get("tile") is not None:
             cells["tile"] = message["tile"]
             used.append("tile")
@@ -1852,12 +2394,18 @@ class F2Viewer:
                 results.append("ok")
             used.append("ok")
         cells["result"] = " · ".join(results)
+        desc_parts = []
         for key in ("text", "message", "reply"):
             if message.get(key) is not None:
-                cells["description"] = self._display_text(message[key])
+                desc_parts.append(self._display_text(message[key]))
+                used.append(key)
                 break
-        else:
-            cells["description"] = self._fields_text(message, tuple(used))
+        if extra_notes:
+            desc_parts.extend(extra_notes)
+        remaining = self._fields_text(message, tuple(used))
+        if remaining:
+            desc_parts.append(remaining)
+        cells["description"] = " · ".join(desc_parts)
         return cells
 
     def _record_summary(self, item: dict) -> tuple[str, str]:
@@ -1867,52 +2415,33 @@ class F2Viewer:
             parts.append(str(cells["description"]))
         return cells["kind"], " · ".join(parts)
 
-    def _insert_event(self, parent: str, raw: str, item: dict) -> str:
+    def _insert_event(self, raw: str, item: dict) -> int:
         values = feed_row(time=self._record_time(item), **self._record_cells(item))
-        iid = self.stream.insert(parent, "end", values=values, tags=((self._record_tag(item),) if self._record_tag(item) else ()))
-        self.feed_nodes[iid] = {"kind": "event", "entries": [(raw, item)]}
-        if not parent:
-            top_node = {"iid": iid, "signature": self._hook_signature(item), "entries": [(raw, item)], "kind": "event"}
-            self._top_nodes.append(top_node)
-            if top_node["signature"]:
-                self._single_hooks[top_node["signature"]] = top_node
-        return iid
+        tag = self._record_tag(item)
+        line = self._append_stream_line(values, tag)
+        signature = self._hook_signature(item)
+        row = {"kind": "event", "entries": [(raw, item)], "values": values, "signature": signature, "line": line, "tag": tag}
+        self._feed_rows.append(row)
+        if signature:
+            self._single_hooks[signature] = row
+        return line
 
-    def expand_group(self, _event=None) -> None:
-        iid = self.stream.focus()
-        if not iid:
-            selection = self.stream.selection()
-            if not selection:
-                return
-            iid = selection[0]
-        node = self.feed_nodes.get(iid)
-        if not node or node.get("loaded"):
-            return
-        self._populate_group(iid, node)
+    def _active_feed_row(self) -> dict | None:
+        if self._active_line is not None and 1 <= self._active_line <= len(self._feed_rows):
+            return self._feed_rows[self._active_line - 1]
+        return None
 
-    def _populate_group(self, iid: str, node: dict) -> None:
-        if node.get("loaded"):
+    def _on_stream_cursor(self, _event=None) -> None:
+        try:
+            line = int(self.stream.index("insert").split(".")[0])
+        except (tk.TclError, ValueError):
             return
-        for child in self.stream.get_children(iid):
-            self.stream.delete(child)
-        entries = node["entries"]
-        if node["kind"] == "group" and len(entries) > 100:
-            for start in range(0, len(entries), 100):
-                page_entries = entries[start:start + 100]
-                end = start + len(page_entries)
-                page = self.stream.insert(iid, "end", values=feed_row(kind="DETAILS", description=f"Calls {start + 1}–{end}", count=f"{len(page_entries)} calls"), open=False)
-                self.feed_nodes[page] = {"kind": "page", "entries": page_entries, "loaded": False, "label": f"Calls {start + 1}–{end}"}
-                self.stream.insert(page, "end", text="", values=feed_row(description="Expand to inspect events"))
-        else:
-            for raw, item in entries:
-                self._insert_event(iid, raw, item)
-        node["loaded"] = True
+        if 1 <= line <= len(self._feed_rows):
+            self._active_line = line
+            self.show_selected()
 
     def show_selected(self, _event=None) -> None:
-        selection = self.stream.selection()
-        if not selection:
-            return
-        node = self.feed_nodes.get(selection[0])
+        node = self._active_feed_row()
         if not node:
             return
         if node["kind"] == "group":
@@ -1921,9 +2450,7 @@ class F2Viewer:
             first_kind, first_summary = self._record_summary(first)
             last_kind, last_summary = self._record_summary(last)
             category = "Repeated engine hook" if node.get("hook_trace") else "Repeated script procedure"
-            text = f"{category} · {node['label']}\n{len(node['entries'])} calls · {self._record_time(first)}–{self._record_time(last)}. Expand the row to browse every occurrence.\n\nFirst: {first_kind} · {first_summary}\n\nLatest: {last_kind} · {last_summary}\n\nUse Copy event record to copy every raw occurrence."
-        elif node["kind"] == "page":
-            text = f"{node['label']} · {len(node['entries'])} events. Expand this row to inspect individual records."
+            text = f"{category} · {node['label']}\n{len(node['entries'])} calls · {self._record_time(first)}–{self._record_time(last)}.\n\nFirst: {first_kind} · {first_summary}\n\nLatest: {last_kind} · {last_summary}\n\nUse Copy raw event record(s) to copy every occurrence."
         else:
             _raw, item = node["entries"][0]
             kind, summary = self._record_summary(item)
@@ -1934,12 +2461,14 @@ class F2Viewer:
         self.details.configure(state="disabled")
 
     def _show_feed_menu(self, event) -> str:
-        iid = self.stream.identify_row(event.y)
-        if iid:
-            self.stream.selection_set(iid)
-            self.stream.focus(iid)
+        try:
+            line = int(self.stream.index(f"@{event.x},{event.y}").split(".")[0])
+        except (tk.TclError, ValueError):
+            line = 0
+        if 1 <= line <= len(self._feed_rows):
+            self._active_line = line
             self.show_selected()
-            self.feed_menu.tk_popup(event.x_root, event.y_root)
+        self.feed_menu.tk_popup(event.x_root, event.y_root)
         return "break"
 
     def _show_details_menu(self, event) -> str:
@@ -1952,19 +2481,37 @@ class F2Viewer:
         self.root.update_idletasks()
         self._set_output("Copied to clipboard.")
 
+    def select_all_feed(self, _event=None) -> str:
+        self.stream.tag_add("sel", "1.0", "end-1c")
+        return "break"
+
+    def copy_feed_selection(self, _event=None) -> str:
+        try:
+            text = self.stream.get("sel.first", "sel.last")
+        except tk.TclError:
+            text = ""
+        if text:
+            self._clipboard(text)
+            return "break"
+        return self.copy_selected_records()
+
     def copy_row_summary(self, _event=None) -> str:
-        selection = self.stream.selection()
-        if selection:
-            values = self.stream.item(selection[0], "values")
-            self._clipboard(" · ".join(str(value) for value in values if value))
+        node = self._active_feed_row()
+        if node:
+            self._clipboard(" · ".join(str(value) for value in node["values"] if value))
         return "break"
 
     def copy_selected_records(self, _event=None) -> str:
-        selection = self.stream.selection()
-        if selection:
-            node = self.feed_nodes.get(selection[0])
-            if node and node.get("entries"):
-                self._clipboard("\n".join(raw for raw, _item in node["entries"]))
+        try:
+            first_line = int(self.stream.index("sel.first").split(".")[0])
+            last_line = int(self.stream.index("sel.last").split(".")[0])
+            rows = [self._feed_rows[idx - 1] for idx in range(first_line, last_line + 1) if 1 <= idx <= len(self._feed_rows)]
+        except (tk.TclError, ValueError):
+            node = self._active_feed_row()
+            rows = [node] if node else []
+        raws = [raw for row in rows for raw, _item in row.get("entries", [])]
+        if raws:
+            self._clipboard("\n".join(raws))
         return "break"
 
     def copy_detail_selection(self, _event=None) -> str:

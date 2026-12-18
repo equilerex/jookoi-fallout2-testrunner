@@ -4,6 +4,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { matchExpectedError, type ExpectedErrorRule } from './expect.ts';
 
 export type Severity = 'crash' | 'error' | 'warn';
 export type Flag = {
@@ -53,8 +54,24 @@ export function digest(sessionFolder: string) {
   let heartbeats = 0;
   let heartbeatScreen = '';
   const timeouts: { reason: string; screenshot?: string }[] = [];
+  const steps: { index?: number; title: string; status?: string; ms?: number; detail?: string; origin?: string; severity?: string; reason?: string }[] = [];
+  const expectedErrors: ExpectedErrorRule[] = [];
+  let expectedErrorHits = 0;
 
   for (const entry of lines) {
+    if (Array.isArray(entry['expected-errors'])) expectedErrors.push(...entry['expected-errors']);
+    if (Array.isArray(entry['step-start']?.expectedErrors)) expectedErrors.push(...entry['step-start'].expectedErrors);
+  }
+
+  for (const entry of lines) {
+    if (entry['step-start']) steps.push({ index: entry['step-start'].index, title: String(entry['step-start'].title ?? 'step'), status: 'running' });
+    if (entry.StepResult) {
+      const result = entry.StepResult;
+      const prior = [...steps].reverse().find((step) => step.title === result.title && step.status === 'running');
+      const diagnosis = { origin: result.origin, severity: result.severity, reason: result.reason };
+      if (prior) Object.assign(prior, { status: result.status, ms: result.ms, detail: result.detail, ...diagnosis });
+      else steps.push({ title: String(result.title ?? 'step'), status: String(result.status), ms: Number(result.ms), detail: result.detail, ...diagnosis });
+    }
     if (entry.heartbeat) {
       heartbeats++;
       heartbeatScreen = String(entry.heartbeat.screen ?? heartbeatScreen);
@@ -81,11 +98,18 @@ export function digest(sessionFolder: string) {
     else if (message.type === 'error') flag('error', String(message.text ?? message.message ?? 'error'), entry.time, lastIntent);
     else if (message.type === 'log' && message.text) {
       const severity = classify(message.text);
-      if (severity) flag(severity, message.text, entry.time, lastIntent);
+      if (severity) {
+        if (matchExpectedError(entry, expectedErrors)) expectedErrorHits++;
+        else flag(severity, message.text, entry.time, lastIntent);
+      }
     } else if (message.type === 'observe' && message.map) maps.add(message.map);
     else if (message.type === 'dialog') dialogs++;
     else if (message.type === 'event') {
       if (message.name === 'script_error' || message.name === 'script_error_summary') {
+        if (matchExpectedError(entry, expectedErrors)) {
+          expectedErrorHits += Number(message.count ?? 1);
+          continue;
+        }
         const script = String(message.script ?? 'unknown');
         const procedure = String(message.proc ?? 'unknown');
         const text = `${message.message ?? 'script error'} [${script}.${procedure}+0x${Number(message.procOffset ?? 0).toString(16)}, bytecode 0x${Number(message.offset ?? 0).toString(16)}, opcode ${message.opcode ?? '?'}]`;
@@ -128,6 +152,8 @@ export function digest(sessionFolder: string) {
     heartbeats,
     heartbeatScreen,
     timeouts,
+    steps,
+    expectedErrorHits,
   };
   return summary;
 }
@@ -137,9 +163,12 @@ export function render(summary: ReturnType<typeof digest>) {
   const verdict = summary.crawl ? `CRAWL seed ${summary.crawl.seed}, ${summary.crawl.maps} map(s), ${summary.crawl.findings.length} finding(s), verbs ${summary.crawl.modes.join(',')}${summary.crawl.durationSeconds === undefined ? '' : `, ${summary.crawl.durationSeconds}s${summary.crawl.stayedToDeadline ? ' to deadline' : ''}`}` : summary.spec ? (summary.spec.passed ? `PASSED ${summary.spec.ran}/${summary.spec.of}` : `FAILED at step ${summary.spec.ran}/${summary.spec.of}`) : 'no spec report';
   out.push(`${summary.session}  ${summary.seconds}s  ${verdict}${summary.spec ? `  ${summary.spec.name}` : ''}${summary.patched ? '  PATCHED (a jump or setup was used)' : ''}`);
   if (summary.failure) out.push(`failure: ${summary.failure.reason}${summary.failure.picture ? `  picture ${summary.failure.picture}` : ''}${summary.failure.checkpoint ? `  rerun: node tools/f2.ts start --checkpoint ${summary.failure.checkpoint}` : ''}`);
+  const criticalSteps = summary.steps.filter((step) => step.severity === 'critical');
+  for (const step of criticalSteps) out.push(`CRITICAL ${step.origin ?? 'unknown'} failure: ${step.title}${step.detail ? ` — ${step.detail}` : ''}`);
+  if (summary.steps.length) out.push(`harness steps: ${summary.steps.map((step) => `${step.status}${step.origin ? ` [${step.origin}${step.severity ? `/${step.severity}` : ''}]` : ''} ${step.title}${step.ms === undefined ? '' : ` (${step.ms}ms)`}${step.detail ? `: ${step.detail}` : step.reason ? `: ${step.reason}` : ''}`).join('; ')}`);
   const counts = { crash: 0, error: 0, warn: 0 };
   for (const flag of summary.flags) counts[flag.severity]++;
-  out.push(`red flags: ${counts.crash} crash, ${counts.error} error, ${counts.warn} warn`);
+  out.push(`red flags: ${counts.crash} crash, ${counts.error} error, ${counts.warn} warn${summary.expectedErrorHits ? ` (${summary.expectedErrorHits} intentional negative-test error${summary.expectedErrorHits === 1 ? '' : 's'})` : ''}`);
   for (const flag of summary.flags.slice(0, 12)) {
     const site = flag.site ? `   [${flag.site.findingId ? `${flag.site.findingId} ` : ''}${flag.site.script}.${flag.site.procedure}+0x${flag.site.procedureOffset.toString(16)} bytecode 0x${flag.site.offset.toString(16)} opcode ${flag.site.opcode}${flag.site.parent ? ` from ${flag.site.parent}` : ''}; ${flag.site.firstMs}–${flag.site.lastMs}ms]` : '';
     out.push(`  ${flag.severity.toUpperCase()} x${flag.count}  ${flag.text.slice(0, 140)}${site}${flag.during ? `   (after: ${flag.during.slice(0, 60)})` : ''}`);

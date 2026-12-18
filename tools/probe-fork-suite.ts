@@ -614,6 +614,12 @@ try {
   // =========================================================================
   if (hasStage('features')) {
     beginStage('features');
+    f2('note', '--json', JSON.stringify({
+      'expected-errors': [
+        { script: 'gl_f2nullprobe', proc: 'null_probe_target', pattern: 'op_obj_pid: obj is NULL', reason: 'intentional negative test: script_error telemetry probe' },
+        { script: 'gl_f2features', pattern: 'add_trait\\(\\) - invalid trait id', reason: 'intentional negative test: invalid trait id returns -1' },
+      ],
+    }));
     banner('Features: Load-time SSL feature checks & script_error telemetry');
     for (let waited = 0; waited < 20; waited++) {
       const text = fs.readFileSync(activeRecordPath(), 'utf8');

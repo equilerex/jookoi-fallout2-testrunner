@@ -14,6 +14,12 @@ try {
   install('gl_f2features', source);
   install('gl_f2nullprobe', nullProbe);
   start('--character', '1');
+  f2('note', '--json', JSON.stringify({
+    'expected-errors': [
+      { script: 'gl_f2nullprobe', proc: 'null_probe_target', pattern: 'op_obj_pid: obj is NULL', reason: 'intentional negative test: script_error telemetry probe' },
+      { script: 'gl_f2features', pattern: 'add_trait\\(\\) - invalid trait id', reason: 'intentional negative test: invalid trait id returns -1' },
+    ],
+  }));
   // The script runs once when the game is loaded. Wait for its last line.
   for (let waited = 0; waited < 20; waited++) {
     f2('wait', '2');

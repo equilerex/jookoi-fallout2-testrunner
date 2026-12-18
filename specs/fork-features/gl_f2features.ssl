@@ -203,10 +203,10 @@ procedure run_checks begin
       hide_iface_tag(t);
       call eq("is_iface_tag_active(custom) after hide", is_iface_tag_active(t), 0);
    end
-   sfall_func2("interface_overlay", 16, 1);
-   sfall_func5("interface_print", "probe", 16, 10, 10, 215);
-   sfall_func2("interface_overlay", 16, 2);
-   sfall_func2("interface_overlay", 16, 0);
+   sfall_func2("interface_overlay", 4, 1);
+   call eq("interface_print on iface bar", sfall_func5("interface_print", "probe", 4, 10, 10, 215) != -1, 1);
+   sfall_func2("interface_overlay", 4, 2);
+   sfall_func2("interface_overlay", 4, 0);
    set_palette("color.pal");
 
    // Locks, hero appearance, metarule table, multi-quest failure value.

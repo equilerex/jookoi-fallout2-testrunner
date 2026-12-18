@@ -210,9 +210,14 @@ procedure run_gear_parade begin
    call ok("gear: armor parade across 8 outfits (Jacket/Leather/Metal/Combat/BoS/Power/APA/Robes)", wornCount == 8 and fidChanges >= 6);
    call ok("gear: Power Armor raises AC, DR, changes FID", ac1 > ac0 and dr1 > dr0 and fid1 != fid0);
 
-   // Equip Power Armor so all 5 heavy/energy/melee weapon classes have full animations
+   // Equip Power Armor so all 5 heavy/energy/melee weapon classes have full animations.
+   // Apply the Power Armor FID synchronously (wield_obj_critter queues the FID change as an animation,
+   // so without art_change_fid_num dude_obj would still have Robes' FID from pids[7] during this tick).
    arm := obj_carrying_pid_obj(dude_obj, 3);
-   if (arm) then wield_obj_critter(dude_obj, arm);
+   if (arm) then begin
+      wield_obj_critter(dude_obj, arm);
+      if (fid1) then art_change_fid_num(dude_obj, fid1);
+   end
    w1 := create_object_sid(115, 0, 0, -1); w3 := create_object_sid(9, 0, 0, -1);
    w4 := create_object_sid(15, 0, 0, -1); w5 := create_object_sid(11, 0, 0, -1); w6 := create_object_sid(25, 0, 0, -1);
    add_obj_to_inven(dude_obj, w1); add_obj_to_inven(dude_obj, w3);

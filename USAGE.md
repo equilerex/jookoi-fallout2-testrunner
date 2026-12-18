@@ -416,6 +416,26 @@ A `fight` step picks the torso when an aimed hit mode opens the body part window
 
 A spec names the mod it needs with `"profile": "<name from f2.local.json>"`. `run` starts that profile and refuses a session running another game. Without `profile` the viewer treats the spec as `vanilla`. `specs/*.json` is gitignored unless unignored by name, so a mod's specs stay local.
 
+## Standardized TypeScript harness
+
+`tools/driver.ts` wraps the runner `Ask` transport with watchdogs, manual-takeover detection (`ManualTakeoverError`, exit code 75), and byte-offset record slicing. `tools/harness.ts` exports `createContext({ ask, recordFile, isolated, stepTimeoutMs })`; each `ctx.step(title, fn)` records `step-start` and `StepResult` notes and checks the new record slice for crashes, script errors, player death, and ranged attack animation failures. `tools/fixture.ts` rejects state changes unless `isolated: true`. `tools/expect.ts` provides assertions over the active step's records.
+
+Failed step results include a source classification when telemetry supports one: test utility, runner/transport, game setup, mod script, or Fallout engine. Unattributed failures stay `unknown` instead of guessing. Engine crash records are marked critical and shown prominently in the digest and red in the viewer.
+
+Intentional negative tests can declare expected script errors via `expectedErrors` on `createContext(...)`, `ctx.declareExpectedErrors([...])`, `expectErrors` on a `ctx.step({ ... })` spec, or a `{"expected-errors": [{ script, proc, pattern, reason }]}` note. Matching errors do not trip `noScriptErrors` or digest red flags, and `f2-viewer.py` renders them as calm `EXPECTED ERROR` rows with the declared reason instead of red `SCRIPT ERROR` alerts.
+
+```ts
+import { createContext } from './harness.ts';
+
+const ctx = createContext({ ask, recordFile, isolated: true });
+await ctx.step('prepare isolated encounter', async ({ fixture }) => {
+  await fixture.heal();
+  await fixture.spawnEnemy(16777216 + 11, 12345);
+});
+```
+
+Programmatic `player.equip`, `player.useItem`, and `player.throwItem` require `inventory_equip` / `inventory_use` commands in the CE test-agent build. `announce` also requires the engine-side test-agent addition. Those protocol additions belong to the sibling CE fork and must be built before these calls can run live. Keyboard verbs (`takeAll`, `openTown`, `switchHand`, `switchAttackMode`) need no new engine protocol.
+
 ## Runner log
 
 `.f2-runner.jsonl` (gitignored) records what the test tools do: game starts, start failures, test verdicts, manual mode, interrupts, stops. The viewer shows these as **RUNNER** rows. A runner whose game closed exits 30s later.

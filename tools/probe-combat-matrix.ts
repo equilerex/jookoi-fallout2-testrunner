@@ -16,6 +16,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GameDriver, ManualTakeoverError } from './driver.ts';
+import type { Answer } from './play.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const catalogPath = path.join(root, 'tools', 'f2-vanilla-catalog.json');
@@ -95,6 +97,7 @@ const accuracyPasses: Array<'low' | 'high'> = accuracyMode === 'both' ? ['high',
 
 const sessionFile = path.join(root, `.f2-session-id-${sessionId}.json`);
 let session: { port: number; token: string; record: string; gameDir: string } | null = null;
+let driver: GameDriver;
 
 function f2Cli(...args: string[]) {
   return execFileSync(process.execPath, [path.join(root, 'tools/f2.ts'), ...args], {
@@ -107,26 +110,31 @@ function f2Cli(...args: string[]) {
 
 function loadSession() {
   session = JSON.parse(fs.readFileSync(sessionFile, 'utf8'));
+  driver = new GameDriver({ ask: matrixAsk, askWithTimeout: matrixRequest, recordFile: session!.record, timeoutMs: timeoutSec * 1000 });
   return session!;
 }
 
-async function rpc(command: string, args: string[] = [], options: Record<string, string> = {}, timeoutMs = timeoutSec * 1000) {
+async function matrixRequest(command: string, args: (string | number)[] = [], options: Record<string, string> = {}, timeoutMs = timeoutSec * 1000): Promise<Answer> {
   if (!session) throw new Error('no active session');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`http://127.0.0.1:${session.port}/`, {
-      method: 'POST',
-      headers: { 'x-f2-token': session.token },
-      body: JSON.stringify({ command, arguments: args, options: { ...options, client: String(process.pid) } }),
+      method: 'POST', headers: { 'x-f2-token': session.token },
+      body: JSON.stringify({ command, arguments: args.map(String), options: { ...options, client: String(process.pid) } }),
       signal: controller.signal,
     });
-    const data = (await res.json()) as { ok: boolean; result?: any; error?: string };
-    if (!data.ok) throw new Error(data.error ?? `command ${command} failed`);
-    return data.result;
-  } finally {
-    clearTimeout(timer);
-  }
+    return await res.json() as Answer & { takeover?: boolean };
+  } finally { clearTimeout(timer); }
+}
+
+const matrixAsk = (command: string, args: (string | number)[] = [], options: Record<string, string> = {}) => matrixRequest(command, args, options);
+
+async function rpc(command: string, args: string[] = [], options: Record<string, string> = {}, timeoutMs = timeoutSec * 1000) {
+  if (!session) throw new Error('no active session');
+  const answer = await driver.askWithTimeout(command, args, options, timeoutMs);
+  if (!answer.ok) throw new Error(answer.error ?? `command ${command} failed`);
+  return answer.result;
 }
 
 async function runSsl(scriptLines: string[], timeoutMs = timeoutSec * 1000) {
@@ -318,9 +326,10 @@ async function main() {
         console.log(`PASS ${label} (${ms}ms)`);
       }
     } catch (err: any) {
+      if (err instanceof ManualTakeoverError) throw err;
       const ms = Date.now() - started;
       const msg = String(err?.message ?? err);
-      const isHang = err?.name === 'AbortError' || /timeout|timed out|abort/i.test(msg);
+      const isHang = err?.name === 'AbortError' || /watchdog|timeout|timed out|abort/i.test(msg);
       const status = isHang ? 'hang' : /ECONNREFUSED|fetch failed|socket/i.test(msg) ? 'crash' : 'error';
       results.push({ weaponPid: weapon.pid, weaponName: weapon.name, mode, critterProto: critter.proto, critterName: critter.name, accuracy, status, ms, detail: msg });
       console.log(`${status.toUpperCase().padEnd(4)} ${label} (${ms}ms) — ${msg}`);
@@ -348,6 +357,6 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  stopSession();
-  process.exit(1);
+  if (err instanceof ManualTakeoverError) process.exitCode = err.exitCode;
+  else { stopSession(); process.exitCode = 1; }
 });

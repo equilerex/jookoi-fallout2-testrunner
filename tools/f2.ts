@@ -17,6 +17,7 @@ import type { Answer, Ask } from './play.ts';
 import { jumpsWithoutSayingSo, runSpec, type Spec } from './spec.ts';
 import { crawl, defaultVerbs, verbs } from './crawl.ts';
 import { sweep } from './sweep.ts';
+import { GameDriver } from './driver.ts';
 
 const help = `node tools/f2.ts <command>
   start [--map NAME.map] [--tile N] [--elevation E] [--character N]
@@ -685,6 +686,18 @@ async function serve(request: Request) {
       case 'skill_add':
         send({ cmd: 'skill_add', skill: Number(values[0]) });
         return reply('skill_add');
+      case 'announce':
+        send({ cmd: 'announce', text: options.text ?? String(values[0] ?? '') });
+        return reply('announce');
+      case 'inventory_list':
+        send({ cmd: 'inventory_list' });
+        return reply('inventory_list');
+      case 'inventory_equip':
+        send({ cmd: 'inventory_equip', pid: Number(values[0]), slot: String(values[1] ?? '') });
+        return reply('inventory_equip');
+      case 'inventory_use':
+        send({ cmd: 'inventory_use', pid: Number(values[0]), ...(values[1] === undefined ? {} : { target: Number(values[1]) }), action: options.action ?? 'use' });
+        return reply('inventory_use');
       case 'reach':
         await reach(String(values[0]), Number(values[1] ?? 8));
         return { screen };
@@ -1145,7 +1158,8 @@ async function runSpecFile(request: Request) {
     }
     if (spec.start.setup) await must(command('setup', [], { json: JSON.stringify(spec.start.setup) }));
 
-    const report = await runSpec(command, spec, async (name) => (await command('evidence', [name])).result.file, path.basename(file, '.json'), file);
+    const driver = new GameDriver({ ask: command, recordFile: readSession()?.record, timeoutMs: 120_000 });
+    const report = await runSpec(driver.ask, spec, async (name) => (await driver.ask('evidence', [name])).result.file, path.basename(file, '.json'), file);
     const written = await command('report', [`${path.basename(file, '.json')}.report.json`], { json: JSON.stringify(report, null, 1) });
     await command('note', [], { json: JSON.stringify({ result: { test: path.basename(file, '.json'), outcome: report.passed ? 'PASSED' : 'FAILED', ran: report.ran, of: report.of } }) });
     runnerLog(`test ${report.passed ? 'PASSED' : 'FAILED'}`, `${path.basename(file, '.json')}: ${report.ran} of ${report.of} steps`);
@@ -1158,7 +1172,8 @@ async function runSpecFile(request: Request) {
 }
 
 async function runSweep(request: Request) {
-  const report = await sweep(command, {
+  const driver = new GameDriver({ ask: command, recordFile: readSession()?.record, timeoutMs: 120_000 });
+  const report = await sweep(driver.ask, {
     minutes: Number(request.options.minutes ?? 5),
     targets: Number(request.options.targets ?? 30),
     fight: request.options.fight !== 'no',
@@ -1168,6 +1183,7 @@ async function runSweep(request: Request) {
 }
 
 async function runCrawl(request: Request) {
+  const driver = new GameDriver({ ask: command, recordFile: readSession()?.record, timeoutMs: 120_000 });
   const config = request.options.config ? JSON.parse(fs.readFileSync(request.options.config, 'utf8')) : {};
   const list = (text?: string) => (text ? text.split(',').map((verb) => verb.trim()).filter(Boolean) : undefined);
   const modes = new Set(list(request.options.allow) ?? config.allow ?? defaultVerbs);
@@ -1178,7 +1194,7 @@ async function runCrawl(request: Request) {
   const seed = Number(request.options.seed ?? Date.now() % 100000);
   console.log(`crawl seed ${seed}, modes ${[...modes].join(',')}`);
   try {
-    const report = await crawl(command, { minutes: Number(request.options.minutes ?? 10), maps: Number(request.options.maps ?? 3), modes, seed, targets: Number(request.options.targets ?? 30), walks: Number(request.options.walks ?? 8), stay: request.options.stay === 'yes' });
+    const report = await crawl(driver.ask, { minutes: Number(request.options.minutes ?? 10), maps: Number(request.options.maps ?? 3), modes, seed, targets: Number(request.options.targets ?? 30), walks: Number(request.options.walks ?? 8), stay: request.options.stay === 'yes' });
     const written = await command('report', ['crawl.report.json'], { json: JSON.stringify(report, null, 1) });
     console.log(`CRAWL ${report.maps.length} map(s), ${report.findings.length} finding(s), ${report.actions.length} actions, ${report.durationSeconds}s, ${report.idleWaits} idle waits${report.stayedToDeadline ? ', stayed to deadline' : ''}. Report: ${written.result.file}`);
     if (request.options.keep === 'yes') console.log('game left running by request (--keep yes)');
