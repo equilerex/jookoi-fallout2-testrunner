@@ -331,6 +331,8 @@ Per procedure: lines said, procedures called, effects (variables, locks, items, 
 
 ## CE fork compatibility probes
 
+The weapon shooting range is kept out of the default compatibility sweep because it takes several minutes. Run it on its own with `node tools/test-weapons.ts` (add `--no-build` to use the current engine build). This uses the vanilla game profile with the test-agent CE fork and runs one target at a time through each weapon's primary and supported secondary modes, with a five-turn kill limit per mode. The rest of the compatibility probes remain available through `node tools/run-fork-probes.ts`.
+
 The list of differences is the ledger `docs/SFALL_SYNC.md` in the engine fork. One test per item (`parity-tests/gl_test_s1_NN_*.ssl`, own folder, no clash with the fork). Existing scripts in `sfall_testing/` only guard against regressions.
 
 `node tools/parity.ts --label ce [--engine EXE]` runs the CE probes from `sfall_testing/` and `parity-tests/` together in ONE CE fork game start (about 10 s for 60 scripts), dismisses message boxes, scores each script from its `DONE` lines and writes `parity/<label>.json` (names and counts only). It stages upstream test fixtures in the run copy, not the supplied install. A script is measured once per CE build: the result key is the source hash plus the exe size, a second call runs nothing. `--force` measures again, `--only a,b` limits, `--from-session FOLDER` scores a record without starting the game. A real crash (nonzero exit, hang) searches by halves over the scripts without a result and writes the culprit to `parity/known-quitters.json`. `node tools/parity.ts --compare ce ce-aligned` compares two CE fork builds. This runner does not launch sfall.
