@@ -1,74 +1,121 @@
-# jookoi-fallout2-testrunner
+<div align="center">
 
-[Demo](https://youtu.be/i5HbrLMcAiE)
-Unattended Fallout 2 mod test runner and automated route discovery driver. Runs a mod inside a background windowed Community Edition (CE) instance (no fullscreen, no focus stealing, clickable to monitor or record), discovers objectives and feasible routes from a dependency graph, verifies in-game outcomes, records findings with source provenance, and replays verified walkthroughs from a clean start.
+<h1><a href="https://youtu.be/i5HbrLMcAiE"><img src="docs/banner.svg" alt="Fallout 2 Test Runner: live telemetry, manual helper and scenario probes" width="100%"></a></h1>
 
-The runner is mod-agnostic. The tracked examples and automated checks target the original Fallout 2 game or the CE test interface; campaign routes, game installs, saves, and mod-specific findings belong in the separate mod workspace.
+**Run, watch and test Fallout 2 mods in a background window.**<br>
+Drive scenarios with an AI agent, or play manually side by side with live telemetry and zero AI.
 
-## Architecture
+[![Status: MVP / work in progress](https://img.shields.io/badge/status-MVP%20%2F%20WIP-4a4234)](#honest-status)
+[![Engine: CE fork test-agent](https://img.shields.io/badge/engine-CE%20fork%20(test--agent)-4a4234)](https://github.com/equilerex/jookoi-fallout2-ce-forked)
+[![Runtime: Node 24+ zero deps](https://img.shields.io/badge/node-24%2B%20(zero%20deps)-4a4234)](#setup)
+[![Viewer: Python 3 + Tkinter](https://img.shields.io/badge/viewer-Python%203%20%2B%20Tkinter-4a4234)](docs/desktop-helper.md)
 
-```text
-Human CLI / AI Agent (JSON reports: report.json, dossier.json, digest.json)
-        │
-        ├── tools/route.ts + tools/route/*   (offline graph adapter, scoped 3-valued logic,
-        │                                     objective index, bounded search, repair & replay)
-        └── tools/f2.ts + tools/spec.ts      (live session driver, specs, crawl, milestones, findings)
-        │
-        │  JSON lines over localhost TCP (--test-agent=<port> --test-window=shown)
-        ▼
-Fallout 2 Community Edition fork ([jookoi-fallout2-ce-forked](https://github.com/equilerex/jookoi-fallout2-ce-forked), branch: `test-agent`)
+[Status](#honest-status) · [Three repos](#part-of-a-three-repo-setup) · [Start it](#start-it) · [Setup](#setup) · [CLI & routes](#cli-and-route-discovery) · [Docs](#docs)
+
+<br>
+
+[![F2 Runner desktop helper showing live telemetry feed, variable changes, selected event details and manual controls](docs/runner-viewer.jpg)](https://youtu.be/i5HbrLMcAiE)
+
+<a href="https://youtu.be/i5HbrLMcAiE"><img src="https://img.shields.io/badge/%E2%96%B6%20WATCH%20THE%20DEMO-c99a24?style=for-the-badge" alt="Watch the demo on YouTube" height="48"></a>
+
+<sub>The F2 Runner desktop helper: live telemetry feed on top, manual game controls and item/enemy spawner below.</sub>
+
+</div>
+
+## Honest status
+
+> [!NOTE]
+> **Early MVP, work in progress.** It works, it is rough, and it may get more love later (to be seen).
+
+- ✅ **Small scenarios and short quest lines:** runs reliably with a bit of hand-holding.
+- ✅ **Works with no AI at all:** launch the desktop helper side by side with the game to watch live telemetry (variables, hooks, script events), spawn items or enemies, and control the environment.
+- ✅ **Background windowed mode:** never goes fullscreen and never steals focus.
+- ⚠️ **Long autonomous quest paths:** route tooling is basic and still burns too many tokens to run hands-off end to end.
+
+<p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
+
+## Part of a three-repo setup
+
+This runner is mod-agnostic. It plugs into two companion repositories:
+
+| Repo | Role |
+|---|---|
+| **jookoi-fallout2-testrunner** (this repo) | Live session driver, desktop helper, scenario specs and route probes |
+| [jookoi-fallout2-ce-forked](https://github.com/equilerex/jookoi-fallout2-ce-forked) (`test-agent` branch) | Fallout 2 Community Edition fork exposing the localhost JSON-lines test protocol. Required for live runs |
+| [jookoi-fallout2-modder](https://github.com/equilerex/jookoi-fallout2-modder) | Fallout 2 modding skill, sfall vs CE references, and the dependency graph used for route discovery |
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#4a4234', 'primaryTextColor': '#ffffff', 'lineColor': '#8d8268'}}}%%
+flowchart LR
+    human["You (Desktop Helper)<br>or AI Agent"] --> runner["Test Runner<br>(tools/f2.ts, route.ts)"]
+    modder["jookoi-fallout2-modder<br>(dependency graph)"] -. "graph.json" .-> runner
+    runner -- "JSON lines<br>localhost TCP" --> ce["jookoi-fallout2-ce-forked<br>(test-agent branch)"]
+    classDef accent fill:#c99a24,color:#0e0b07,stroke:none
+    class runner accent
 ```
 
-## Prerequisites
-
-- **Node.js 24+** (runs `.ts` files directly via native type stripping; zero npm dependencies).
-- **Python 3** with Tkinter, on the `PATH` as `python`, for the viewer.
-- **CE fork binary** built from [`jookoi-fallout2-ce-forked`](https://github.com/equilerex/jookoi-fallout2-ce-forked), on the `test-agent` branch. The runner depends on that branch's test-agent interface; a stock CE build will not work for live runs.
-- A **playable mod copy** outside this repository (never point the runner at clean upstream clones).
+<p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
 
 ## Start it
 
-Once the fork is built (see Setup) and you have a copy of the game:
+No `npm install` needed (zero npm dependencies). Once the [CE fork](#setup) is built:
 
 ```powershell
 npm start
 ```
 
-This opens the viewer. No `npm install` is needed. If it finds no saved game folder, the **Set up folders** window opens. Pick:
+This opens **F2 Runner**, the desktop helper. Pick how you want to use it:
+
+| Mode | What it does |
+|---|---|
+| **MANUAL (no AI)** | Play the game yourself while watching live telemetry, spawning items or enemies, and running quick actions |
+| **OBSERVE (tests / agents)** | Watch automated probes, specs or an AI agent drive the game. Hit **MANUAL** anytime to interrupt and take over |
+
+If no saved game folder exists yet, **Set up folders** opens automatically and writes a gitignored `f2.local.json`:
 
 | Field | What to pick | Needed for |
 |---|---|---|
-| Target | a name such as `vanilla` or a mod name | always |
-| Game folder | a **copy** of a Fallout 2 install with `master.dat`, tests write into it | always |
-| Engine | `fallout2-ce.exe` built from the fork | always |
-| SSL compiler | `compile.exe` (sslc) | test scripts |
-| sfall script headers | the `artifacts/scripting/headers` folder of an sfall checkout | test scripts |
+| Target | A name such as `vanilla` or your mod name | Always |
+| Game folder | A **disposable copy** of Fallout 2 with `master.dat` (tests write into it) | Always |
+| Engine | `fallout2-ce.exe` built from the CE fork | Always |
+| SSL compiler | `compile.exe` (`sslc`) | Test scripts |
+| sfall headers | `artifacts/scripting/headers` from an sfall checkout | Test scripts |
 
-The choice is saved to `f2.local.json`, which is gitignored. Add one target per mod.
-
-Then pick a target under **Game** and press **Start game**, or pick an entry under **Test** and press **Run test**. **MANUAL** stops a running test and hands you the game.
-
-From a terminal:
+Run built-in checks from a terminal:
 
 ```powershell
-npm run test:ce              # every stage, on the vanilla target
+npm run test:route           # offline synthetic route tests (no game install needed)
+npm run test:ce              # full CE probe suite on the vanilla target
 npm run test:fork:combat     # one stage: every gun and fire mode in one fight
-npm run test:ce:list         # the stage names
+npm run test:ce:list         # list available probe stages
 ```
 
-These need a target named `vanilla` and ask for it when it is missing.
+<p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
 
-## Setup (once)
+## Setup
 
-Keep the engine as a separate checkout. From the directory containing this repository, clone the fork and check out the required branch:
+### Requirements
 
-```powershell
-git clone https://github.com/equilerex/jookoi-fallout2-ce-forked.git
-cd jookoi-fallout2-ce-forked
-git checkout test-agent
-```
+- **Node.js 24+** (runs `.ts` files natively, zero npm packages).
+- **Python 3** with Tkinter (`python` on `PATH`) for the desktop helper.
+- **CE fork binary** from [jookoi-fallout2-ce-forked](https://github.com/equilerex/jookoi-fallout2-ce-forked) (`test-agent` branch). Stock CE will not work for live runs.
+- **A disposable Fallout 2 / mod copy** outside this repo. Never point the runner at a clean upstream clone.
 
-Build the fork using its documented Windows build instructions. Then create a local gitignored `f2.local.json` in this repo pointing at a playable game copy and the built executable:
+### Build the engine once
+
+1. Clone the engine fork next to this repo and check out `test-agent`:
+
+   ```powershell
+   git clone https://github.com/equilerex/jookoi-fallout2-ce-forked.git
+   cd jookoi-fallout2-ce-forked
+   git checkout test-agent
+   ```
+
+2. Build `fallout2-ce.exe` using the Windows build instructions in that repo.
+3. Run `npm start` in this repo and pick your folders in **Set up folders**.
+
+<details>
+<summary><b>Manual <code>f2.local.json</code> example</b> (if you prefer editing the config by hand)</summary>
 
 ```json
 {
@@ -83,77 +130,73 @@ Build the fork using its documented Windows build instructions. Then create a lo
 }
 ```
 
-## Quick Start (npm shortcuts)
+</details>
 
-Run the full synthetic route-discovery test suite (no game install required):
+<p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
+
+## CLI and route discovery
+
+Drive a live background windowed session from a terminal or agent:
 
 ```powershell
-npm run test:route
+npm run f2 -- start --profile my-mod --session agent-a    # launch background CE instance
+npm run f2 -- observe --profile my-mod --session agent-a  # read map, actors, tiles and click points
+npm run f2 -- sessions                                    # list active sessions
+npm run f2 -- stop --profile my-mod --session agent-a     # stop session
+npm run digest -- latest --run ..\my-mod-runtime --json yes
 ```
 
-Build a dependency graph for any mod (outside this repo) and index its objectives:
+> [!TIP]
+> Running parallel sessions? Pass a unique `--session <id>` (or set `F2_SESSION=<id>`) so each session gets its own state file and ephemeral ports.
+
+<details>
+<summary><b>Route discovery commands</b> (build graph, index goals, search and replay)</summary>
 
 ```powershell
+# Export dependency graph from a mod copy
 node .agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js ..\my-mod-runtime --engine ce --export ..\work\graph.json
+
+# Index objectives and inspect ranked goals
 npm run route:index -- --graph ..\work\graph.json --mod ..\my-mod-runtime --work ..\work --findings ..\my-mod-runtime\FINDINGS.md
 npm run route:goals -- --work ..\work --limit 15
-```
 
-Search for routes to a goal and inspect a token-bounded dossier:
-
-```powershell
+# Search routes and build a token-bounded dossier
 npm run route:search -- --work ..\work --goal <goal-id> --top 3
 npm run route:explain -- --work ..\work --tokens 1200 --json
-```
 
-Run unattended discovery + report generation (`report.json`, `dossier.json`, `replay-spec.json`); add `--live --game-dir ..\my-mod-runtime` to execute and verify against a background windowed CE session:
-
-```powershell
+# Unattended discovery (add --live --game-dir to verify in CE) and replay
 npm run route:auto -- --graph ..\work\graph.json --mod ..\my-mod-runtime --profile my-mod --work ..\work --findings ..\my-mod-runtime\FINDINGS.md --json
 npm run route:auto -- --live --graph ..\work\graph.json --game-dir ..\my-mod-runtime --profile my-mod --work ..\work --json
 npm run route:replay -- --work ..\work --candidate cand:1 --profile my-mod
 ```
 
-Drive a live background windowed CE session directly:
+</details>
 
-```powershell
-npm run f2 -- start --profile my-mod --session agent-a
-npm run f2 -- observe --profile my-mod --session agent-a
-npm run f2 -- sessions
-npm run f2 -- stop --profile my-mod --session agent-a
-npm run digest -- latest --run ..\my-mod-runtime --json yes
-```
-
-Open the cross-platform desktop telemetry viewer and manual controller (Python 3 + Tkinter):
-
-```text
-python tools/f2-viewer.py
-```
-
-See [the desktop helper guide](docs/desktop-helper.md) for session browsing and manual control details.
-
-> Parallel agents should pass distinct `--session <id>` flags (or set `F2_SESSION=<id>`) so each agent gets its own `.f2-session-id-<id>.json` and ephemeral TCP/HTTP ports without colliding. All CE sessions are hardcoded to background windowed mode (`--test-window=shown`, `windowed=1` in `fallout2.cfg` and `f2_res.ini`; never fullscreen, never hidden).
-
-## Machine-Readable Outputs (for AI Agents)
-
-Every automated command emits structured JSON (never `.txt`-only reports):
+<details>
+<summary><b>Machine-readable JSON outputs</b> (for AI agents and scripts)</summary>
 
 | Artifact | Produced by | Contents |
-| --- | --- | --- |
-| `index.json`, `goals.json` | `route.ts index` | Normalized owners, facts, actions, ranked goals, ambiguities, gaps, evidence IDs |
-| `search-result.json`, `candidates/*.json` | `route.ts search` | Backward slice (missing producers, threats, cycles), ranked candidates, pruning stats |
-| `dossier.json` | `route.ts auto` / `explain --json` | Token-bounded summary preserving critical caveats (collapsed with omitted counts) |
-| `report.json`, `replay-spec.json` | `route.ts auto` | Metrics (`elapsedMs`, `expansions`, `probes`, `repairs`, `replaySuccess`, `dossierTokens`) and clean replay spec |
-| `digest.json` | `tools/digest.ts` | Session flags, script error call sites, events, maps, milestones |
-| `FINDINGS.md` | `tools/findings.ts` | Per-mod deduplicated defects with `- source:` provenance (folder, git commit/tag, profile, graph hash) |
+|---|---|---|
+| `index.json`, `goals.json` | `route.ts index` | Owners, facts, actions, ranked goals, gaps and evidence IDs |
+| `search-result.json`, `candidates/*.json` | `route.ts search` | Backward slice, ranked candidates and pruning stats |
+| `dossier.json` | `route.ts auto` / `explain --json` | Token-bounded summary keeping critical caveats |
+| `report.json`, `replay-spec.json` | `route.ts auto` | Run metrics and clean replay spec |
+| `digest.json` | `tools/digest.ts` | Session flags, script error call sites, maps and milestones |
+| `FINDINGS.md` | `tools/findings.ts` | Per-mod deduplicated defects with source provenance |
 
-## Repository Layout
+</details>
 
-- `tools/route.ts` — thin CLI adapter for automated route discovery (`index`, `goals`, `search`, `explain`, `auto`, `replay`).
-- `tools/route/` — modular route engine (`schema.ts`, `predicate.ts`, `adapter.ts`, `objectives.ts`, `search.ts`, `ce-control.ts`, `proof.ts`, `loop.ts`, `trace.ts`, `checkpoints.ts`, `survival.ts`, `auto.ts`, `explain.ts`) and synthetic pass-check tests (`phase1.test.ts`–`phase8.test.ts`, `campaign-e2e.test.ts`).
-- `tools/f2.ts`, `tools/play.ts`, `tools/spec.ts`, `tools/crawl.ts`, `tools/digest.ts`, `tools/findings.ts` — live CE session driver, spec runner, chaos crawler, session digest and findings ledger.
-- `.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md` — workflow for triaging a mod's `FINDINGS.md` and reproducing defects in CE sessions.
-- [USAGE.md](USAGE.md) — full command reference and session workflow.
-- [SPEC-GUIDE.md](SPEC-GUIDE.md) — writing play specs, milestones and proof rules.
-- [TELEMETRY.md](TELEMETRY.md) — session folder layout, red-flag severities and script error telemetry.
-- `_architecture/` — paper-trail work items (`items.yaml`) and active plans (`plans/`).
+<p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
+
+## Docs
+
+| File | Covers |
+|---|---|
+| [docs/desktop-helper.md](docs/desktop-helper.md) | Desktop viewer, telemetry filters, spawning and manual mode |
+| [USAGE.md](USAGE.md) | Full `f2.ts` CLI reference, profiles and session workflow |
+| [docs/live-control.md](docs/live-control.md) | UI controls, skilldex, inventory and hands |
+| [SPEC-GUIDE.md](SPEC-GUIDE.md) | Writing play specs, milestones and proof rules |
+| [TELEMETRY.md](TELEMETRY.md) | Session folder layout, red flags and script error telemetry |
+| [jookoi-fallout2-reproduce-issues](.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md) | Agent skill for triaging `FINDINGS.md` and reproducing bugs live |
+
+<sub>No game files or saves are included in this repository. You need your own copy of Fallout 2.</sub>

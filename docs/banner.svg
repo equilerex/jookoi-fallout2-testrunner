@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-label="Fallout 2 Test Runner: live telemetry, manual helper and scenario probes">
+<style>
+  .eyebrow { font: 700 28px 'Courier New', Courier, monospace; letter-spacing: 6px; fill: #cfc3a0; }
+  .title { font: 800 78px system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; letter-spacing: 4px; }
+  .sub { font: 700 18px 'Courier New', Courier, monospace; letter-spacing: 2.5px; fill: #b0a68c; }
+  .tag { font: 700 13px 'Courier New', Courier, monospace; letter-spacing: 2px; fill: #cfc3a0; }
+  .lamp { animation: flicker 5s steps(1) infinite; }
+  @keyframes flicker { 7%,11%,63% { opacity: .4; } 9%,13%,66% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .lamp { animation: none; } }
+</style>
+<defs>
+  <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#5a5446"/>
+    <stop offset=".5" stop-color="#3b372e"/>
+    <stop offset="1" stop-color="#24211b"/>
+  </linearGradient>
+  <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f3d467"/>
+    <stop offset=".55" stop-color="#c99a24"/>
+    <stop offset="1" stop-color="#8a5a14"/>
+  </linearGradient>
+  <radialGradient id="rivet" cx=".35" cy=".3" r=".8">
+    <stop offset="0" stop-color="#b0a68c"/>
+    <stop offset=".5" stop-color="#5f5747"/>
+    <stop offset="1" stop-color="#1d1a14"/>
+  </radialGradient>
+  <radialGradient id="glow">
+    <stop offset="0" stop-color="#ffd978" stop-opacity=".8"/>
+    <stop offset="1" stop-color="#ffb020" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="rust" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".018 .03" numOctaves="4" seed="7"/>
+    <feColorMatrix values="0 0 0 0 .45  0 0 0 0 .22  0 0 0 0 .08  5 0 0 0 -2.4"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="3"/>
+    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.2 0 0 0 -1.05"/>
+    <feComposite in2="SourceGraphic" operator="in"/>
+  </filter>
+  <clipPath id="plate">
+    <path d="M16 26L42 16 420 20 434 13 800 18 1152 15 1184 30 1180 116 1188 128 1182 234 1156 248 760 242 746 250 330 244 44 248 18 228 22 148 14 136Z"/>
+  </clipPath>
+</defs>
+
+<rect width="1200" height="260" rx="8" fill="#0e0b07"/>
+<path d="M16 26L42 16 420 20 434 13 800 18 1152 15 1184 30 1180 116 1188 128 1182 234 1156 248 760 242 746 250 330 244 44 248 18 228 22 148 14 136Z" fill="url(#steel)" stroke="#080705" stroke-width="5"/>
+
+<g clip-path="url(#plate)">
+  <rect width="1200" height="260" filter="url(#rust)" opacity=".6"/>
+  <rect width="1200" height="260" filter="url(#grain)" opacity=".45"/>
+  <g fill="#c99a24" opacity=".75">
+    <path d="M-20 236l18-22h17l-18 22z"/><path d="M14 236l18-22h17l-18 22z"/><path d="M48 236l18-22h17l-18 22z"/><path d="M82 236l18-22h17l-18 22z"/>
+    <path d="M116 236l18-22h17l-18 22z"/><path d="M150 236l18-22h17l-18 22z"/><path d="M184 236l18-22h17l-18 22z"/><path d="M218 236l18-22h17l-18 22z"/>
+    <path d="M252 236l18-22h17l-18 22z"/><path d="M286 236l18-22h17l-18 22z"/><path d="M320 236l18-22h17l-18 22z"/><path d="M354 236l18-22h17l-18 22z"/>
+    <path d="M388 236l18-22h17l-18 22z"/><path d="M422 236l18-22h17l-18 22z"/><path d="M456 236l18-22h17l-18 22z"/><path d="M490 236l18-22h17l-18 22z"/>
+    <path d="M524 236l18-22h17l-18 22z"/><path d="M558 236l18-22h17l-18 22z"/><path d="M592 236l18-22h17l-18 22z"/><path d="M626 236l18-22h17l-18 22z"/>
+    <path d="M660 236l18-22h17l-18 22z"/><path d="M694 236l18-22h17l-18 22z"/><path d="M728 236l18-22h17l-18 22z"/><path d="M762 236l18-22h17l-18 22z"/>
+    <path d="M796 236l18-22h17l-18 22z"/><path d="M830 236l18-22h17l-18 22z"/><path d="M864 236l18-22h17l-18 22z"/><path d="M898 236l18-22h17l-18 22z"/>
+    <path d="M932 236l18-22h17l-18 22z"/><path d="M966 236l18-22h17l-18 22z"/><path d="M1000 236l18-22h17l-18 22z"/><path d="M1034 236l18-22h17l-18 22z"/>
+    <path d="M1068 236l18-22h17l-18 22z"/><path d="M1102 236l18-22h17l-18 22z"/><path d="M1136 236l18-22h17l-18 22z"/><path d="M1170 236l18-22h17l-18 22z"/>
+  </g>
+  <rect y="212" width="1200" height="2.5" fill="#000" opacity=".7"/>
+  <path d="M206 18V212M972 18V212" stroke="#0b0a07" stroke-width="4"/>
+  <path d="M209 18V212M975 18V212" stroke="#8d8268" stroke-width="1.2" opacity=".45"/>
+</g>
+<path d="M16 26L42 16 420 20 434 13 800 18 1152 15 1184 30 1180 116 1188 128 1182 234 1156 248 760 242 746 250 330 244 44 248 18 228 22 148 14 136Z" fill="none" stroke="#8d8268" stroke-width="1.2" opacity=".5"/>
+
+<!-- Rivets -->
+<g>
+  <circle cx="38" cy="40.5" r="5.5" fill="#000" opacity=".6"/><circle cx="38" cy="39" r="5.5" fill="url(#rivet)"/>
+  <circle cx="190" cy="40.5" r="5.5" fill="#000" opacity=".6"/><circle cx="190" cy="39" r="5.5" fill="url(#rivet)"/>
+  <circle cx="222" cy="40.5" r="5.5" fill="#000" opacity=".6"/><circle cx="222" cy="39" r="5.5" fill="url(#rivet)"/>
+  <circle cx="956" cy="40.5" r="5.5" fill="#000" opacity=".6"/><circle cx="956" cy="39" r="5.5" fill="url(#rivet)"/>
+  <circle cx="988" cy="40.5" r="5.5" fill="#000" opacity=".6"/><circle cx="988" cy="39" r="5.5" fill="url(#rivet)"/>
+  <circle cx="1160" cy="40.5" r="5.5" fill="#000" opacity=".6"/><circle cx="1160" cy="39" r="5.5" fill="url(#rivet)"/>
+  <circle cx="38" cy="199.5" r="5.5" fill="#000" opacity=".6"/><circle cx="38" cy="198" r="5.5" fill="url(#rivet)"/>
+  <circle cx="190" cy="199.5" r="5.5" fill="#000" opacity=".6"/><circle cx="190" cy="198" r="5.5" fill="url(#rivet)"/>
+  <circle cx="222" cy="199.5" r="5.5" fill="#000" opacity=".6"/><circle cx="222" cy="198" r="5.5" fill="url(#rivet)"/>
+  <circle cx="956" cy="199.5" r="5.5" fill="#000" opacity=".6"/><circle cx="956" cy="198" r="5.5" fill="url(#rivet)"/>
+  <circle cx="988" cy="199.5" r="5.5" fill="#000" opacity=".6"/><circle cx="988" cy="198" r="5.5" fill="url(#rivet)"/>
+  <circle cx="1160" cy="199.5" r="5.5" fill="#000" opacity=".6"/><circle cx="1160" cy="198" r="5.5" fill="url(#rivet)"/>
+</g>
+
+<!-- Left hex emblem: play + telemetry pulse -->
+<g transform="translate(48 54) scale(1.12)">
+  <polygon points="60,3 111,32 111,89 60,118 9,89 9,32" fill="url(#steel)" stroke="#14120d" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="60,15 100,38 100,83 60,106 20,83 20,38" fill="#17130d" stroke="#8d8268" stroke-width="2.5"/>
+  <polygon points="48,38 82,58 48,78" fill="url(#amber)" stroke="#0f0c08" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M28 84h18l6-10 8 18 7-12 6 4h19" fill="none" stroke="#f3d467" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+
+<!-- Center title block -->
+<text x="242" y="78" class="eyebrow">FALLOUT 2</text>
+<text x="243" y="156" class="title" fill="#000" opacity=".7">TEST RUNNER</text>
+<text x="239" y="152" class="title" fill="url(#amber)">TEST RUNNER</text>
+<text x="242" y="188" class="sub">LIVE TELEMETRY · MANUAL HELPER · SCENARIO PROBES</text>
+
+<!-- Right status panel -->
+<g transform="translate(1002 64)">
+  <rect width="144" height="106" rx="6" fill="#17130d" stroke="#8d8268" stroke-width="1.5"/>
+  <circle cx="28" cy="30" r="18" fill="url(#glow)" class="lamp"/>
+  <circle cx="28" cy="30" r="6" fill="#f3d467" class="lamp"/>
+  <text x="46" y="34" class="tag">ACTIVE</text>
+  <line x1="14" y1="52" x2="130" y2="52" stroke="#4a4234" stroke-width="1.2"/>
+  <text x="16" y="74" class="tag" opacity=".85">CE FORK</text>
+  <text x="16" y="94" class="tag" opacity=".65">MVP / WIP</text>
+</g>
+</svg>

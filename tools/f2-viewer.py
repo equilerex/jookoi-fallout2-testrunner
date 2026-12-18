@@ -237,6 +237,135 @@ class TypeFilter:
             self.canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
 
 
+class SearchableSelect:
+    """Single-select drop-down with a live search filter, matching the Wasteland bunker palette."""
+
+    def __init__(self, root: tk.Tk, parent: tk.Widget, variable: tk.StringVar, px) -> None:
+        self.root, self.variable, self.px = root, variable, px
+        self.values: list[str] = []
+        self.filtered: list[str] = []
+        self.button = ttk.Button(parent, text="▾", command=self.toggle)
+        self.panel = tk.Frame(root, background=PLATE, highlightbackground=AMBER_EDGE, highlightthickness=1)
+        search_bar = ttk.Frame(self.panel, style="Plate.TFrame", padding=(px(6), px(6), px(6), px(4)))
+        search_bar.pack(fill="x")
+        ttk.Label(search_bar, text="Filter", style="Plate.TLabel").pack(side="left", padx=(0, px(6)))
+        self.query = tk.StringVar()
+        self.search = ttk.Entry(search_bar, textvariable=self.query, font=UI_FONT)
+        self.search.pack(side="left", fill="x", expand=True)
+        self.query.trace_add("write", lambda *_args: self._refilter())
+        list_frame = tk.Frame(self.panel, background=INPUT)
+        list_frame.pack(fill="both", expand=True, padx=px(6), pady=(0, px(6)))
+        self.listbox = tk.Listbox(
+            list_frame,
+            background=INPUT,
+            foreground=TEXT,
+            selectbackground=AMBER_FILL,
+            selectforeground=AMBER_BRIGHT,
+            activestyle="none",
+            highlightthickness=0,
+            borderwidth=0,
+            exportselection=False,
+            font=UI_FONT,
+        )
+        scroll = ttk.Scrollbar(list_frame, orient="vertical", command=self.listbox.yview)
+        self.listbox.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.listbox.pack(side="left", fill="both", expand=True)
+        self.variable.trace_add("write", lambda *_args: self._sync_label())
+        self.search.bind("<Down>", lambda _event: self._move(1))
+        self.search.bind("<Up>", lambda _event: self._move(-1))
+        self.search.bind("<Return>", lambda _event: self._pick_selected())
+        self.listbox.bind("<Return>", lambda _event: self._pick_selected())
+        self.listbox.bind("<ButtonRelease-1>", lambda _event: self._pick_selected())
+        root.bind_all("<Button-1>", self._click_outside, add="+")
+        root.bind_all("<Escape>", lambda _event: self.close(), add="+")
+        root.bind_all("<MouseWheel>", self._wheel, add="+")
+
+    def set_values(self, values: list[str]) -> None:
+        self.values = list(values)
+        if self.variable.get() not in self.values:
+            self.variable.set(self.values[0] if self.values else "")
+        self._sync_label()
+        if self.panel.winfo_ismapped():
+            self._refilter()
+
+    def _sync_label(self) -> None:
+        text = self.variable.get() or "(none)"
+        self.button.configure(text=f"{text}  ▾")
+
+    def _refilter(self) -> None:
+        terms = self.query.get().strip().casefold().split()
+        if terms:
+            self.filtered = [v for v in self.values if all(t in v.casefold() for t in terms)]
+        else:
+            self.filtered = list(self.values)
+        self.listbox.delete(0, "end")
+        for item in self.filtered:
+            self.listbox.insert("end", item)
+        if self.filtered:
+            current = self.variable.get()
+            index = self.filtered.index(current) if not terms and current in self.filtered else 0
+            self.listbox.selection_set(index)
+            self.listbox.see(index)
+
+    def _move(self, delta: int) -> str:
+        if not self.filtered:
+            return "break"
+        sel = self.listbox.curselection()
+        index = (sel[0] + delta) if sel else 0
+        index = max(0, min(len(self.filtered) - 1, index))
+        self.listbox.selection_clear(0, "end")
+        self.listbox.selection_set(index)
+        self.listbox.see(index)
+        return "break"
+
+    def _pick_selected(self) -> str:
+        sel = self.listbox.curselection()
+        if sel and 0 <= sel[0] < len(self.filtered):
+            self.variable.set(self.filtered[sel[0]])
+        elif self.filtered:
+            self.variable.set(self.filtered[0])
+        self.close()
+        return "break"
+
+    def toggle(self) -> None:
+        if self.panel.winfo_ismapped():
+            self.close()
+            return
+        self.query.set("")
+        self._refilter()
+        self.root.update_idletasks()
+        bx = self.button.winfo_rootx() - self.root.winfo_rootx()
+        by = self.button.winfo_rooty() - self.root.winfo_rooty()
+        bw = max(self.button.winfo_width(), self.px(320))
+        bh = self.button.winfo_height()
+        root_h = self.root.winfo_height()
+        space_above = by - self.px(12)
+        space_below = root_h - (by + bh) - self.px(12)
+        panel_h = min(self.px(320), max(space_above, space_below, self.px(160)))
+        if space_below >= panel_h or space_below >= space_above:
+            y = by + bh
+        else:
+            y = max(self.px(6), by - panel_h)
+        self.panel.place(x=bx, y=y, width=bw, height=panel_h)
+        self.panel.lift()
+        self.search.focus_set()
+
+    def close(self) -> None:
+        self.panel.place_forget()
+
+    def _inside(self, widget) -> bool:
+        return str(widget).startswith(str(self.panel))
+
+    def _click_outside(self, event) -> None:
+        if event.widget is not self.button and not self._inside(event.widget):
+            self.close()
+
+    def _wheel(self, event) -> None:
+        if self._inside(event.widget):
+            self.listbox.yview_scroll(-3 if event.delta > 0 else 3, "units")
+
+
 class ViewerRequestHandler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         try:
@@ -327,6 +456,8 @@ class F2Viewer:
         self.spawn_kind = tk.StringVar(value="Item")
         self.spawn_name = tk.StringVar()
         self.spawn_count = tk.StringVar(value="1")
+        self.xp_amount = tk.StringVar(value="1000")
+        self.caps_amount = tk.StringVar(value="1000")
         self.spawnable: dict[str, int] = {}
 
         self._apply_theme()
@@ -417,10 +548,14 @@ class F2Viewer:
 
         mode_row = ttk.Frame(self.root, style="Plate.TFrame", padding=(px(10), 0, px(10), px(8)))
         mode_row.pack(fill="x")
-        for label, value in (("OBSERVE", "observe"), ("MANUAL", "manual")):
-            tk.Radiobutton(mode_row, text=label, value=value, variable=self.mode, indicatoron=False, command=self.mode_requested,
-                           font=("Tahoma", 11, "bold"), width=12, pady=px(4), borderwidth=0, highlightthickness=1, highlightbackground=AMBER_EDGE,
-                           background=RAISED, foreground=DIM, selectcolor=AMBER, activebackground=BLUE_FILL, activeforeground=BLUE, cursor="hand2").pack(side="left")
+        self.manual_button = tk.Button(
+            mode_row, text="MANUAL OVERRIDE", command=self.request_manual,
+            font=("Tahoma", 11, "bold"), padx=px(12), pady=px(4), borderwidth=0,
+            highlightthickness=1, highlightbackground=AMBER_EDGE,
+            background=RAISED, foreground=AMBER, activebackground=AMBER, activeforeground=BG,
+            disabledforeground=BG, cursor="hand2",
+        )
+        self.manual_button.pack(side="left")
         self.mode_label = ttk.Label(mode_row, style="Plate.TLabel")
         self.mode_label.pack(side="left", padx=(px(12), 0))
         self._show_mode("observe")
@@ -498,19 +633,53 @@ class F2Viewer:
 
     def _build_controls(self, control: ttk.Frame) -> None:
         px = self.px
-        body = ttk.Frame(control)
+        scroll_wrap = ttk.Frame(control)
+        canvas = tk.Canvas(scroll_wrap, background=BG, highlightthickness=0, borderwidth=0)
+        scrollbar = ttk.Scrollbar(scroll_wrap, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        body = ttk.Frame(canvas)
+        body_window = canvas.create_window(0, 0, window=body, anchor="nw")
+
+        def sync_controls(_event=None) -> None:
+            canvas.configure(scrollregion=canvas.bbox("all"))
+            req = body.winfo_reqheight()
+            root_h = self.root.winfo_height()
+            cap = max(px(140), int(root_h * 0.42)) if root_h > px(300) else px(260)
+            target = min(req, cap)
+            if target > 0 and canvas.winfo_reqheight() != target:
+                canvas.configure(height=target)
+
+        body.bind("<Configure>", sync_controls)
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(body_window, width=event.width))
+        self.root.bind("<Configure>", sync_controls, add="+")
+
+        def on_wheel(event) -> None:
+            if not scroll_wrap.winfo_ismapped():
+                return
+            widget = str(event.widget)
+            if not widget.startswith(str(scroll_wrap)):
+                return
+            if widget.startswith(str(self.result_label)):
+                return
+            if body.winfo_reqheight() > canvas.winfo_height():
+                canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+
+        self.root.bind_all("<MouseWheel>", on_wheel, add="+")
 
         def toggle() -> None:
-            if body.winfo_manager():
-                body.pack_forget()
+            if scroll_wrap.winfo_manager():
+                scroll_wrap.pack_forget()
                 heading.configure(text="▸ Manual control")
             else:
-                body.pack(fill="x", pady=(px(6), 0))
+                scroll_wrap.pack(fill="x", pady=(px(6), 0))
                 heading.configure(text="▾ Manual control")
+                sync_controls()
 
         heading = ttk.Button(control, text="▾ Manual control", command=toggle)
         heading.pack(anchor="w")
-        body.pack(fill="x", pady=(px(6), 0))
+        scroll_wrap.pack(fill="x", pady=(px(6), 0))
 
         toolbar = ttk.Frame(body)
         toolbar.pack(fill="x")
@@ -553,9 +722,21 @@ class F2Viewer:
         ttk.Button(spawn_row, text="Spawn", command=self.spawn).pack(side="right", padx=(px(6), 0))
         ttk.Entry(spawn_row, textvariable=self.spawn_count, width=5, font=UI_FONT).pack(side="right", padx=(px(6), 0))
         ttk.Label(spawn_row, text="Count").pack(side="right", padx=(px(6), 0))
-        self.spawn_box = ttk.Combobox(spawn_row, textvariable=self.spawn_name, state="readonly", font=UI_FONT)
-        self.spawn_box.pack(side="left", fill="x", expand=True, padx=(px(6), 0))
+        self.spawn_box = SearchableSelect(self.root, spawn_row, self.spawn_name, self.px)
+        self.spawn_box.button.pack(side="left", fill="x", expand=True, padx=(px(6), 0))
         self._load_spawnable()
+
+        player_row = ttk.Frame(body)
+        player_row.pack(fill="x", pady=(px(6), 0))
+        ttk.Label(player_row, text="Player", width=7).pack(side="left")
+        ttk.Button(player_row, text="Refill AP", command=self.refill_ap).pack(side="left")
+        ttk.Button(player_row, text="Heal full", command=self.heal_full).pack(side="left", padx=(px(6), px(18)))
+        ttk.Label(player_row, text="XP").pack(side="left")
+        ttk.Entry(player_row, textvariable=self.xp_amount, width=7, font=UI_FONT).pack(side="left", padx=(px(6), 0))
+        ttk.Button(player_row, text="Give XP", command=self.give_xp).pack(side="left", padx=(px(6), px(18)))
+        ttk.Label(player_row, text="Caps").pack(side="left")
+        ttk.Entry(player_row, textvariable=self.caps_amount, width=7, font=UI_FONT).pack(side="left", padx=(px(6), 0))
+        ttk.Button(player_row, text="Give caps", command=self.give_caps).pack(side="left", padx=(px(6), 0))
 
         key_row = ttk.Frame(body)
         key_row.pack(fill="x", pady=(px(6), 0))
@@ -572,15 +753,20 @@ class F2Viewer:
 
     def _show_mode(self, mode: str) -> None:
         self.mode.set(mode)
-        self.mode_label.configure(text="You play: use the game window directly. Tests are refused." if mode == "manual" else "Watching. Tests and agents drive the game.")
+        if mode == "manual":
+            self.manual_button.configure(text="MANUAL ACTIVE", state="disabled", background=AMBER, foreground=BG, cursor="arrow")
+            self.mode_label.configure(text="Manual override active: you play directly. Start a new test or game to reset.")
+        else:
+            self.manual_button.configure(text="MANUAL OVERRIDE", state="normal", background=RAISED, foreground=AMBER, cursor="hand2")
+            self.mode_label.configure(text="Watching. Tests and agents drive the game.")
 
-    def mode_requested(self) -> None:
-        wanted = self.mode.get()
-        if not self._use_live_session():
-            if wanted == "manual":
-                self.start_game(lambda: self.set_manual(True))
+    def request_manual(self) -> None:
+        if self.mode.get() == "manual":
             return
-        self.set_manual(wanted == "manual")
+        if not self._use_live_session():
+            self.start_game(lambda: self.set_manual(True))
+            return
+        self.set_manual(True)
 
     def set_manual(self, on: bool) -> None:
         self._show_mode("manual" if on else "observe")
@@ -851,8 +1037,7 @@ class F2Viewer:
         except (OSError, ValueError, KeyError, TypeError):
             self.spawnable = {}
         names = sorted(self.spawnable)
-        self.spawn_box.configure(values=names)
-        self.spawn_name.set(names[0] if names else "")
+        self.spawn_box.set_values(names)
 
     def spawn(self) -> None:
         pid = self.spawnable.get(self.spawn_name.get())
@@ -869,6 +1054,35 @@ class F2Viewer:
                 script += [f"item := create_object_sid({pid}, tile_num_in_direction(tile_num(dude_obj), {index}, 4), elevation(dude_obj), -1);",
                            "critter_add_trait(item, 1, 6, 1);"]
             setup = {"script": script}
+        self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps(setup)}})
+
+    def refill_ap(self) -> None:
+        setup = {"script": ["set_critter_current_ap(dude_obj, get_critter_stat(dude_obj, 8));"]}
+        self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps(setup)}})
+
+    def heal_full(self) -> None:
+        setup = {
+            "heal": True,
+            "script": [
+                "poison(dude_obj, -get_poison(dude_obj));",
+                "radiation_dec(dude_obj, get_critter_stat(dude_obj, 37));",
+            ],
+        }
+        self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps(setup)}})
+
+    def give_xp(self) -> None:
+        raw = self.xp_amount.get().strip()
+        if not raw.isdigit() or not 0 < int(raw) <= 10_000_000:
+            messagebox.showinfo("Give XP", "Enter an XP amount from 1 to 10000000.")
+            return
+        self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps({"experience": int(raw)})}})
+
+    def give_caps(self) -> None:
+        raw = self.caps_amount.get().strip()
+        if not re.fullmatch(r"-?\d+", raw) or int(raw) == 0 or abs(int(raw)) > 10_000_000:
+            messagebox.showinfo("Give caps", "Enter a non-zero caps amount up to 10000000.")
+            return
+        setup = {"script": [f"item_caps_adjust(dude_obj, {int(raw)});"]}
         self.send_request({"command": "setup", "arguments": [], "options": {"json": json.dumps(setup)}})
 
     def choose_workspace(self) -> None:

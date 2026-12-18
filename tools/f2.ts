@@ -452,13 +452,16 @@ async function serve(request: Request) {
     trail.length = 0;
     intend(`jump to ${options.map}${options.tile ? ` tile ${options.tile}` : ''}`);
     await sleep(2000);
+    await ensureVaultSuit();
     return observe();
   };
 
   // Changes the character or the world by script. Test setup, marked in the record.
   let setups = 0;
+  let vaultSuitGiven = false;
   const applySetup = async (setup: any, options: Record<string, string> = {}) => {
     if (!compiler) throw new Error('setup needs "compiler" in f2.local.json');
+    if (!options.readonly && !options.skipVaultSuit) await ensureVaultSuit();
     const lines: string[] = [];
     for (const [pid, count = 1] of setup.items ?? []) {
       lines.push(`item := create_object_sid(${Number(pid)}, 0, 0, -1);`, `add_mult_objs_to_inven(dude_obj, item, ${Number(count)});`);
@@ -486,6 +489,19 @@ async function serve(request: Request) {
       record({ patched: { setup } });
     }
     return { setup: 'done' };
+  };
+
+  // Unlock the Vault Suit + Pip-Boy once for manual play and patched tests so a fresh Tribal sprite
+  // can equip and fire guns without missing-FRM errors. Equipped armor is preserved.
+  const ensureVaultSuit = async () => {
+    if (vaultSuitGiven || !compiler) return;
+    if (screen !== 'field' && screen !== 'combat-player-turn') return;
+    try {
+      await applySetup({ script: ['set_pipboy_available(1);', 'refresh_pc_art;'] }, { skipVaultSuit: 'yes' });
+      vaultSuitGiven = true;
+    } catch {
+      // Best effort: never block manual mode or jumps if eval cannot run right now.
+    }
   };
 
   // Checkpoints are copies of one save slot, so they can be named and kept.
@@ -571,6 +587,7 @@ async function serve(request: Request) {
       if (Date.now() - startedAt > 3000) throw new Error('the engine did not answer: it is older than manual mode, restart the game');
       await sleep(50);
     }
+    if (on) await ensureVaultSuit();
     return { manual };
   };
 

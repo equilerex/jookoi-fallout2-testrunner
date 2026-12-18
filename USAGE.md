@@ -404,7 +404,7 @@ The first line of `session.jsonl` names the run: `start --label TEXT`, else `F2_
 
 ## Manual mode
 
-`node tools/f2.ts manual on|off --session ID`: real mouse and keyboard work, speed 100, the session is held, and every command from a test is refused (`interrupted: manual takeover`, exit 75). That ends a running `run`, `crawl` or probe. `stop --force yes` ends the session while it is on. Needs the fork engine with the `control` command.
+`node tools/f2.ts manual on|off --session ID`: real mouse and keyboard work, speed 100, the session is held, and every command from a test is refused (`interrupted: manual takeover`, exit 75). That ends a running `run`, `crawl` or probe. Entering manual mode, jumping to a map (`start --map` / `goto`), or running a non-readonly `setup` also unlocks the Vault Suit and Pip-Boy once (`set_pipboy_available(1); refresh_pc_art;`) when `compiler` is configured, so patched tests and manual play do not hit missing-FRM errors on the Tribal sprite (clean unpatched walkthroughs and equipped armor are untouched). `stop --force yes` ends the session while it is on. Needs the fork engine with the `control` command.
 
 ## Stopping a running test
 
