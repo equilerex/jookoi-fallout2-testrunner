@@ -7,6 +7,7 @@ import argparse
 import ast
 import ctypes
 import json
+import os
 import queue
 import re
 import socket
@@ -26,7 +27,7 @@ VIEWER_IPC_PORT = 43821
 MANUAL_SESSION = "manual"
 SUITE_TEST = "test:ce (fork probe suite)"
 STAGE_MARK = " / "
-LAUNCH_LAST, LAUNCH_VANILLA = "Last run (folder and map)", "Vanilla"
+LAUNCH_LAST = "Last run (folder and map)"
 HOOK_NAMES = {
     0: "TOHIT", 1: "AFTERHITROLL", 2: "CALCAPCOST", 3: "DEATHANIM1", 4: "DEATHANIM2",
     5: "COMBATDAMAGE", 6: "ONDEATH", 7: "FINDTARGET", 8: "USEOBJON", 9: "REMOVEINVENOBJ",
@@ -275,6 +276,7 @@ class F2Viewer:
         self.topmost = tk.BooleanVar(value=bool(self.settings.get("topmost", True)))
         self._apply_topmost()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.after(400, self._offer_setup)
         self.preferred_session_file = preferred_session_file.resolve() if preferred_session_file else None
         if self.preferred_session_file and self.preferred_session_file.exists():
             try:
@@ -314,7 +316,7 @@ class F2Viewer:
         self.target_choice = tk.StringVar()
         self.observed_targets: dict[str, tuple[int, int]] = {}
         self.status_text = tk.StringVar(value="Choose a session or open a session.jsonl file.")
-        self.launch_choice = tk.StringVar(value=LAUNCH_LAST)
+        self.launch_choice = tk.StringVar(value=str(self.settings.get("target", LAUNCH_LAST)))
         self._starting = False
         self._after_start: list = []
         self._test_run = 0
@@ -528,9 +530,11 @@ class F2Viewer:
         launch_row = ttk.Frame(body)
         launch_row.pack(fill="x", pady=(px(6), 0))
         ttk.Label(launch_row, text="Game", width=7).pack(side="left")
-        ttk.Combobox(launch_row, textvariable=self.launch_choice, state="readonly", width=26, values=(LAUNCH_LAST, LAUNCH_VANILLA), font=UI_FONT).pack(side="left")
+        self.launch_box = ttk.Combobox(launch_row, textvariable=self.launch_choice, state="readonly", width=26, font=UI_FONT, postcommand=self._load_targets)
+        self.launch_box.pack(side="left")
         ttk.Button(launch_row, text="Start game", command=self.start_requested).pack(side="left", padx=(px(6), 0))
         ttk.Button(launch_row, text="Stop game", command=self.stop_game).pack(side="left", padx=(px(6), 0))
+        ttk.Button(launch_row, text="Set up folders…", command=self.open_setup).pack(side="left", padx=(px(6), 0))
 
         test_row = ttk.Frame(body)
         test_row.pack(fill="x", pady=(px(6), 0))
@@ -586,6 +590,142 @@ class F2Viewer:
         if self._use_live_session():
             self.send_request({"command": "stop", "arguments": [], "options": {}})
 
+    def _local_config_file(self) -> Path:
+        return Path(self.workspace.get()).expanduser() / "f2.local.json"
+
+    def _read_local_config(self) -> dict:
+        try:
+            return json.loads(self._local_config_file().read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+
+    def save_target(self, name: str, game_dir: str, engine: str, compiler: str, headers: str = "") -> str:
+        """Write one target to f2.local.json, keeping the rest. Returns why it could not, or nothing."""
+        if not name:
+            return "Give the target a name, such as vanilla."
+        if not (Path(game_dir) / "master.dat").is_file():
+            return "That game folder has no master.dat. Pick a folder with a copy of Fallout 2."
+        if not Path(engine).is_file():
+            return "Pick the engine program (fallout2-ce)."
+        if compiler and not Path(compiler).is_file():
+            return "The compiler file does not exist."
+        if headers and not Path(headers).is_dir():
+            return "The script headers folder does not exist."
+        try:
+            local = self._read_local_config()
+        except (OSError, ValueError) as exc:
+            return f"f2.local.json cannot be read, fix it first: {exc}"
+        local.setdefault("profiles", {})[name] = {"gameDir": Path(game_dir).as_posix(), "engineExe": Path(engine).as_posix()}
+        local.setdefault("gameDir", Path(game_dir).as_posix())
+        local.setdefault("engineExe", Path(engine).as_posix())
+        if compiler:
+            local["compiler"] = Path(compiler).as_posix()
+        if headers:
+            local["headers"] = Path(headers).as_posix()
+        try:
+            self._local_config_file().write_text(json.dumps(local, indent=2) + "\n", encoding="utf-8")
+        except OSError as exc:
+            return str(exc)
+        return ""
+
+    def open_setup(self, target: str = "") -> None:
+        try:
+            local = self._read_local_config()
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Set up folders", f"f2.local.json cannot be read, fix it first: {exc}")
+            return
+        profiles = local.get("profiles", {})
+        workspace = self._local_config_file().parent
+        window = tk.Toplevel(self.root)
+        window.title("Set up folders")
+        if self.root.winfo_viewable():  # a window transient to a hidden one stays hidden
+            window.transient(self.root)
+        window.attributes("-topmost", True)
+        frame = ttk.Frame(window, padding=self.px(10))
+        frame.pack(fill="both", expand=True)
+        name, game, engine, compiler, headers = (tk.StringVar() for _ in range(5))
+
+        def absolute(value: str) -> str:
+            return os.path.normpath(workspace / value) if value else ""
+
+        def show(*_args) -> None:
+            profile = profiles.get(name.get(), {})
+            game.set(absolute(profile.get("gameDir", "")))
+            engine.set(absolute(profile.get("engineExe") or local.get("engineExe", "")))
+
+        def browse(variable: tk.StringVar, folder: bool) -> None:
+            pick = filedialog.askdirectory if folder else filedialog.askopenfilename
+            chosen = pick(parent=window, initialdir=os.path.dirname(variable.get()) or str(workspace))
+            if chosen:
+                variable.set(os.path.normpath(chosen))
+
+        ttk.Label(frame, text="Target").grid(row=0, column=0, sticky="w")
+        box = ttk.Combobox(frame, textvariable=name, values=list(profiles), font=UI_FONT)
+        box.grid(row=0, column=1, sticky="we", pady=2)
+        box.bind("<<ComboboxSelected>>", show)
+        rows = (("Game folder (a copy, tests write into it)", game, True),
+                ("Engine (fallout2-ce)", engine, False),
+                ("SSL compiler (for test scripts)", compiler, False),
+                ("sfall script headers (for test scripts)", headers, True))
+        for row, (label, variable, folder) in enumerate(rows, start=1):
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", padx=(0, self.px(8)))
+            ttk.Entry(frame, textvariable=variable, width=70, font=UI_FONT).grid(row=row, column=1, sticky="we", pady=2)
+            ttk.Button(frame, text="Browse…", command=lambda v=variable, f=folder: browse(v, f)).grid(row=row, column=2, padx=(self.px(6), 0))
+        frame.columnconfigure(1, weight=1)
+        name.set(target or ("vanilla" if "vanilla" in profiles or not profiles else next(iter(profiles))))
+        compiler.set(absolute(local.get("compiler", "")))
+        headers.set(absolute(local.get("headers", "")))
+        show()
+
+        def save() -> None:
+            problem = self.save_target(name.get().strip(), game.get().strip(), engine.get().strip(), compiler.get().strip(), headers.get().strip())
+            if problem:
+                messagebox.showerror("Set up folders", problem, parent=window)
+                return
+            self.launch_choice.set(name.get().strip())
+            self._set_output(f"Saved target {name.get().strip()} to {self._local_config_file()}")
+            window.destroy()
+
+        ttk.Button(frame, text="Save", command=save).grid(row=5, column=1, sticky="e", pady=(self.px(8), 0))
+        return window
+
+    def _has_game(self, target: str) -> bool:
+        """Whether this target's saved game folder is still there."""
+        try:
+            saved = self._read_local_config().get("profiles", {}).get(target, {}).get("gameDir")
+        except (OSError, ValueError, AttributeError):
+            return False
+        return bool(saved) and (self._local_config_file().parent / saved / "master.dat").is_file()
+
+    def _offer_setup(self) -> None:
+        """Open the folder window when no saved target has a game, as on a fresh checkout."""
+        try:
+            targets = self._read_local_config().get("profiles", {})
+        except (OSError, ValueError, AttributeError):
+            targets = {}
+        if not any(self._has_game(target) for target in targets):
+            self.open_setup()
+
+    def _needs_folder(self, arguments: list[str]) -> bool:
+        """Ask for the folder instead of failing, when the game to start has none."""
+        if "--profile" not in arguments:
+            return False
+        target = arguments[arguments.index("--profile") + 1]
+        if self._has_game(target):
+            return False
+        self._set_output(f"No game folder for {target}. Pick it, save, then start again.")
+        self.open_setup(target)
+        return True
+
+    def _load_targets(self) -> None:
+        """One start target per profile in f2.local.json, which holds each mod's game folder and engine."""
+        try:
+            local = json.loads((Path(self.workspace.get()).expanduser() / "f2.local.json").read_text(encoding="utf-8"))
+            profiles = list(local.get("profiles", {}))
+        except (OSError, ValueError, AttributeError):
+            profiles = []
+        self.launch_box.configure(values=[LAUNCH_LAST, *(profiles or ["vanilla"])])
+
     def _load_tests(self) -> None:
         folder = Path(self.workspace.get()).expanduser() / "specs"
         specs = []
@@ -619,6 +759,8 @@ class F2Viewer:
         workspace = Path(self.workspace.get()).expanduser()
         self._load_tests()
         mod, test = self.tests[self.test_choice.get()]
+        if self._needs_folder(["--profile", mod]):
+            return
         suite, _, stage = test.partition(STAGE_MARK)
         if suite == SUITE_TEST:
             command = ["node", "tools/run-fork-probes.ts", "--no-build", *(["--only", stage] if stage else [])]
@@ -1670,9 +1812,10 @@ class F2Viewer:
         return found
 
     def _launch_arguments(self) -> list[str]:
-        record = self._last_record() if self.launch_choice.get() == LAUNCH_LAST else None
+        choice = self.launch_choice.get()
+        record = self._last_record() if choice == LAUNCH_LAST else None
         if not record:
-            return ["--profile", "vanilla"]
+            return ["--profile", "vanilla" if choice == LAUNCH_LAST else choice]
         game_map = self._last_map(record)
         return ["--game-dir", str(record.parents[2])] + (["--map", game_map] if game_map else [])
 
@@ -1684,6 +1827,8 @@ class F2Viewer:
 
     def start_game(self, then) -> None:
         """Start a runner session, then run the queued manual actions in it."""
+        if self._needs_folder(self._launch_arguments()):
+            return
         self._after_start.append(then)
         if self._starting:
             return
@@ -1786,7 +1931,7 @@ class F2Viewer:
             self.topmost.set(False)
 
     def close(self) -> None:
-        settings = {"geometry": self.root.geometry(), "topmost": self.topmost.get()}
+        settings = {"geometry": self.root.geometry(), "topmost": self.topmost.get(), "target": self.launch_choice.get()}
         try:
             self.settings_path.write_text(json.dumps(settings, indent=2), encoding="utf-8")
         except OSError:
@@ -1830,7 +1975,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Browse Fallout 2 runner telemetry and control a live session.")
     parser.add_argument("--workspace", type=Path, default=Path.cwd(), help="runner repository folder")
     parser.add_argument("--session-file", type=Path, help="select a runner session metadata file at launch")
+    parser.add_argument("--setup", metavar="TARGET", help="only the folder window for one target, then exit")
     args = parser.parse_args()
+    if args.setup:
+        setup_only(args.workspace.expanduser(), args.setup)
+        return
     startup_request = {
         "protocol": "f2-viewer-v1",
         "workspace": str(args.workspace.expanduser().resolve()),
@@ -1863,6 +2012,20 @@ def main() -> None:
         raise
     threading.Thread(target=server.serve_forever, daemon=True).start()
     root.mainloop()
+
+
+def setup_only(workspace: Path, target: str) -> None:
+    """The folder window by itself, for npm scripts that find no game."""
+    root = tk.Tk()
+    root.withdraw()
+    viewer = F2Viewer.__new__(F2Viewer)  # the window needs none of the viewer around it
+    viewer.root = root
+    viewer.workspace = tk.StringVar(value=str(workspace))
+    viewer.launch_choice = tk.StringVar()
+    viewer.px = lambda value: int(value * root.winfo_fpixels("1i") / 96)
+    viewer._set_output = print
+    root.wait_window(viewer.open_setup(target))
+    root.destroy()
 
 
 def notify_existing(request: dict) -> bool:

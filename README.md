@@ -21,8 +21,41 @@ Fallout 2 Community Edition fork ([jookoi-fallout2-ce-forked](https://github.com
 ## Prerequisites
 
 - **Node.js 24+** (runs `.ts` files directly via native type stripping; zero npm dependencies).
+- **Python 3** with Tkinter, on the `PATH` as `python`, for the viewer.
 - **CE fork binary** built from [`jookoi-fallout2-ce-forked`](https://github.com/equilerex/jookoi-fallout2-ce-forked), on the `test-agent` branch. The runner depends on that branch's test-agent interface; a stock CE build will not work for live runs.
 - A **playable mod copy** outside this repository (never point the runner at clean upstream clones).
+
+## Start it
+
+Once the fork is built (see Setup) and you have a copy of the game:
+
+```powershell
+npm start
+```
+
+This opens the viewer. No `npm install` is needed. If it finds no saved game folder, the **Set up folders** window opens. Pick:
+
+| Field | What to pick | Needed for |
+|---|---|---|
+| Target | a name such as `vanilla` or a mod name | always |
+| Game folder | a **copy** of a Fallout 2 install with `master.dat`, tests write into it | always |
+| Engine | `fallout2-ce.exe` built from the fork | always |
+| SSL compiler | `compile.exe` (sslc) | test scripts |
+| sfall script headers | the `artifacts/scripting/headers` folder of an sfall checkout | test scripts |
+
+The choice is saved to `f2.local.json`, which is gitignored. Add one target per mod.
+
+Then pick a target under **Game** and press **Start game**, or pick an entry under **Test** and press **Run test**. **MANUAL** stops a running test and hands you the game.
+
+From a terminal:
+
+```powershell
+npm run test:ce              # every stage, on the vanilla target
+npm run test:fork:combat     # one stage: every gun and fire mode in one fight
+npm run test:ce:list         # the stage names
+```
+
+These need a target named `vanilla` and ask for it when it is missing.
 
 ## Setup (once)
 

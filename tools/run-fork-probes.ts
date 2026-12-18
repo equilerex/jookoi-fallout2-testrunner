@@ -10,18 +10,40 @@
 
 import './profile.ts';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const forkDir = path.resolve(root, '../jookoi-fallout2-ce-forked');
 const buildDir = path.join(forkDir, 'out/build/windows-x64');
-const engineExe = path.join(buildDir, 'RelWithDebInfo/fallout2-ce.exe');
 const argv = process.argv.slice(2);
 
 if (argv.includes('--list')) {
   const listed = spawnSync(process.execPath, [path.join(root, 'tools/probe-fork-suite.ts'), '--list'], { cwd: root, stdio: 'inherit' });
   process.exit(listed.status ?? 0);
 }
+
+// What "Set up folders" saved for the target these scripts run on.
+const target = process.env.F2_PROFILE ?? 'vanilla';
+const savedTarget = () => {
+  const file = path.join(root, 'f2.local.json');
+  const profile = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).profiles?.[target] : undefined;
+  return profile?.gameDir && fs.existsSync(path.resolve(root, profile.gameDir, 'master.dat')) ? profile : undefined;
+};
+let saved = savedTarget();
+if (!saved) {
+  console.log(`No game folder is saved for "${target}".`);
+  // Only a person at a terminal gets a window. Anything else must not wait on one.
+  if (process.stdout.isTTY) spawnSync('python', [path.join(root, 'tools/f2-viewer.py'), '--workspace', root, '--setup', target], { stdio: 'inherit' });
+  saved = savedTarget();
+  if (!saved) {
+    console.log('Run "npm start", press "Set up folders", then run this again.');
+    process.exit(1);
+  }
+}
+// A build of this fork is what gets tested after building it. Without a build, use the saved engine.
+const built = path.join(buildDir, 'RelWithDebInfo/fallout2-ce.exe');
+const engineExe = argv.includes('--no-build') && saved.engineExe ? path.resolve(root, saved.engineExe) : built;
 
 if (!argv.includes('--no-build')) {
   console.log('Building the fork engine (RelWithDebInfo)...');

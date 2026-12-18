@@ -4,6 +4,8 @@ For people and AI agents. State as of 2026-12-17. Meant to become a skill later,
 
 ## Setup (once)
 
+Easiest: `npm start` opens the viewer, then **Set up folders** (it opens by itself when a game folder is missing, also from the `test:ce` and `test:fork` npm scripts). It writes the `f2.local.json` described below.
+
 Needs Node 24, Windows, and the engine fork `../jookoi-fallout2-ce-forked` on branch `test-agent`.
 
 1. Build the engine, from the fork folder, with the CMake that ships with Visual Studio Build Tools:

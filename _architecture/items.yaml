@@ -235,10 +235,14 @@ items:
       Fixed: a refused stop in manual mode still shut the session down (answer.result undefined), so MANUAL during a suite closed the game. Verified live: game stays open, plain stop refused. Changes since 603bafd uncommitted.
 
       2026-12-18: combat stage now runs first and is one fight (new enemy per shot, AP refilled, no turn ends). Engine fork reports screen combat-called-shot (uncommitted in fork), fight step picks torso (key code 4), not yet exercised live. Stages listed in viewer Test dropdown. specs/fork-combat-step.json removed. Pistol-first order unverified, full run interrupted by manual takeover. SPECIAL readback check still fails (8/9/5).
+
+      Viewer: Game picker lists every f2.local.json profile and is remembered; Set up folders window writes f2.local.json (opens itself when missing). Not tried by eye.
+
+      npm start opens the viewer; setup window also opens for a missing game folder (viewer start, Run test, test:ce/test:fork scripts on a terminal; --setup TARGET).
     ts_created: 2026-12-18T16:28:43Z
     ts_started: 2026-12-18T16:28:43Z
     ts_done: 2026-12-18T16:28:43Z
-    ts_touched: 2026-12-18T17:30:54Z
+    ts_touched: 2026-12-18T18:04:07Z
   m2m8:
     title: Continuous verification loop in one game
     status: backlog
