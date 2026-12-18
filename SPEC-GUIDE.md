@@ -76,10 +76,10 @@ Prepare the character on the field before the encounter and verify the actual eq
 ## Long walkthroughs
 
 - Make them as long as the game allows. Long runs find what short ones cannot: state left over from earlier steps.
-- Mark progress with milestones: a `save` step or a route node `{ "save": "town-what-is-done" }`. One per town or quest stage. A milestone stores the real earned state, so it is safer than mocking variables.
+- Milestones are optional. Add a `save` step (or a route node `{ "save": "town-what-is-done" }`) only at a big boundary: a new area or a new quest series. Each costs about 6 s. They only serve rerunning one section on demand, and an agent iterating on a route rarely needs that. A milestone stores the real earned state, so it is safer than mocking variables.
 - Later specs start from a milestone: `"start": { "checkpoint": "elko-after-corben" }`. A stale warning on load means the mod or engine changed: rerun the spec the warning names.
 - A step asserts with `expect`: `dialog` (reply text), `event` (an engine event such as `{ "name": "variable", "id": 696, "to": 1 }`), `heard`, `screen`, `map`, `tile`, `open`. Assert the consequence you care about, not every step.
-- A failure prints the command to restart from the checkpoint before the failed step. Fix, then restart there, do not replay the whole run.
+- After a failure, restart from the last milestone. While debugging one spec, set `"checkpoints": true`: a failure then prints the command to restart before the failed step. Each step save costs about 6 s.
 - Dialog costs time. Do not walk through the same conversation in every test, start from a milestone after it.
 
 ## Gated places and states

@@ -1,10 +1,12 @@
 // Runs a written test spec step by step and stops at the first failure.
 // Format: see USAGE.md and specs/.
 
-import { Player, StepFailed, refusal, skillValue, spendOfferedLevel, type Ask, type Leveling, type TakenPerk } from './play.ts';
+import { Player, StepFailed, refusal, skillValue, spendOfferedLevel, type Ask, type Leveling, type Skill, type TakenPerk } from './play.ts';
 
 export type Step = {
-  do: 'talk' | 'leave' | 'choose' | 'use' | 'walk' | 'exit' | 'travel' | 'goto' | 'key' | 'wait' | 'fight' | 'save' | 'load';
+  do: 'talk' | 'leave' | 'choose' | 'use' | 'walk' | 'exit' | 'travel' | 'goto' | 'key' | 'wait' | 'fight' | 'save' | 'load' | 'skill';
+  // Skilldex skill for a "skill" step.
+  skill?: Skill;
   to?: string;
   note?: string;
   who?: string;
@@ -76,6 +78,12 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
     case 'use':
       acted = await player.act({ name: step.name ?? step.who, tile: step.tile, kind: step.kind });
       break;
+    case 'skill': {
+      const object = await player.find({ name: step.name, tile: step.tile, kind: step.kind });
+      await player.skill(step.skill!, { tile: object.tile, kind: object.kind });
+      await player.send('wait', [2]);
+      break;
+    }
     case 'walk': {
       const reached = await player.walk(step.tile!);
       const tile = (await player.observe(1)).player.tile;
@@ -257,7 +265,7 @@ export async function runSpec(ask: Ask, spec: Spec, evidence: (name: string) => 
     if (failed) break;
     const label = `${index + 1}/${spec.steps.length} ${step.do} ${step.who ?? step.script ?? step.name ?? step.to ?? step.option ?? step.tile ?? step.map ?? ''}`.trim();
     // Not possible in combat, dialog or on the world map: the last one stays.
-    if (spec.checkpoints !== false && player.screen === 'field') {
+    if (spec.checkpoints === true && player.screen === 'field') {
       const name = `${id}-step-${index + 1}`;
       checkpoint = await player.send('save', [name]).then(
         () => name,

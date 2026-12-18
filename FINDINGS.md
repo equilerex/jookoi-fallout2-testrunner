@@ -117,10 +117,10 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 ## F008 Error locking transition...
 
 - status: confirmed
-- sessions: 2026-12-17T00-43-22-430Z, 2026-12-17T14-05-41-320Z, 2026-12-17T14-24-47-784Z, 2026-12-17T14-35-42-615Z, 2026-12-17T14-38-34-041Z, 2026-12-17T15-01-35-345Z, 2026-12-17T20-10-26-489Z, 2026-12-17T20-21-14-109Z, 2026-12-17T20-22-14-906Z, 2026-12-17T20-34-34-835Z
+- sessions: 2026-12-17T00-43-22-430Z, 2026-12-17T14-05-41-320Z, 2026-12-17T14-24-47-784Z, 2026-12-17T14-35-42-615Z, 2026-12-17T14-38-34-041Z, 2026-12-17T15-01-35-345Z, 2026-12-17T20-10-26-489Z, 2026-12-17T20-21-14-109Z, 2026-12-17T20-22-14-906Z, 2026-12-17T20-34-34-835Z, 2026-12-18T18-22-15-912Z, 2026-12-18T18-24-37-506Z, 2026-12-18T18-28-32-691Z, 2026-12-18T18-32-32-392Z, 2026-12-18T18-35-12-556Z, 2026-12-18T18-43-03-956Z, 2026-12-18T18-46-51-793Z
 - first: 2026-12-17
-- last: 2026-12-17
-- source: forked-mutantsrising-runtime | path:D:\repos\Babylon-5\fallout-mods\forked-mutantsrising-runtime | profile:mutants-rising; d8b-chain-1 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\d8b-chain-1 | profile:mutants-rising
+- last: 2026-12-18
+- source: forked-mutantsrising-runtime | path:D:\repos\Babylon-5\fallout-mods\forked-mutantsrising-runtime | profile:mutants-rising; d8b-chain-1 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\d8b-chain-1 | profile:mutants-rising; mr-elko-extended | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-elko-extended | profile:mutants-rising; mr-jonas | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-jonas | profile:mutants-rising; mr-elko-extended2 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-elko-extended2 | profile:mutants-rising; mr-elko-extended3 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-elko-extended3 | profile:mutants-rising; mr-elko-extended4 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-elko-extended4 | profile:mutants-rising
 - map: Main Street
 - steps:
   - click (pointer) scenery Staircase at tile 18726
@@ -133,10 +133,10 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 ## F009 Error: attempt to set_obj_visibility in load/save-game: scripts\elkocdum.int!
 
 - status: confirmed
-- sessions: 2026-12-17T01-02-59-655Z, 2026-12-17T01-05-02-586Z, 2026-12-17T02-50-38-755Z, 2026-12-17T02-51-26-544Z, 2026-12-17T03-02-08-076Z, 2026-12-17T03-07-32-766Z, 2026-12-17T03-13-00-865Z, 2026-12-17T03-24-50-456Z, 2026-12-17T13-17-11-759Z, 2026-12-17T13-19-34-951Z, 2026-12-17T14-00-37-755Z, 2026-12-17T14-05-41-320Z, 2026-12-17T20-10-26-489Z, 2026-12-17T20-30-41-515Z, 2026-12-17T20-31-03-469Z, 2026-12-17T20-32-13-248Z, 2026-12-17T20-32-41-477Z, 2026-12-17T20-33-08-000Z, 2026-12-17T20-36-24-058Z, 2026-12-17T20-37-45-857Z, 2026-12-17T20-38-28-755Z, 2026-12-17T20-39-12-159Z
+- sessions: 2026-12-17T01-02-59-655Z, 2026-12-17T01-05-02-586Z, 2026-12-17T02-50-38-755Z, 2026-12-17T02-51-26-544Z, 2026-12-17T03-02-08-076Z, 2026-12-17T03-07-32-766Z, 2026-12-17T03-13-00-865Z, 2026-12-17T03-24-50-456Z, 2026-12-17T13-17-11-759Z, 2026-12-17T13-19-34-951Z, 2026-12-17T14-00-37-755Z, 2026-12-17T14-05-41-320Z, 2026-12-17T20-10-26-489Z, 2026-12-17T20-30-41-515Z, 2026-12-17T20-31-03-469Z, 2026-12-17T20-32-13-248Z, 2026-12-17T20-32-41-477Z, 2026-12-17T20-33-08-000Z, 2026-12-17T20-36-24-058Z, 2026-12-17T20-37-45-857Z, 2026-12-17T20-38-28-755Z, 2026-12-17T20-39-12-159Z, 2026-12-18T18-24-37-506Z, 2026-12-18T18-29-18-714Z, 2026-12-18T18-30-28-697Z, 2026-12-18T18-31-08-039Z, 2026-12-18T18-31-49-611Z, 2026-12-18T18-32-48-171Z, 2026-12-18T18-34-55-710Z, 2026-12-18T18-36-43-692Z, 2026-12-18T18-37-31-771Z, 2026-12-18T18-39-08-597Z, 2026-12-18T18-40-13-483Z, 2026-12-18T18-41-34-743Z
 - first: 2026-12-17
-- last: 2026-12-17
-- source: forked-mutantsrising-runtime | path:D:\repos\Babylon-5\fallout-mods\forked-mutantsrising-runtime | profile:mutants-rising; d8b-chain-1 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\d8b-chain-1 | profile:mutants-rising
+- last: 2026-12-18
+- source: forked-mutantsrising-runtime | path:D:\repos\Babylon-5\fallout-mods\forked-mutantsrising-runtime | profile:mutants-rising; d8b-chain-1 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\d8b-chain-1 | profile:mutants-rising; mr-jonas | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-jonas | profile:mutants-rising
 - map: Basement
 - steps:
 - note: CE source (`interpreter_extra.cc`, `opSetObjectVisibility`) logs this when `_isLoadingGame()` and returns without applying the visibility change. The repeated log is confirmed CE behavior; it does not establish sfall behavior or a MegaMod defect in the required runtime. Keep as an unresolved engine-compatibility lead.
@@ -737,7 +737,6 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 - steps:
   - jump to desert2.map
 
-
 ## F056 CE Crash (0xE06D7363): metarule2_explosions missing stack push in sfall_opcodes.cc
 
 - status: verified
@@ -765,3 +764,19 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 - source: vanilla | profile:vanilla | engine:jookoi-fallout2-ce-forked (test-agent)
 - map: Downtown
 - note: Fallout 2 polls `objectWithinPerception` every AI tick. Added edge-triggered `(watcher, target, type) -> result` dedupe in `ScriptHookCall::reportToTestAgent()` (`src/sfall_script_hooks.cc`) while keeping real hook execution unchanged for mod scripts. Tracked in `../jookoi-fallout2-ce-forked/docs/ENGINE_FINDINGS.md` (`EF-002`).
+
+## F059 runner timeout: never reached field, screen is dialog (screenshot f2-timeouts/timeout-1797618551070.png)
+
+- status: seen
+- sessions: 2026-12-18T18-24-37-506Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: mr-jonas | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-jonas | profile:mutants-rising
+- map: Main Street
+- steps:
+  - load checkpoint elko-earned-feng
+  - click (walk) screen 1232,82
+  - click (walk) screen 1024,46
+  - click (walk) screen 1216,46
+  - click (walk) screen 816,322
+  - click (pointer) critter Kyle at tile 19852

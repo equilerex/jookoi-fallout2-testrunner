@@ -191,6 +191,7 @@ A spec is a JSON file with a start and steps. The run stops at the first failed 
 | `talk` | `who` or `tile` |
 | `choose` | `option`: text pattern or number |
 | `use` | `name`, `tile`, `kind` |
+| `skill` | `skill` (skilldex name: `science`, `repair`, `lockpick`...), `tile` or `name`, `kind` |
 | `walk` | `tile` |
 | `exit` | `to`: a map name from `observe`, or `world map`. Walks onto the exit grid |
 | `travel` | `to`: a known town, on the world map |
@@ -200,7 +201,7 @@ A spec is a JSON file with a start and steps. The run stops at the first failed 
 
 A `fight` step advances every opponent turn and ends the player's turn with `space` when no action is available, preserving unused AP carryover. It does not have a default total-turn, combatant-count, or damage cap. The default stall guard is 8 consecutive **player turns** with no successful hit, movement, flee, or hostile position/count change. Enemy turns do not count as player turns or trigger this guard while still underway. Optional `limits` can impose scenario-specific caps: `{ "do": "fight", "limits": { "maxTurns": 30, "maxIdleTurns": 8 } }`; `maxTurns` counts player turns. The player dying always fails the step.
 
-Before each step the runner saves a checkpoint when the game allows it (`"checkpoints": false` turns it off). A failure prints the command that restarts from there.
+Per-step checkpoints are off: each quick save costs about 6 s. `"checkpoints": true` saves one before each step when the game allows it, and a failure then prints the command that restarts from there. `save` steps (milestones) always save.
 
 ### Level-up
 

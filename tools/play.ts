@@ -6,7 +6,7 @@ export type Answer = { ok: boolean; result?: any; error?: string; feed: Message[
 export type Ask = (command: string, values?: (string | number)[], options?: Record<string, string>) => Promise<Answer>;
 
 export const CURSOR = { walk: 0, pointer: 1, attack: 2 } as const;
-// Skilldex buttons (key s), x is the same for all. Read from a screenshot of the skilldex.
+// Skilldex buttons (key s) in button order. The values are button y at 1024x768.
 export const SKILLDEX = { sneak: 125, lockpick: 160, steal: 197, traps: 233, firstaid: 269, doctor: 305, science: 341, repair: 377 } as const;
 export type Skill = keyof typeof SKILLDEX;
 // CE's testAgentOnMap already clips to [0..screenWidth, 0..screenHeight - INTERFACE_BAR_HEIGHT]; keep a 16px margin from viewport edges.
@@ -333,7 +333,8 @@ export class Player {
     }
     await this.send('key', ['s']);
     if (this.screen !== 'skilldex') throw new StepFailed(`the skilldex did not open, screen is ${this.screen}`);
-    await this.send('click', [750, SKILLDEX[name]]);
+    // The engine's button key codes (501 + position), not points: the skilldex moves with the screen size.
+    await this.send('key', [String(501 + Object.keys(SKILLDEX).indexOf(name))]);
     if (!at) return;
     this.clearSaid();
     await this.send('click', [at[0], at[1]]);

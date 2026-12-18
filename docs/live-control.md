@@ -26,18 +26,18 @@ node tools/f2.ts status --session quick-demo
 
 ## Skilldex
 
-Bring the target on screen first. Press `s`, choose a skill, then click the target. At the supplied 1024x768 layout, skill buttons are at x=750:
+Bring the target on screen first. Press `s`, choose a skill, then click the target. Spec step `skill` does this. By hand, `key <code>` picks the button on any screen size (digit keys do nothing):
 
-| Skill | Direct key | Skilldex y |
-|---|---:|---:|
-| Sneak | 1 | 125 |
-| Lockpick | 2 | 160 |
-| Steal | 3 | 197 |
-| Traps | 4 | 233 |
-| First Aid | 5 | 269 |
-| Doctor | 6 | 305 |
-| Science | 7 | 341 |
-| Repair | 8 | 377 |
+| Skill | Key code |
+|---|---:|
+| Sneak | 501 |
+| Lockpick | 502 |
+| Steal | 503 |
+| Traps | 504 |
+| First Aid | 505 |
+| Doctor | 506 |
+| Science | 507 |
+| Repair | 508 |
 
 Keys are context-sensitive. Close dialogue and other modal screens first. Verify targeted skill results instead of treating a selected button as success.
 
