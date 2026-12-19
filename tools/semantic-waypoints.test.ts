@@ -3,6 +3,34 @@ import test from 'node:test';
 import { Player } from './play.ts';
 import { runSpec } from './spec.ts';
 
+test('container transfer needs a known baseline and the exact inventory gain', async () => {
+  for (const mode of ['gain', 'combat', 'unknown', 'unchanged', 'ambiguous']) {
+    let screen = 'field';
+    let took = false;
+    let opened = 0;
+    const success = mode === 'gain' || mode === 'combat';
+    const container = { kind: 'container', id: 8, pid: 7, steps: 1, tile: 11, at: [100, 100] };
+    const player = new Player(async (command, args) => {
+      if (command === 'click') { opened++; screen = 'loot'; }
+      if (command === 'key' && args?.[0] === 'a') took = true;
+      if (command === 'key' && args?.[0] === 'esc') screen = mode === 'combat' ? 'combat-player-turn' : 'field';
+      const result = command === 'raw' ? { entries: { 'item:dude:63': {
+        status: mode === 'unknown' ? 'unsupported' : 'ok', value: took && success ? 3 : 2,
+      } } } : { player: { cursor: 1 }, objects: mode === 'ambiguous' ? [container, { ...container, id: 9 }] : [container] };
+      return { result, ok: true, screen, feed: [] };
+    });
+    const action = player.lootContainer({ pid: 7 }, 63, 1, async () => {
+      assert.equal(mode, 'combat');
+      screen = 'field';
+      await player.observe();
+    });
+    if (success) assert.deepEqual(await action, { containerId: 8, containerPid: 7, item: 63, before: 2, after: 3 });
+    else await assert.rejects(action, /inventory count|expected gain|ambiguous/);
+    assert.equal(took, success || mode === 'unchanged');
+    assert.equal(opened, took ? 1 : 0);
+  }
+});
+
 test('lockpick retries only a confirmed failure on the same unjammed door', async () => {
   for (const mode of ['retry', 'jam', 'missing', 'replacement', 'already', 'exhausted']) {
     let clicks = 0;

@@ -6,7 +6,7 @@ import { DriverTimeoutError, ManualTakeoverError } from './driver.ts';
 import { diagnoseFailure } from './diagnostics.ts';
 
 export type Step = {
-  do: 'talk' | 'leave' | 'choose' | 'use' | 'walk' | 'exit' | 'travel' | 'goto' | 'key' | 'wait' | 'fight' | 'save' | 'load' | 'skill' | 'takeAll' | 'equip' | 'useItem' | 'throwItem' | 'switchHand' | 'switchAttackMode';
+  do: 'talk' | 'leave' | 'choose' | 'use' | 'walk' | 'exit' | 'travel' | 'goto' | 'key' | 'wait' | 'fight' | 'save' | 'load' | 'skill' | 'loot' | 'takeAll' | 'equip' | 'useItem' | 'throwItem' | 'switchHand' | 'switchAttackMode';
   // Skilldex skill for a "skill" step.
   skill?: Skill;
   attempts?: number;
@@ -30,7 +30,7 @@ export type Step = {
   // `event` matches what the engine did: every given field must be equal.
   reachable?: boolean;
   beforeOpen?: boolean;
-  expect?: { locked?: boolean; mapIndex?: number; elevation?: number; dialog?: string; heard?: string; screen?: string; map?: string; tile?: number; open?: boolean; event?: Record<string, string | number> };
+  expect?: { itemGain?: { pid: number; count: number }; locked?: boolean; mapIndex?: number; elevation?: number; dialog?: string; heard?: string; screen?: string; map?: string; tile?: number; open?: boolean; event?: Record<string, string | number> };
 };
 
 export type LevelProof = {
@@ -70,6 +70,7 @@ export type Spec = {
 type Context = { file?: string; index: number };
 
 async function runStep(player: Player, step: Step, context: Context, settleCombat: () => Promise<void>) {
+  if ((step.do === 'loot') !== (step.expect?.itemGain !== undefined)) throw new StepFailed('loot requires expect.itemGain');
   const unlocking = step.do === 'skill' && step.skill === 'lockpick' && step.kind === 'door' && step.expect?.locked === false;
   if (!unlocking && (step.expect?.locked !== undefined || step.attempts !== undefined)) {
     throw new StepFailed('lock proof requires door lockpick with expect.locked false');
@@ -156,6 +157,11 @@ async function runStep(player: Player, step: Step, context: Context, settleComba
     case 'fight':
       await player.fight(step.sturdy ?? false, step.limits);
       break;
+    case 'loot': {
+      const gain = step.expect!.itemGain!;
+      proof = await player.lootContainer({ pid: step.pid, tile: step.tile, name: step.name }, gain.pid, gain.count, settleCombat);
+      break;
+    }
     case 'takeAll':
       await player.takeAll();
       break;

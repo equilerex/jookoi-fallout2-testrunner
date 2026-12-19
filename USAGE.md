@@ -196,6 +196,7 @@ A spec is a JSON file with a start and steps. The run stops at the first failed 
 | `talk` | `who` or `tile` |
 | `choose` | `option`: text pattern or number |
 | `use` | `name`, `tile`, `kind`, `pid`. For doors, pair `beforeOpen` with `expect.open` to prove the transition on the same live object. |
+| `loot` | Select a unique reachable container by `pid`, `name` or `tile`. Requires `expect.itemGain` with item `pid` and positive `count`. Uses Take All, which transfers other contents too. Verifies the exact change in top-level player inventory. |
 | `skill` | `skill` (skilldex name), `tile` or `name`, `kind`. Door lockpicking with `expect.locked: false` also supports `pid`, `script` and `attempts`. |
 | `walk` | `tile`, or semantic `who`/`name`/`script`/`pid` with optional `kind` |
 | `exit` | `to`: a map name from `observe`, or `world map`. Walks onto the exit grid |

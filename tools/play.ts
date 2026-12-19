@@ -379,6 +379,35 @@ export class Player {
     await this.send('key', ['t']);
   }
 
+  async itemCount(pid: number): Promise<number> {
+    if (!Number.isSafeInteger(pid) || pid <= 0) throw new StepFailed('item count requires a positive PID');
+    const key = 'item:dude:' + pid;
+    const state = await this.send('raw', [], { json: JSON.stringify({ cmd: 'read_state', keys: [key] }), expect: 'state' });
+    const row = state?.entries?.[key];
+    if (state?.ok === false || row?.status !== 'ok' || !Number.isSafeInteger(row.value) || row.value < 0) {
+      throw new StepFailed('unavailable inventory count for PID ' + pid);
+    }
+    return row.value;
+  }
+
+  async lootContainer(target: { pid?: number; name?: string; tile?: number }, item: number, gain: number, settleCombat?: () => Promise<void>) {
+    if (!Number.isSafeInteger(gain) || gain <= 0) throw new StepFailed('loot requires a positive expected gain');
+    const container = await this.find({ ...target, kind: 'container', unique: true, reachable: true });
+    if (!Number.isInteger(container.id)) throw new StepFailed('missing container identity');
+    const before = await this.itemCount(item);
+    if (this.screen !== 'field') throw new StepFailed('loot must start in the field');
+    await this.act({ ...target, kind: 'container', id: container.id });
+    if (this.screen !== 'loot') throw new StepFailed('container did not open a loot screen');
+    await this.takeAll();
+    if (this.screen === 'loot') await this.send('key', ['esc']);
+    // A combat can start on closing the loot window. Resume only the count check.
+    if (this.screen.startsWith('combat') && settleCombat) await settleCombat();
+    if (this.screen !== 'field') throw new StepFailed('loot did not return to the field');
+    const after = await this.itemCount(item);
+    if (after - before !== gain) throw new StepFailed('item ' + item + ' count ' + before + ' -> ' + after + ', expected gain ' + gain);
+    return { containerId: container.id, containerPid: container.pid, item, before, after };
+  }
+
   async takeAll() {
     await this.send('key', ['a']);
   }

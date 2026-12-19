@@ -280,7 +280,9 @@ items:
       Trap tuning deferred unless it blocks a scenario. Walkthroughs are reference material only. Continue with required gameplay verbs and graph-driven route discovery.
 
       4B isolated door lockpick passed 3/3. Route suite 69/69. Session closed. Next inventory delta from container loot.
+
+      4B isolated loot passed 2/2 with verified 0 to 1 item count. Suite 70/70 includes interrupted loot readback without repeated transfer. Next timed item use.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T14:05:12Z
+    ts_touched: 2026-12-19T14:08:32Z
