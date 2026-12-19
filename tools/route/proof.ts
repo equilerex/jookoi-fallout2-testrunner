@@ -41,6 +41,7 @@ export interface ProofRecord {
   revisionAfter: number;
   preState: Record<string, number | string | boolean>;
   expectedChanges: OutcomeChange[];
+  confirmedDialogueHandlers?: string[];
   postTransitionValues: Record<string, number | string | boolean | undefined>;
   verified: boolean;
   divergence?: DivergenceRecord;
@@ -188,6 +189,7 @@ export function verifyExecutionProof(
     revisionAfter: exec.revisionAfter,
     preState: { ...preState },
     expectedChanges: step.expectedChanges,
+    ...(exec.confirmedDialogueHandlers?.length ? { confirmedDialogueHandlers: exec.confirmedDialogueHandlers } : {}),
     postTransitionValues: postValues,
     verified: !divergence,
     ...(divergence ? { divergence } : {}),

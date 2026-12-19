@@ -501,6 +501,9 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
 
   // 4. Derive ActionRecords from procedure triggers & reachable chains, plus any pre-normalized actions.
   const actions: ActionRecord[] = [];
+  let totalRouteFrames = 0;
+  let totalRouteOutcomes = 0;
+  let boundedBranchCount = 0;
   if (Array.isArray(graph.actions)) {
     for (const act of graph.actions) {
       const evId = addEvidence({ sourceKind: 'graph-node', nodeId: act.id, detail: `action ${act.verb} ${act.targetSelector}` });
@@ -523,26 +526,31 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
       const outcomes: OutcomeRecord[] = [];
       let outIdx = 0;
 
-      // Deterministic BFS from a trigger procedure. The per-procedure visit cap bounds
-      // cycles within an individual path; sibling branches are never discarded because
-      // another path reached the same procedure first. Persisted outcomes use shards.
+      // Deterministic BFS from a trigger procedure. Bound repeated traversal of the
+      // same callsite per target, while giving every distinct sibling callsite a turn.
+      // Persisted outcomes are delivered in separate index shards.
+      const MAX_CONTEXTS_PER_CALLSITE = 2;
       const seenOutcomes = new Set<string>();
+      const scheduledCallsites = new Map<string, number>();
+      let boundedBranchesForTrigger = 0;
 
       interface BfsFrame {
         procName: string;
         pathGuards: PredicateExpr[];
+        pendingChoiceGuards: PredicateExpr[];
         visitedInPath: Set<string>;
         optionSteps: number;
         depth: number;
         offended: boolean;
         pathTrace: string[];
-        choices: Array<{ sourceScriptId?: string; handlerIndex?: number | null; msg?: number | null; messageListId?: number | null; offset?: number | null; text?: string; handler?: string | null; to?: string | null; reaction?: string | null; iq?: number | null }>;
+        choices: Array<{ sourceScriptId?: string; handlerIndex?: number | null; msg?: number | null; messageListId?: number | null; offset?: number | null; text?: string; handler?: string | null; to?: string | null; reaction?: string | null; iq?: number | null; guard?: PredicateExpr }>;
       }
 
       const queue: BfsFrame[] = [
         {
           procName,
           pathGuards: [],
+          pendingChoiceGuards: [],
           visitedInPath: new Set([procName]),
           optionSteps: 0,
           depth: 0,
@@ -555,6 +563,7 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
         const frame = queue.shift()!;
         const proc = procs[frame.procName];
         if (!proc) continue;
+        totalRouteFrames++;
 
         const ctx: ParseContext = {
           scriptId: sNode.id,
@@ -591,20 +600,27 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
               ? { delayedCallback: { delayTicks: Number(eff.args[1]) || 0, param: Number(eff.args[2]) || 0 } }
               : {}),
             ...(frame.choices.length ? { dialogueChoices: frame.choices } : {}),
+            postChoiceGuard: combineGuards([...frame.pendingChoiceGuards, effGuard]),
             evidenceIds: [evId],
           });
+          totalRouteOutcomes++;
         }
 
         // Follow calls to other procedures within the same script.
-        for (const call of proc.calls ?? []) {
+        for (const [callIndex, call] of (proc.calls ?? []).entries()) {
           const target = call.to;
           if (!target || !procs[target] || frame.visitedInPath.has(target)) continue;
+          const callsiteKey = `call:${frame.procName}:${call.offset ?? callIndex}:${target}`;
+          const scheduled = scheduledCallsites.get(callsiteKey) ?? 0;
+          if (scheduled >= MAX_CONTEXTS_PER_CALLSITE) { boundedBranchesForTrigger++; continue; }
+          scheduledCallsites.set(callsiteKey, scheduled + 1);
           const callGuard = parseWhenList(call.when, ctx);
           const nextVisited = new Set(frame.visitedInPath);
           nextVisited.add(target);
           queue.push({
             procName: target,
             pathGuards: [...frame.pathGuards, callGuard],
+            pendingChoiceGuards: [...frame.pendingChoiceGuards, callGuard],
             visitedInPath: nextVisited,
             optionSteps: frame.optionSteps,
             depth: frame.depth + 1,
@@ -615,9 +631,13 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
         }
 
         // Follow dialogue options to target procedures.
-        for (const opt of proc.options ?? []) {
+        for (const [optionIndex, opt] of (proc.options ?? []).entries()) {
           const target = opt.to;
           if (!target || !procs[target] || frame.visitedInPath.has(target)) continue;
+          const callsiteKey = `option:${frame.procName}:${opt.offset ?? optionIndex}:${target}`;
+          const scheduled = scheduledCallsites.get(callsiteKey) ?? 0;
+          if (scheduled >= MAX_CONTEXTS_PER_CALLSITE) { boundedBranchesForTrigger++; continue; }
+          scheduledCallsites.set(callsiteKey, scheduled + 1);
           const extra: PredicateExpr[] = [];
           if (typeof opt.iq === 'number') extra.push(iqGuardPredicate(opt.iq));
           const optGuard = parseWhenList(opt.when, ctx, extra);
@@ -633,15 +653,18 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
           queue.push({
             procName: target,
             pathGuards: [...frame.pathGuards, optGuard],
+            pendingChoiceGuards: [],
             visitedInPath: nextVisited,
             optionSteps: frame.optionSteps + 1,
             depth: frame.depth + 1,
             offended: frame.offended || opt.reaction === 'bad',
             pathTrace: [...frame.pathTrace, `opt(${opt.msg ?? '?'})->${target}`],
-            choices: [...frame.choices, { sourceScriptId: sNode.id, handlerIndex, msg: msgId, messageListId, offset, text: msgText, handler: target, to: target, reaction: opt.reaction ?? null, iq: opt.iq ?? null }],
+            choices: [...frame.choices, { sourceScriptId: sNode.id, handlerIndex, msg: msgId, messageListId, offset, text: msgText, handler: target, to: target, reaction: opt.reaction ?? null, iq: opt.iq ?? null, guard: combineGuards([...frame.pendingChoiceGuards, optGuard]) }],
           });
         }
       }
+
+      boundedBranchCount += boundedBranchesForTrigger;
 
       if (outcomes.length > 0) {
         actions.push({
@@ -659,6 +682,15 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
         });
       }
     }
+  }
+
+  if (boundedBranchCount) {
+    addGap({
+      domain: 'route-expansion',
+      status: 'partial',
+      detail: `route traversal visited ${totalRouteFrames} procedure frames and produced ${totalRouteOutcomes} outcomes; ${boundedBranchCount} repeated callsite contexts were not expanded after the per-callsite visit limit`,
+      evidenceIds: scriptNodes.slice(0, 8).map((node) => owners[node.id].evidenceId),
+    });
   }
 
   const index: WorkspaceIndex = {

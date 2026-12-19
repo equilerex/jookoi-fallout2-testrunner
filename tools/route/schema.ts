@@ -93,9 +93,18 @@ export interface OutcomeChange {
 }
 
 export interface DialogueChoiceMeta {
+  sourceScriptId?: string;
+  handlerIndex?: number | null;
+  /** Builder callsite identity; required for semantic live selection. */
+  messageListId?: number | null;
   msg?: number | null;
+  offset?: number | null;
   text?: string;
+  /** Reply procedure reached by selecting this option. */
+  handler?: string | null;
   to?: string | null;
+  /** Guards crossed since the preceding dialogue option, including this option. */
+  guard?: PredicateExpr;
   reaction?: string | null;
   iq?: number | null;
 }
@@ -113,6 +122,8 @@ export interface OutcomeRecord {
   instanceId?: string;
   delayedCallback?: { param: number; delayTicks?: number };
   dialogueChoices?: DialogueChoiceMeta[];
+  /** Calls and effect guard after the final dialogue choice. */
+  postChoiceGuard?: PredicateExpr;
   probability?: { value: number; source: string };
   evidenceIds: string[];
 }
@@ -203,6 +214,11 @@ export interface WorkspaceIndex {
   source: {
     graphPath: string;
     graphHash: string;
+    graphSchemaVersion?: number;
+    builderVersion?: string;
+    language?: string;
+    includeBase?: boolean;
+    sourceManifest?: Array<{ source: string; path: string; size: number; modified: number }>;
     modPath?: string;
     project?: string;
     engine?: string;

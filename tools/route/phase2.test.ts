@@ -13,6 +13,39 @@ import { indexObjectives } from './objectives.ts';
 import { searchRoutes } from './search.ts';
 import type { ActionRecord, RouteRequest } from './schema.ts';
 import { bindLiveDialogueAction, resolveDialogueOption } from './ce-control.ts';
+import { indexForLiveDialogueMenu } from './loop.ts';
+
+test('live menu replanning starts at an already-visible handler and drops stale entry guards', () => {
+  const index = {
+    owners: { 'script:dialog': { kind: 'script', label: 'dialog' } },
+    actions: [{
+      id: 'act:script:dialog:talk_p_proc',
+      dependencies: ['script:dialog'],
+      outcomes: [{
+        id: 'out:goal',
+        guard: { kind: 'cmp', op: 'eq', left: { kind: 'fact', key: 'local:script:dialog:4', scope: 'local' }, right: { kind: 'literal', value: 0 } },
+        changes: [{ factKey: 'global:1', op: 'set', value: 1 }],
+        dialogueChoices: [
+          { handler: 'NodePrior', sourceScriptId: 'script:dialog', guard: { kind: 'const', value: true } },
+          { handler: 'NodeVisible', sourceScriptId: 'script:dialog', guard: { kind: 'const', value: true } },
+          { handler: 'NodeGoal', sourceScriptId: 'script:dialog', guard: { kind: 'const', value: true } },
+        ],
+        postChoiceGuard: { kind: 'cmp', op: 'eq', left: { kind: 'fact', key: 'global:1', scope: 'global' }, right: { kind: 'literal', value: 0 } },
+      }],
+    }],
+  } as any;
+  const rebased = indexForLiveDialogueMenu(index, {
+    screen: 'dialog',
+    scriptName: 'scripts\\dialog.int',
+    dialogOptions: [{ procedureName: 'NodeGoal' }],
+  } as any);
+  assert.equal(rebased.actions.length, 1);
+  assert.deepEqual(rebased.actions[0].outcomes[0].dialogueChoices.map((choice: any) => choice.handler), ['NodeGoal']);
+  assert.deepEqual(rebased.actions[0].outcomes[0].guard, {
+    kind: 'cmp', op: 'eq', left: { kind: 'fact', key: 'global:1', scope: 'global' }, right: { kind: 'literal', value: 0 },
+  });
+  assert.equal(rebased.actions[0].outcomes[0].changes[0].value, 1);
+});
 
 test('live dialogue binding accepts unique handlers without message IDs and rejects procedure zero', () => {
   const live = [

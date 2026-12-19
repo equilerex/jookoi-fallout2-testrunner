@@ -96,7 +96,7 @@ function normalizedScriptName(value: string): string {
   return value.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '').toLowerCase() ?? '';
 }
 
-function indexForLiveDialogueMenu(index: WorkspaceIndex, menu: Awaited<ReturnType<NonNullable<CeSession['listActions']>>>): WorkspaceIndex {
+export function indexForLiveDialogueMenu(index: WorkspaceIndex, menu: Awaited<ReturnType<NonNullable<CeSession['listActions']>>>): WorkspaceIndex {
   if (menu.screen !== 'dialog' || !menu.scriptName) return index;
   const liveHandlers = new Set((menu.dialogOptions ?? []).map((option) => option.procedureName).filter((name): name is string => Boolean(name)));
   const liveScript = normalizedScriptName(menu.scriptName);
@@ -106,9 +106,27 @@ function indexForLiveDialogueMenu(index: WorkspaceIndex, menu: Awaited<ReturnTyp
     if (!owner || normalizedScriptName(owner.label) !== liveScript) return { ...action, outcomes: [] };
     return {
       ...action,
-      outcomes: action.outcomes.filter((outcome) => {
-        const first = outcome.dialogueChoices?.[0];
-        return Boolean(first?.handler && liveHandlers.has(first.handler));
+      outcomes: action.outcomes.flatMap((outcome) => {
+        const choices = outcome.dialogueChoices ?? [];
+        const liveChoiceIndex = choices.findIndex((choice) => Boolean(choice.handler && liveHandlers.has(choice.handler)));
+        if (liveChoiceIndex < 0) return [];
+        const downstreamChoices = choices.slice(liveChoiceIndex + 1);
+        const hasSegmentGuards = downstreamChoices.every((choice) => choice.guard !== undefined)
+          && outcome.postChoiceGuard !== undefined;
+        const downstreamGuards = hasSegmentGuards
+          ? [...downstreamChoices.map((choice) => choice.guard!), outcome.postChoiceGuard!]
+          : [outcome.guard];
+        // The menu itself proves that execution reached this handler. Earlier path
+        // guards describe how the prior conversation reached it. Drop only that
+        // prefix; preserve guards on remaining choices and the terminal effect.
+        // Each remaining choice is also rebound against a fresh menu at dispatch.
+        return [{
+          ...outcome,
+          guard: downstreamGuards.length === 1
+            ? downstreamGuards[0]
+            : { kind: 'all', items: downstreamGuards } as PredicateExpr,
+          dialogueChoices: choices.slice(liveChoiceIndex),
+        }];
       }),
     };
   }).filter((action) => action.outcomes.length > 0);
@@ -260,7 +278,10 @@ export async function runLiveLoop(
     let replanForLiveMenu = false;
     for (let i = 0; i < candidate.steps.length; i++) {
       const step = candidate.steps[i];
-      const { action, outcome } = findActionOutcome(index, step.actionId, step.outcomeId);
+      // Resolve the executable metadata from the same menu-scoped index used to
+      // search. Looking it up in the unfiltered base index would reintroduce the
+      // stale prefix choices that live-menu rebasing just removed.
+      const { action, outcome } = findActionOutcome(workingIndex(liveMenu), step.actionId, step.outcomeId);
       const expectedKeys = [
         ...new Set([
           ...step.expectedChanges.filter((c) => c.op !== 'unknown').map((c) => c.factKey),

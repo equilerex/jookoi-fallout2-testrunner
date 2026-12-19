@@ -55,6 +55,7 @@ export interface CeExecutionResult {
   revisionAfter: number;
   events: CeEvent[];
   postTransitionReads: Record<string, CeReadResult>;
+  confirmedDialogueHandlers?: string[];
 }
 
 export interface CeSession {
@@ -519,6 +520,7 @@ export class TcpCeSession implements CeSession {
   async executeAction(action: ExecutableAction): Promise<CeExecutionResult> {
     const revisionBefore = this.revision;
     const startEvtIdx = this.events.length;
+    const confirmedDialogueHandlers: string[] = [];
 
     const readPost = async (): Promise<Record<string, CeReadResult>> => {
       if (!action.expectedFactKeys.length) return {};
@@ -663,8 +665,12 @@ export class TcpCeSession implements CeSession {
           expectedRevision: live.revision, expectedMenuGeneration: live.menuGeneration,
           expectedSpeakerId: live.speakerId, expectedScriptName: live.scriptName, actionToken,
           expectedHandler: choice.handler,
-          ...(choice.messageListId != null ? { expectedMessageListId: choice.messageListId } : {}),
-          ...(choice.msg != null ? { expectedMessageId: choice.msg } : {}),
+          // Message identity is an optional pair. A list ID without a message ID
+          // is not enough to disambiguate and CE rejects it as incomplete; a
+          // unique procedure handler remains a valid binding on its own.
+          ...(choice.messageListId != null && choice.msg != null
+            ? { expectedMessageListId: choice.messageListId, expectedMessageId: choice.msg }
+            : {}),
         });
         if (!actionResult.ok || actionResult.refused) {
           return { accepted: false, refused: true, reason: actionResult.reason ?? `CE did not confirm invocation of dialogue handler ${choice.handler}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
@@ -685,6 +691,7 @@ export class TcpCeSession implements CeSession {
         }
         if (!dispatched) return { accepted: false, refused: true, reason: `CE did not confirm dispatch of handler ${choice.handler}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
         if (!changed) return { accepted: false, refused: true, reason: `dialogue menu ${live.menuGeneration} did not advance after handler ${choice.handler}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+        confirmedDialogueHandlers.push(choice.handler);
       }
     }
 
@@ -695,6 +702,7 @@ export class TcpCeSession implements CeSession {
       revisionAfter: this.revision,
       events: this.events.slice(startEvtIdx),
       postTransitionReads,
+      ...(confirmedDialogueHandlers.length ? { confirmedDialogueHandlers } : {}),
     };
   }
 
