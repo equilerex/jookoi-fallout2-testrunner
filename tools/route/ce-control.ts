@@ -169,8 +169,89 @@ export interface LiveActionList {
   revision: number;
   screen: string;
   map?: string;
-  dialogOptions: Array<{ id: number; key: number; text: string }>;
+  menuGeneration?: number;
+  scriptName?: string;
+  speakerId?: number;
+  pendingDialogChoiceToken?: string;
+  lastDialogChoiceToken?: string;
+  lastDialogChoiceStatus?: string;
+  lastInvokedHandler?: string;
+  lastDialogChoiceReason?: string;
+  dialogOptions: Array<{ id: number; key: number; text: string; index?: number; messageListId?: number; messageId?: number; procedureName?: string; procedureIndex?: number }>;
   targets: Array<{ id: number; kind: string; name: string; tile: number; sid?: number; steps: number; at?: [number, number] }>;
+}
+
+export interface LiveDialogueActionPayload {
+  option: number;
+  expectedRevision: number;
+  expectedMenuGeneration: number;
+  expectedSpeakerId: number;
+  expectedScriptName: string;
+  expectedHandler: string;
+  expectedMessageListId?: number;
+  expectedMessageId?: number;
+  actionToken: string;
+}
+
+export function bindLiveDialogueAction(
+  optionNumber: number,
+  live: LiveActionList,
+  actionToken: string,
+): { payload?: LiveDialogueActionPayload; reason?: string } {
+  if (live.screen !== 'dialog') return { reason: `dialogue action requires a live menu (screen=${live.screen})` };
+  if (live.menuGeneration == null || live.speakerId == null || !live.scriptName) {
+    return { reason: 'dialogue menu identity is incomplete' };
+  }
+  const selected = live.dialogOptions.filter((option) => (option.index ?? option.id) === optionNumber);
+  if (selected.length !== 1) return { reason: selected.length ? 'dialogue option index is ambiguous' : `dialogue option ${optionNumber} is not present in the live menu` };
+  const option = selected[0];
+  if (!option.procedureName || option.procedureIndex == null || option.procedureIndex <= 0) {
+    return { reason: option.procedureIndex === 0 ? 'procedure index zero is not dispatchable' : 'dialogue option has no dispatchable handler' };
+  }
+  const sameHandler = live.dialogOptions.filter((candidate) =>
+    candidate.procedureName === option.procedureName && (candidate.procedureIndex ?? 0) > 0);
+  const hasMessageIdentity = Number.isInteger(option.messageListId) && Number.isInteger(option.messageId);
+  if (hasMessageIdentity) {
+    const sameMessage = sameHandler.filter((candidate) =>
+      candidate.messageListId === option.messageListId && candidate.messageId === option.messageId);
+    if (sameMessage.length !== 1) return { reason: `dialogue handler ${option.procedureName} has ambiguous message identity in the live menu` };
+  } else if (sameHandler.length !== 1) {
+    return { reason: `dialogue handler ${option.procedureName} is ambiguous without message identity` };
+  }
+  return {
+    payload: {
+      option: option.index ?? option.id,
+      expectedRevision: live.revision,
+      expectedMenuGeneration: live.menuGeneration,
+      expectedSpeakerId: live.speakerId,
+      expectedScriptName: live.scriptName,
+      expectedHandler: option.procedureName,
+      ...(hasMessageIdentity ? { expectedMessageListId: option.messageListId, expectedMessageId: option.messageId } : {}),
+      actionToken,
+    },
+  };
+}
+
+export function resolveDialogueOption(
+  choice: { handler?: string | null; handlerIndex?: number | null; messageListId?: number | null; msg?: number | null },
+  options: LiveActionList['dialogOptions'],
+): { option?: LiveActionList['dialogOptions'][number]; reason?: string } {
+  if (!choice.handler || choice.handlerIndex === 0) {
+    return { reason: choice.handlerIndex === 0 ? 'procedure index zero is not dispatchable' : 'planned dialogue handler is missing' };
+  }
+  const candidates = options.filter((option) =>
+    option.procedureName === choice.handler && option.procedureIndex !== 0);
+  if (candidates.length === 1) return { option: candidates[0] };
+  if (candidates.length === 0) return { reason: `dialogue handler ${choice.handler} is not present in the live menu` };
+  if (choice.messageListId == null || choice.msg == null) {
+    return { reason: `dialogue handler ${choice.handler} is ambiguous without message identity` };
+  }
+  const identified = candidates.filter((option) =>
+    option.messageListId === choice.messageListId && option.messageId === choice.msg);
+  if (identified.length !== 1) {
+    return { reason: `dialogue handler ${choice.handler} resolved to ${identified.length} live options by message identity` };
+  }
+  return { option: identified[0] };
 }
 
 export interface PathQueryResult {
@@ -212,6 +293,7 @@ export class TcpCeSession implements CeSession {
   private buffer = '';
   private revision = 0;
   private screen = 'starting';
+  private nextDialogActionToken = 1;
   private capabilities = new Set<string>();
   private protocolVersion = 1;
   private readonly events: CeEvent[] = [];
@@ -392,6 +474,14 @@ export class TcpCeSession implements CeSession {
       revision: this.revision,
       screen: String(res.screen ?? this.screen),
       map: res.map,
+      menuGeneration: typeof res.menuGeneration === 'number' ? res.menuGeneration : undefined,
+      scriptName: typeof res.scriptName === 'string' ? res.scriptName : undefined,
+      speakerId: typeof res.speakerId === 'number' ? res.speakerId : undefined,
+      pendingDialogChoiceToken: typeof res.pendingDialogChoiceToken === 'string' ? res.pendingDialogChoiceToken : undefined,
+      lastDialogChoiceToken: typeof res.lastDialogChoiceToken === 'string' ? res.lastDialogChoiceToken : undefined,
+      lastDialogChoiceStatus: typeof res.lastDialogChoiceStatus === 'string' ? res.lastDialogChoiceStatus : undefined,
+      lastInvokedHandler: typeof res.lastInvokedHandler === 'string' ? res.lastInvokedHandler : undefined,
+      lastDialogChoiceReason: typeof res.lastDialogChoiceReason === 'string' ? res.lastDialogChoiceReason : undefined,
       dialogOptions: Array.isArray(res.dialogOptions) ? res.dialogOptions : [],
       targets: Array.isArray(res.targets) ? res.targets : [],
     };
@@ -408,7 +498,7 @@ export class TcpCeSession implements CeSession {
     };
   }
 
-  async performAction(payload: { verb: string; option?: number; code?: number; expectedRevision?: number }): Promise<{ ok: boolean; accepted?: boolean; refused?: boolean; reason?: string; revision: number }> {
+  async performAction(payload: { verb: string; option?: number; code?: number; expectedRevision?: number; expectedMenuGeneration?: number; expectedSpeakerId?: number; expectedScriptName?: string; expectedHandler?: string; expectedMessageListId?: number; expectedMessageId?: number; actionToken?: string }): Promise<{ ok: boolean; accepted?: boolean; refused?: boolean; reason?: string; revision: number; invokedHandler?: string; menuGeneration?: number; actionToken?: string }> {
     const res = await this.sendRaw(JSON.stringify({ cmd: 'perform_action', ...payload }), (m) => m.type === 'action_result');
     if (typeof res.revision === 'number') this.revision = res.revision;
     return {
@@ -417,6 +507,9 @@ export class TcpCeSession implements CeSession {
       refused: res.refused,
       reason: res.reason,
       revision: this.revision,
+      invokedHandler: typeof res.invokedHandler === 'string' ? res.invokedHandler : undefined,
+      menuGeneration: typeof res.menuGeneration === 'number' ? res.menuGeneration : undefined,
+      actionToken: typeof res.actionToken === 'string' ? res.actionToken : undefined,
     };
   }
 
@@ -515,16 +608,51 @@ export class TcpCeSession implements CeSession {
 
     // Drive dialogue choices if dialogue opened and choices were planned.
     await sleepMs(250);
-    if (action.dialogueChoices?.length && this.screen === 'dialog') {
+    if (action.dialogueChoices?.length) {
+      if (this.screen !== 'dialog') {
+        return { accepted: false, refused: true, reason: `dialogue did not open for planned handler ${action.dialogueChoices[0].handler ?? '(missing)'}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+      }
       for (const choice of action.dialogueChoices) {
         const live = await this.listActions(200);
-        if (!live.dialogOptions.length) break;
-        const idx = choice.text
-          ? live.dialogOptions.findIndex((o) => o.text.toLowerCase().includes(choice.text!.toLowerCase()))
-          : -1;
-        const optNum = idx >= 0 ? live.dialogOptions[idx].id : 1;
-        await this.performAction({ verb: 'dialog_option', option: optNum });
-        await sleepMs(300);
+        if (live.screen !== 'dialog' || !live.dialogOptions.length) {
+          return { accepted: false, refused: true, reason: `planned dialogue handler ${choice.handler ?? '(missing)'} was not available in a live menu`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+        }
+        if (!choice.handler || choice.handlerIndex === 0 || live.menuGeneration == null || live.speakerId == null || !live.scriptName) {
+          return { accepted: false, refused: true, reason: choice.handlerIndex === 0 ? 'procedure index zero is not dispatchable' : 'dialogue choice lacks a semantic handler or menu generation', revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+        }
+        const resolution = resolveDialogueOption(choice, live.dialogOptions);
+        if (!resolution.option) {
+          return { accepted: false, refused: true, reason: resolution.reason, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+        }
+        const selected = resolution.option;
+        const actionToken = `dialog-choice-${process.pid}-${Date.now()}-${this.nextDialogActionToken++}`;
+        const actionResult = await this.performAction({
+          verb: 'dialog_option', option: selected.index ?? selected.id,
+          expectedRevision: live.revision, expectedMenuGeneration: live.menuGeneration,
+          expectedSpeakerId: live.speakerId, expectedScriptName: live.scriptName, actionToken,
+          expectedHandler: choice.handler,
+          ...(choice.messageListId != null ? { expectedMessageListId: choice.messageListId } : {}),
+          ...(choice.msg != null ? { expectedMessageId: choice.msg } : {}),
+        });
+        if (!actionResult.ok || actionResult.refused) {
+          return { accepted: false, refused: true, reason: actionResult.reason ?? `CE did not confirm invocation of dialogue handler ${choice.handler}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+        }
+        const deadline = Date.now() + 10000;
+        let changed = false, dispatched = false;
+        while (Date.now() < deadline) {
+          await sleepMs(100);
+          const next = await this.listActions(200);
+          if (next.lastDialogChoiceToken === actionToken) {
+            if (next.lastDialogChoiceStatus !== 'invoked' || next.lastInvokedHandler !== choice.handler) {
+              return { accepted: false, refused: true, reason: next.lastDialogChoiceReason ?? `CE refused or invoked a different handler for ${choice.handler}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+            }
+            dispatched = true;
+          }
+          if (next.screen !== 'dialog' || next.menuGeneration !== live.menuGeneration) { changed = true; break; }
+          if (dispatched) break;
+        }
+        if (!dispatched) return { accepted: false, refused: true, reason: `CE did not confirm dispatch of handler ${choice.handler}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+        if (!changed) return { accepted: false, refused: true, reason: `dialogue menu ${live.menuGeneration} did not advance after handler ${choice.handler}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
       }
     }
 
@@ -622,26 +750,13 @@ export interface LiveCeLaunchOptions {
   character?: number;
 }
 
-// Spawns fallout2-ce in background windowed mode (never fullscreen, never hidden), enters a new game, and returns a live TcpCeSession.
+// Spawns the configured engine executable with the game folder as cwd, enters a new game, and returns a live TcpCeSession.
 export async function launchLiveCeSession(options: LiveCeLaunchOptions): Promise<TcpCeSession> {
   const gameDir = path.resolve(options.gameDir);
   const speed = options.speed ?? 1000;
-  const gameExe = path.join(gameDir, 'fallout2-ce.exe');
-  if (options.engineExe && fs.existsSync(options.engineExe)) {
-    const sameExe =
-      fs.existsSync(gameExe) &&
-      fs.statSync(options.engineExe).size === fs.statSync(gameExe).size &&
-      fs.readFileSync(options.engineExe).equals(fs.readFileSync(gameExe));
-    if (!sameExe) {
-      try {
-        fs.copyFileSync(options.engineExe, gameExe);
-      } catch (err: any) {
-        if (err?.code !== 'EBUSY' && err?.code !== 'EPERM') throw err;
-      }
-    }
-  }
+  const gameExe = options.engineExe ? path.resolve(options.engineExe) : path.join(gameDir, 'fallout2-ce.exe');
   if (!fs.existsSync(gameExe)) {
-    throw new Error(`fallout2-ce.exe not found in ${gameDir}`);
+    throw new Error(options.engineExe ? `configured engine executable not found: ${gameExe}` : `fallout2-ce.exe not found in ${gameDir}`);
   }
 
   // Always enforce windowed mode (never fullscreen, never hidden).

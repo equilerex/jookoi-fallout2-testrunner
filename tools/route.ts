@@ -10,13 +10,16 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { adaptGraph } from './route/adapter.ts';
 import { recordIndexAndRunFindings, runAutoRegression } from './route/auto.ts';
-import type { TcpCeSession } from './route/ce-control.ts';
+import { bindLiveDialogueAction, type TcpCeSession } from './route/ce-control.ts';
 import { renderExplanation } from './route/explain.ts';
 import { indexObjectives } from './route/objectives.ts';
 import { formatPredicate } from './route/predicate.ts';
 import { exportReplaySpec } from './route/proof.ts';
 import { searchRoutes } from './route/search.ts';
-import { attachRunnerSession, isUsefulTelemetryMessage, type AttachedRunnerSession } from './route/session-adapter.ts';
+import { attachRunnerSession, isUsefulTelemetryMessage, readSessionPatchHistory, type AttachedRunnerSession } from './route/session-adapter.ts';
+import { resolveProfileGraph } from './route/graph-cache.ts';
+import { loadWorkspaceIndex, writeWorkspaceIndex } from './route/deliveries.ts';
+import { walkProcedurePaths, type ProcedurePathMode } from './route/paths.ts';
 import {
   validateRequest,
   validateWorkspaceIndex,
@@ -24,6 +27,8 @@ import {
   type SearchResult,
   type WorkspaceIndex,
 } from './route/schema.ts';
+
+const repoRoot = path.resolve(import.meta.dirname, '..');
 
 function getOption(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -52,7 +57,7 @@ function loadIndex(workDir: string): WorkspaceIndex {
   if (!fs.existsSync(indexPath)) {
     throw new Error(`workspace index not found: ${indexPath} (run "index" first)`);
   }
-  const raw = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+  const raw = loadWorkspaceIndex(indexPath);
   const issues = validateWorkspaceIndex(raw);
   if (issues.length) {
     throw new Error(`invalid workspace index: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`);
@@ -61,18 +66,22 @@ function loadIndex(workDir: string): WorkspaceIndex {
 }
 
 export function cmdIndex(args: string[]): WorkspaceIndex {
-  const graphPath = getOption(args, '--graph');
+  const graphArg = getOption(args, '--graph');
+  const profileName = getOption(args, '--profile');
+  const refresh = args.includes('--refresh');
   const workDir = getOption(args, '--work');
   const modPath = getOption(args, '--mod');
   const language = getOption(args, '--lang') ?? 'english';
   const requestPath = getOption(args, '--request');
   const findingsFile = getOption(args, '--findings');
 
-  if (!graphPath || !workDir) {
-    throw new Error('usage: node tools/route.ts index --graph <graph.json> [--mod <mod-dir>] --work <work-dir> [--lang <lang>] [--request <request.json>]');
+  if ((!graphArg && !profileName) || (graphArg && profileName) || !workDir) {
+    throw new Error('usage: node tools/route.ts index (--graph <graph.json> [--mod <mod-dir>] | --profile <name> [--refresh]) --work <work-dir> [--lang <lang>] [--request <request.json>]');
   }
 
-  const rawGraph = JSON.parse(fs.readFileSync(path.resolve(graphPath), 'utf8'));
+  const cached = profileName ? resolveProfileGraph({ repoRoot, profileName, language, refresh }) : undefined;
+  const graphPath = graphArg ? path.resolve(graphArg) : cached!.graphPath;
+  const rawGraph = JSON.parse(fs.readFileSync(graphPath, 'utf8'));
   let request: RouteRequest | undefined;
   if (requestPath) {
     const rawReq = JSON.parse(fs.readFileSync(path.resolve(requestPath), 'utf8'));
@@ -83,12 +92,12 @@ export function cmdIndex(args: string[]): WorkspaceIndex {
     request = rawReq as RouteRequest;
   }
 
-  const adapted = adaptGraph(rawGraph, { graphPath, modPath, language });
+  const adapted = adaptGraph(rawGraph, { graphPath, graphLabel: cached?.graphLabel, modPath: cached ? undefined : modPath, language });
   indexObjectives(adapted, { request });
 
   const resolvedWork = path.resolve(workDir);
   fs.mkdirSync(resolvedWork, { recursive: true });
-  fs.writeFileSync(path.join(resolvedWork, 'index.json'), `${JSON.stringify(adapted.index, null, 2)}\n`);
+  const deliveries = writeWorkspaceIndex(resolvedWork, adapted.index);
   fs.writeFileSync(path.join(resolvedWork, 'goals.json'), `${JSON.stringify(adapted.index.goals, null, 2)}\n`);
   if (findingsFile) {
     recordIndexAndRunFindings(adapted.index, path.resolve(findingsFile), {
@@ -104,13 +113,55 @@ export function cmdIndex(args: string[]): WorkspaceIndex {
       goals: adapted.index.goals.length,
       ambiguities: adapted.index.ambiguities.length,
       gaps: adapted.index.gaps.length,
+      outcomeDeliveries: deliveries,
+      ...(cached ? { graphCache: { reused: cached.reused, reason: cached.reason } } : {}),
     }));
   } else {
     console.log(
       `indexed ${Object.keys(adapted.index.owners).length} owners, ${adapted.index.goals.length} goals, ${adapted.index.ambiguities.length} ambiguities, ${adapted.index.gaps.length} gaps -> ${resolvedWork}`,
     );
+    console.log(`delivered ${deliveries.outcomes} route outcomes in ${deliveries.parts} outcome part(s)`);
+    if (cached) console.log(`graph cache ${cached.reused ? 'reused' : 'refreshed'}: ${cached.reason}`);
   }
   return adapted.index;
+}
+
+export function cmdPaths(args: string[]): void {
+  const graphArg = getOption(args, '--graph');
+  const profileName = getOption(args, '--profile');
+  const refresh = args.includes('--refresh');
+  const from = getOption(args, '--from');
+  const to = getOption(args, '--to');
+  const requestPath = getOption(args, '--request');
+  const goalEffect = getOption(args, '--goal-effect');
+  const forbiddenEffects = args.flatMap((arg, index) => arg === '--forbid-effect' && args[index + 1] ? [args[index + 1]] : []);
+  const mode = (getOption(args, '--mode') ?? (to ? 'paths' : goalEffect ? 'goal' : 'coverage')) as ProcedurePathMode;
+  const workDir = getOption(args, '--work');
+  const limitRaw = getOption(args, '--limit');
+  const expansionLimitRaw = getOption(args, '--expansion-limit');
+  const visitsRaw = getOption(args, '--visits-per-procedure');
+  const limit = limitRaw ? Number(limitRaw) : 24;
+  const expansionLimit = expansionLimitRaw ? Number(expansionLimitRaw) : 100_000;
+  const procedureVisitLimit = visitsRaw ? Number(visitsRaw) : 2;
+  if ((!graphArg && !profileName) || (graphArg && profileName) || !from || !workDir || !['paths', 'goal', 'shortest-exit', 'coverage'].includes(mode)) {
+    throw new Error('usage: node tools/route.ts paths (--graph <graph.json> | --profile <name> [--refresh]) --from <script-node-id::procedure> [--to <script-node-id::procedure> | --goal-effect <effect-name> | --mode shortest-exit|coverage] [--forbid-effect <effect-name>] [--request <request.json>] --work <work-dir> [--limit N] [--expansion-limit N] [--visits-per-procedure N] [--json]');
+  }
+  const cached = profileName ? resolveProfileGraph({ repoRoot, profileName, refresh }) : undefined;
+  const graphPath = graphArg ? path.resolve(graphArg) : cached!.graphPath;
+  const graph = JSON.parse(fs.readFileSync(graphPath, 'utf8'));
+  let request: RouteRequest | undefined;
+  if (requestPath) {
+    const rawRequest = JSON.parse(fs.readFileSync(path.resolve(requestPath), 'utf8'));
+    const issues = validateRequest(rawRequest);
+    if (issues.length) throw new Error(`invalid request: ${issues.map((issue) => `${issue.path}: ${issue.message}`).join('; ')}`);
+    request = rawRequest as RouteRequest;
+  }
+  const result = walkProcedurePaths(graph, { from, to, goalEffect, forbiddenEffects, mode, limit, expansionLimit, procedureVisitLimit, start: request?.start });
+  const resolvedWork = path.resolve(workDir);
+  fs.mkdirSync(resolvedWork, { recursive: true });
+  fs.writeFileSync(path.join(resolvedWork, 'paths.json'), `${JSON.stringify(result, null, 2)}\n`);
+  if (args.includes('--json')) console.log(JSON.stringify(result));
+  else console.log(`paths ${result.status}: ${result.candidates.length} candidate(s), ${result.optionCoverage.reachable}/${result.optionCoverage.totalInGraph} static option call sites reachable -> ${path.join(resolvedWork, 'paths.json')}`);
 }
 
 export function cmdGoals(args: string[]): void {
@@ -221,14 +272,17 @@ export function cmdExplain(args: string[]): void {
 }
 
 export async function cmdAuto(args: string[]): Promise<void> {
-  const graphPath = getOption(args, '--graph');
+  const graphArg = getOption(args, '--graph');
   const workDir = getOption(args, '--work');
-  if (!graphPath || !workDir) {
-    throw new Error('usage: node tools/route.ts auto --graph <graph.json> [--mod <mod-dir>] --work <work-dir> [--request <request.json>] [--tokens <n>] [--live --session <id> [--profile <name>]] [--json]');
-  }
   const modPath = getOption(args, '--mod');
   const live = args.includes('--live');
   const requestedProfile = getOption(args, '--profile');
+  const refresh = args.includes('--refresh');
+  if ((!graphArg && !requestedProfile) || (graphArg && refresh) || !workDir) {
+    throw new Error('usage: node tools/route.ts auto (--graph <graph.json> [--mod <mod-dir>] | --profile <name> [--refresh]) --work <work-dir> [--request <request.json>] [--tokens <n>] [--live --session <id>] [--json]');
+  }
+  const cached = graphArg ? undefined : resolveProfileGraph({ repoRoot, profileName: requestedProfile!, refresh });
+  const graphPath = graphArg ? path.resolve(graphArg) : cached!.graphPath;
   const sessionId = getOption(args, '--session');
   if (live && !sessionId) throw new Error('--live requires --session <id>; attach never starts a game. Use f2.ts start explicitly before route auto.');
   if (!live && sessionId) throw new Error('--session is only valid with --live');
@@ -262,7 +316,8 @@ export async function cmdAuto(args: string[]): Promise<void> {
   try {
     autoResult = await runAutoRegression({
       graphPath,
-      modPath,
+      graphLabel: cached?.graphLabel,
+      modPath: cached ? undefined : modPath,
       workDir,
       profile: attached?.descriptor.profile ?? profile,
       request,
@@ -442,6 +497,19 @@ export async function cmdInspect(args: string[]): Promise<void> {
       heartbeatAgeMs: data.status.heartbeatAgeMs,
       map: data.observation.map,
       player: data.observation.player,
+      liveMenu: {
+        menuGeneration: data.actions.menuGeneration,
+        speakerId: data.actions.speakerId,
+        scriptName: data.actions.scriptName,
+        options: data.actions.dialogOptions.map((option: any) => ({
+          id: option.id,
+          text: option.text,
+          procedureName: option.procedureName,
+          procedureIndex: option.procedureIndex,
+          messageListId: option.messageListId,
+          messageId: option.messageId,
+        })),
+      },
       targets: (data.observation.objects ?? []).slice(0, 40).map((target: any) => ({
         name: target.name, to: target.to, kind: target.kind, tile: target.tile, at: target.at,
       })),
@@ -464,6 +532,7 @@ export async function cmdAct(args: string[]): Promise<void> {
   const option = getOption(args, '--option');
   const code = getOption(args, '--code');
   if ([option, code].some((value) => value !== undefined && !Number.isInteger(Number(value)))) throw new Error('--option and --code must be integers');
+  if (verb === 'dialog_option' && (option === undefined || Number(option) < 1)) throw new Error('dialog_option requires a positive --option number from the current live menu');
   const attached = await attachRunnerSession({ sessionId, profile });
   const startedAt = Date.now();
   const attemptId = `att_${new Date().toISOString().replaceAll(/[-:.TZ]/g, '')}_${randomUUID().slice(0, 8)}`;
@@ -473,26 +542,67 @@ export async function cmdAct(args: string[]): Promise<void> {
   let readback: any;
   let failure: unknown;
   let initialWorld: any;
+  let dialogueActionToken: string | undefined;
+  let dialogueExpectedHandler: string | undefined;
   try {
     initialWorld = await attached.inspect();
     if (!initialWorld.actions.ok) throw new Error(`cannot inspect named session before action (screen=${initialWorld.actions.screen})`);
     revisionBefore = initialWorld.actions.revision;
-    actionResult = targetSelector
-      ? await attached.clickTarget(targetSelector, initialWorld.observation)
-      : await attached.session.performAction({
+    if (targetSelector) {
+      actionResult = await attached.clickTarget(targetSelector, initialWorld.observation);
+    } else if (verb === 'dialog_option') {
+      dialogueActionToken = `route-act-${process.pid}-${Date.now()}-${randomUUID().slice(0, 8)}`;
+      const binding = bindLiveDialogueAction(Number(option), initialWorld.actions, dialogueActionToken);
+      dialogueExpectedHandler = binding.payload?.expectedHandler;
+      actionResult = binding.payload
+        ? await attached.session.performAction({ verb, ...binding.payload })
+        : { ok: false, refused: true, reason: binding.reason, revision: initialWorld.actions.revision };
+    } else {
+      actionResult = await attached.session.performAction({
         verb,
         ...(option === undefined ? {} : { option: Number(option) }),
         ...(code === undefined ? {} : { code: Number(code) }),
         expectedRevision: initialWorld.actions.revision,
       });
+    }
     readback = await attached.inspect();
+    if (dialogueActionToken && actionResult?.accepted) {
+      const deadline = Date.now() + 5000;
+      while (readback.actions.lastDialogChoiceToken !== dialogueActionToken && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        readback = await attached.inspect();
+      }
+      const dispatchConfirmed = readback.actions.lastDialogChoiceToken === dialogueActionToken
+        && readback.actions.lastDialogChoiceStatus === 'invoked'
+        && readback.actions.lastInvokedHandler === dialogueExpectedHandler;
+      if (!dispatchConfirmed) {
+        actionResult = {
+          ...actionResult,
+          ok: false,
+          refused: true,
+          reason: readback.actions.lastDialogChoiceToken === dialogueActionToken
+            ? readback.actions.lastDialogChoiceReason ?? 'CE did not confirm the requested handler invocation'
+            : 'CE accepted the dialogue choice but did not confirm dispatch before timeout',
+        };
+      } else {
+        actionResult = {
+          ...actionResult,
+          dispatchConfirmed: true,
+          invokedHandler: readback.actions.lastInvokedHandler,
+          menuGenerationAfter: readback.actions.menuGeneration,
+        };
+      }
+    }
   } catch (error) { failure = error; }
   const records = attached.readRecordsSince(initialOffset);
+  const assistance = readSessionPatchHistory(attached.descriptor.record);
   const attemptEvidenceDetails = attemptEvidence(records.records, attemptId);
   const stateChanged = Boolean(readback && initialWorld && (
     initialWorld.observation.map !== readback.observation.map ||
     initialWorld.observation.player?.tile !== readback.observation.player?.tile ||
-    initialWorld.observation.screen !== readback.observation.screen
+    initialWorld.observation.screen !== readback.observation.screen ||
+    initialWorld.actions.menuGeneration !== readback.actions.menuGeneration ||
+    actionResult?.dispatchConfirmed === true
   ));
   const actionAccepted = targetSelector
     ? actionResult?.result?.type === 'action-done'
@@ -509,7 +619,8 @@ export async function cmdAct(args: string[]): Promise<void> {
     sessionId: attached.descriptor.sessionId,
     profile: attached.descriptor.profile ?? 'unlabeled',
     purpose: 'ai-investigation',
-    stateOrigin: 'continuous-session',
+    stateOrigin: assistance.length ? 'patched' : 'continuous-session',
+    assistance: assistance.length ? assistance : undefined,
     startedAt: new Date(startedAt).toISOString(),
     elapsedMs: Date.now() - startedAt,
     recordOffsetStart: initialOffset,
@@ -518,10 +629,21 @@ export async function cmdAct(args: string[]): Promise<void> {
     readback: readback ? {
       status: readback.status.status, screen: readback.status.screen,
       map: readback.observation.map, player: readback.observation.player,
+      liveMenu: {
+        menuGenerationBefore: initialWorld?.actions.menuGeneration,
+        menuGenerationAfter: readback.actions.menuGeneration,
+        speakerId: readback.actions.speakerId,
+        scriptName: readback.actions.scriptName,
+        lastChoiceToken: readback.actions.lastDialogChoiceToken,
+        lastChoiceStatus: readback.actions.lastDialogChoiceStatus,
+        lastInvokedHandler: readback.actions.lastInvokedHandler,
+      },
       changes: {
         screen: initialWorld?.observation.screen !== readback.observation.screen,
         map: initialWorld?.observation.map !== readback.observation.map,
         tile: initialWorld?.observation.player?.tile !== readback.observation.player?.tile,
+        menu: initialWorld?.actions.menuGeneration !== readback.actions.menuGeneration,
+        handlerInvoked: actionResult?.dispatchConfirmed === true,
       },
     } : undefined,
     status: attached.takenOver ? 'interrupted' : failure ? 'failed' : !actionAccepted ? 'refused' : stateChanged ? 'observed' : 'accepted-no-visible-delta',
@@ -549,13 +671,14 @@ export async function runCli(argv: string[]): Promise<void> {
   if (!command || command === '--help' || command === '-h') {
     console.log([
       'usage: node tools/route.ts <command> [options]',
-      '  index   --graph <graph.json> [--mod <mod-dir>] --work <work-dir> [--lang <lang>] [--request <request.json>]',
+      '  index   --graph <graph.json> [--mod <mod-dir>] | --profile <name> [--refresh] --work <work-dir> [--lang <lang>] [--request <request.json>]',
+      '  paths   --graph <graph.json> | --profile <name> [--refresh] --from <script-node-id::procedure> [--to <script-node-id::procedure> | --goal-effect <effect-name> | --mode shortest-exit|coverage] [--forbid-effect <effect-name>] [--request <request.json>] --work <work-dir> [--limit N] [--visits-per-procedure N] [--json]',
       '  goals   --work <work-dir> [--limit <n>] [--json]',
       '  search  --work <work-dir> [--request <request.json>] [--goal <id>] [--top <n>] [--json]',
       '  explain --work <work-dir> [--goal <id>] [--candidate <id>] [--expand <id>] [--tokens <n>]',
-      '  auto    --graph <graph.json> [--mod <mod-dir>] [--profile <name>] --work <work-dir> [--request <request.json>] [--json]',
+      '  auto    --graph <graph.json> [--mod <mod-dir>] | --profile <name> [--refresh] --work <work-dir> [--request <request.json>] [--json]',
       '  auto    ... --live --session <id> [--profile <name>]  attach and run one attempt; never launches or resets',
-      '  inspect --session <id> [--profile <name>] [--json]  read current status, map and targets',
+      '  inspect --session <id> [--profile <name>] [--json]  read status, targets and live dialogue options/handlers',
       '  act     --session <id> --verb <verb> --work <work-dir> [--target <name|tile:N>] [--option N|--code N]  act and read back',
       '  export  --work <work-dir> [--candidate <id>] [--profile <name>] [--out <spec.json>]',
       '  attempt --work <work-dir> --id <attempt-id> [--action <id>|--target <id>|--goal <id>|--evidence <id>]',
@@ -563,6 +686,7 @@ export async function runCli(argv: string[]): Promise<void> {
     return;
   }
   if (command === 'index') cmdIndex(rest);
+  else if (command === 'paths') cmdPaths(rest);
   else if (command === 'goals') cmdGoals(rest);
   else if (command === 'search') cmdSearch(rest);
   else if (command === 'explain') cmdExplain(rest);

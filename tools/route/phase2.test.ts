@@ -12,6 +12,66 @@ import { renderExplanation } from './explain.ts';
 import { indexObjectives } from './objectives.ts';
 import { searchRoutes } from './search.ts';
 import type { ActionRecord, RouteRequest } from './schema.ts';
+import { bindLiveDialogueAction, resolveDialogueOption } from './ce-control.ts';
+
+test('live dialogue binding accepts unique handlers without message IDs and rejects procedure zero', () => {
+  const live = [
+    { id: 1, key: 49, text: 'Changed wording', procedureName: 'NodeNext', procedureIndex: 4 },
+  ];
+  assert.equal(resolveDialogueOption({ handler: 'NodeNext' }, live).option?.id, 1);
+  assert.match(resolveDialogueOption({ handler: 'NodeNext', handlerIndex: 0 }, live).reason ?? '', /not dispatchable/);
+  assert.match(resolveDialogueOption({ handler: 'NodeNext' }, [
+    ...live,
+    { id: 2, key: 50, text: 'Another wording', procedureName: 'NodeNext', procedureIndex: 4, messageListId: 7, messageId: 12 },
+  ]).reason ?? '', /ambiguous/);
+  assert.equal(resolveDialogueOption({ handler: 'NodeNext', messageListId: 7, msg: 12 }, [
+    ...live,
+    { id: 2, key: 50, text: 'Another wording', procedureName: 'NodeNext', procedureIndex: 4, messageListId: 7, messageId: 12 },
+  ]).option?.id, 2);
+});
+
+test('operator dialogue action binds the current menu identity and refuses ambiguous dispatch', () => {
+  const live = {
+    ok: true,
+    revision: 42,
+    screen: 'dialog',
+    menuGeneration: 7,
+    speakerId: 504,
+    scriptName: 'scripts\\ACMynoc.int',
+    dialogOptions: [
+      { id: 1, index: 1, key: 49, text: 'Changed wording', procedureName: 'Node003', procedureIndex: 20, messageListId: 10, messageId: 154 },
+      { id: 2, index: 2, key: 50, text: 'Other choice', procedureName: 'Node004', procedureIndex: 21, messageListId: 10, messageId: 155 },
+    ],
+    targets: [],
+  };
+  const bound = bindLiveDialogueAction(2, live, 'token-1');
+  assert.deepEqual(bound.payload, {
+    option: 2,
+    expectedRevision: 42,
+    expectedMenuGeneration: 7,
+    expectedSpeakerId: 504,
+    expectedScriptName: 'scripts\\ACMynoc.int',
+    expectedHandler: 'Node004',
+    expectedMessageListId: 10,
+    expectedMessageId: 155,
+    actionToken: 'token-1',
+  });
+  const noMessageIds = bindLiveDialogueAction(1, {
+    ...live,
+    dialogOptions: [{ id: 1, index: 1, key: 49, text: 'Renamed option', procedureName: 'Node003', procedureIndex: 20 }],
+  }, 'token-no-msg');
+  assert.equal(noMessageIds.payload?.expectedHandler, 'Node003');
+  assert.equal(noMessageIds.payload?.expectedMessageId, undefined);
+  assert.match(bindLiveDialogueAction(3, live, 'token-2').reason ?? '', /not present/);
+  assert.match(bindLiveDialogueAction(1, {
+    ...live,
+    dialogOptions: [live.dialogOptions[0], { ...live.dialogOptions[1], procedureName: 'Node003', messageListId: 10, messageId: 154 }],
+  }, 'token-3').reason ?? '', /ambiguous/);
+  assert.match(bindLiveDialogueAction(1, {
+    ...live,
+    dialogOptions: [{ ...live.dialogOptions[0], procedureIndex: 0 }],
+  }, 'token-4').reason ?? '', /not dispatchable/);
+});
 
 function withTempDir(fn: (dir: string) => void): void {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-p2-'));

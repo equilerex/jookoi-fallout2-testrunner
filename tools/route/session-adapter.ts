@@ -15,6 +15,19 @@ export interface RunnerSessionDescriptor {
   profile?: string;
 }
 
+export function readSessionPatchHistory(recordPath: string): any[] {
+  if (!fs.existsSync(recordPath)) return [];
+  const history: any[] = [];
+  for (const line of fs.readFileSync(recordPath, 'utf8').split(/\r?\n/)) {
+    if (!line.includes('"patched"')) continue;
+    try {
+      const row = JSON.parse(line);
+      if (row.patched && typeof row.patched === 'object') history.push(row.patched);
+    } catch { /* Ignore incomplete trailing telemetry lines. */ }
+  }
+  return history;
+}
+
 const responseTypes: Record<string, string> = {
   hello: 'hello', get_gvar: 'gvar', get_mvar: 'mvar', get_stat: 'stat', get_skill: 'skill', get_perk: 'perk',
   read_state: 'state', state_delta: 'state_delta', trace_branch: 'trace_branch', list_actions: 'actions',
@@ -75,6 +88,11 @@ class RunnerControlSocket implements CeTransportSocket {
       return;
     }
     if (!answer.ok) throw new Error(answer.error ?? 'named session command failed');
+    // The raw endpoint carries the current screen separately from the durable/event feed.
+    // Forward it as an internal transport heartbeat so TcpCeSession can settle dialogs.
+    if (typeof answer.screen === 'string') {
+      this.emit('data', Buffer.from(`${JSON.stringify({ type: 'heartbeat', screen: answer.screen })}\n`));
+    }
     for (const event of answer.feed ?? []) {
       if (!event || typeof event.type !== 'string') continue;
       if (!isUsefulTelemetryMessage(event)) continue;

@@ -4,8 +4,28 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { attachRunnerSession } from './session-adapter.ts';
+import { attachRunnerSession, readSessionPatchHistory } from './session-adapter.ts';
 import { verifyExecutionProof } from './proof.ts';
+
+test('session patch history retains setup provenance and ignores malformed trailing telemetry', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-patches-'));
+  const record = path.join(root, 'session.jsonl');
+  fs.writeFileSync(record, [
+    JSON.stringify({ time: '2026-12-19T00:00:00Z', intent: 'start' }),
+    JSON.stringify({ time: '2026-12-19T00:01:00Z', patched: { map: 'arvillag.map' } }),
+    JSON.stringify({ time: '2026-12-19T00:02:00Z', patched: { setup: { items: [[7, 1]] } } }),
+    '{incomplete',
+  ].join('\n'));
+  try {
+    assert.deepEqual(readSessionPatchHistory(record), [
+      { map: 'arvillag.map' },
+      { setup: { items: [[7, 1]] } },
+    ]);
+    assert.deepEqual(readSessionPatchHistory(path.join(root, 'missing.jsonl')), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('Phase 1: named attach validates descriptor, scopes record windows, and detach leaves the process alone', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-session-'));
