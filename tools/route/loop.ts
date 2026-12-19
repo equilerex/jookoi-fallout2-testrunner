@@ -92,6 +92,29 @@ function scriptIndexForAction(index: WorkspaceIndex, action?: ActionRecord): num
   return index.owners[action.targetSelector]?.scriptListIndex;
 }
 
+function normalizedScriptName(value: string): string {
+  return value.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '').toLowerCase() ?? '';
+}
+
+function indexForLiveDialogueMenu(index: WorkspaceIndex, menu: Awaited<ReturnType<NonNullable<CeSession['listActions']>>>): WorkspaceIndex {
+  if (menu.screen !== 'dialog' || !menu.scriptName) return index;
+  const liveHandlers = new Set((menu.dialogOptions ?? []).map((option) => option.procedureName).filter((name): name is string => Boolean(name)));
+  const liveScript = normalizedScriptName(menu.scriptName);
+  const actions = index.actions.map((action) => {
+    const sourceId = action.dependencies.find((id) => index.owners[id]?.kind === 'script');
+    const owner = sourceId ? index.owners[sourceId] : undefined;
+    if (!owner || normalizedScriptName(owner.label) !== liveScript) return { ...action, outcomes: [] };
+    return {
+      ...action,
+      outcomes: action.outcomes.filter((outcome) => {
+        const first = outcome.dialogueChoices?.[0];
+        return Boolean(first?.handler && liveHandlers.has(first.handler));
+      }),
+    };
+  }).filter((action) => action.outcomes.length > 0);
+  return { ...index, actions };
+}
+
 function stateKeyForTriple(state: Record<string, number | string | boolean>, keys: string[]): string {
   return keys.sort().map((k) => `${k}=${k in state ? JSON.stringify(state[k]) : '?'}`).join('|');
 }
@@ -149,13 +172,16 @@ export async function runLiveLoop(
   }
 
   // Build a working copy of index with banned outcomes filtered out when replanning.
-  const workingIndex = (): WorkspaceIndex => ({
-    ...index,
-    actions: index.actions.map((a) => ({
+  const workingIndex = (menu?: Awaited<ReturnType<NonNullable<CeSession['listActions']>>>): WorkspaceIndex => {
+    const base = menu?.screen === 'dialog' ? indexForLiveDialogueMenu(index, menu) : index;
+    return {
+    ...base,
+    actions: base.actions.map((a) => ({
       ...a,
       outcomes: a.outcomes.filter((o) => !bannedOutcomes.has(`${a.id}::${o.id}`)),
     })),
-  });
+  };
+  };
 
   while (repairs <= maxRepairs) {
     // Check if goal is already satisfied in live observed state.
@@ -177,7 +203,8 @@ export async function runLiveLoop(
       limits: options.request?.limits,
     };
 
-    const searchRes = searchRoutes(workingIndex(), {
+    const liveMenu = ce.listActions ? await ce.listActions(200) : undefined;
+    const searchRes = searchRoutes(workingIndex(liveMenu), {
       request: searchReq,
       goalId: options.request?.goal ? undefined : goalId,
       topK: 3,
@@ -230,6 +257,7 @@ export async function runLiveLoop(
 
     // Execute candidate steps one by one, checking post-transition readback proofs.
     let diverged = false;
+    let replanForLiveMenu = false;
     for (let i = 0; i < candidate.steps.length; i++) {
       const step = candidate.steps[i];
       const { action, outcome } = findActionOutcome(index, step.actionId, step.outcomeId);
@@ -318,9 +346,20 @@ export async function runLiveLoop(
         stopReason = 'goal-verified';
         break;
       }
+
+      // A click can open a conditional live menu. Discard the remainder of a
+      // candidate built from a pre-dialogue snapshot and replan against its handlers.
+      if (!outcome?.dialogueChoices?.length && ce.listActions) {
+        const afterAction = await ce.listActions(200);
+        if (afterAction.screen === 'dialog' && afterAction.scriptName) {
+          replanForLiveMenu = true;
+          break;
+        }
+      }
     }
 
     if (verifiedOnce) break;
+    if (replanForLiveMenu) continue;
     if (!diverged) {
       // Steps finished without reaching goal despite no individual step divergence.
       repairs++;

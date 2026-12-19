@@ -60,6 +60,7 @@ export interface CeExecutionResult {
 export interface CeSession {
   hello(): Promise<CeCapabilities>;
   readFact(factKey: string): Promise<CeReadResult>;
+  listActions?(radius?: number): Promise<LiveActionList>;
   executeAction(action: ExecutableAction): Promise<CeExecutionResult>;
   saveCheckpoint(name: string): Promise<{ ok: boolean; revision: number; detail?: string }>;
   loadCheckpoint(name: string): Promise<{ ok: boolean; revision: number; detail?: string }>;
@@ -536,7 +537,7 @@ export class TcpCeSession implements CeSession {
       };
     }
 
-    const actions = await this.listActions(200);
+    let actions = await this.listActions(200);
     if (!actions.ok) {
       return {
         accepted: false,
@@ -549,6 +550,11 @@ export class TcpCeSession implements CeSession {
       };
     }
 
+    if (actions.screen === 'dialog' && !action.dialogueChoices?.length) {
+      return { accepted: false, refused: true, reason: 'an active dialogue requires a handler-bound route step', revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+    }
+
+    if (actions.screen !== 'dialog') {
     // Match target uniquely by scriptListIndex (sid) or name/tile selector.
     let target = action.scriptListIndex !== undefined
       ? actions.targets.find((t) => t.sid === action.scriptListIndex)
@@ -630,9 +636,10 @@ export class TcpCeSession implements CeSession {
         postTransitionReads: await readPost(),
       };
     }
+    } // An already-open dialogue is continued through live handler identities below.
 
     // Drive dialogue choices if dialogue opened and choices were planned.
-    await sleepMs(250);
+    if (actions.screen !== 'dialog') await sleepMs(250);
     if (action.dialogueChoices?.length) {
       if (this.screen !== 'dialog') {
         return { accepted: false, refused: true, reason: `dialogue did not open for planned handler ${action.dialogueChoices[0].handler ?? '(missing)'}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };

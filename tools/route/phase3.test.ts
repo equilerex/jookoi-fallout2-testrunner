@@ -19,6 +19,7 @@ import {
 } from './ce-control.ts';
 import { runLiveLoop } from './loop.ts';
 import { indexObjectives } from './objectives.ts';
+import { verifyExecutionProof } from './proof.ts';
 
 function makePhase3DialogGraph(): RawGraph {
   return {
@@ -204,6 +205,32 @@ test('live route reconciles declared start facts with CE before searching', asyn
 
   assert.ok(result.probes.some((probe) => probe.factKey === 'global:41' && probe.value === 0));
   assert.equal(result.proofs[0]?.preState['global:41'], 0);
+});
+
+test('proof evaluates local write expressions and rejects a missing live increment', () => {
+  const proof = verifyExecutionProof('local-write-negative-control', 'explore', 0, {
+    actionId: 'act:script:acmynoc:talk_p_proc', outcomeId: 'out:local-increment', verb: 'talk',
+    targetSelector: 'script-index:10', trigger: 'talk_p_proc',
+    expectedChanges: [{
+      factKey: 'local:script:acmynoc:4', op: 'set',
+      valueExpr: {
+        kind: 'arith', op: 'add',
+        left: { kind: 'fact', key: 'local:script:acmynoc:4', scope: 'local' },
+        right: { kind: 'literal', value: 1 },
+      },
+    }],
+    assumedGuards: [], cost: 1, evidenceIds: [],
+  }, { 'local:script:acmynoc:4': 0 }, {
+    accepted: true, revisionBefore: 0, revisionAfter: 1, events: [],
+    postTransitionReads: {
+      'local:script:acmynoc:4': { factKey: 'local:script:acmynoc:4', status: 'ok', value: 0, revision: 1 },
+    },
+  });
+
+  assert.equal(proof.verified, false);
+  assert.equal(proof.divergence?.kind, 'unexpected-value');
+  assert.equal(proof.divergence?.expected, 1);
+  assert.equal(proof.divergence?.observed, 0);
 });
 
 test('TcpCeSession wire protocol v2 handshake, exact read commands, error handling and 4095-byte guard', async () => {
