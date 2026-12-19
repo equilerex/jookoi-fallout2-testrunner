@@ -192,13 +192,11 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
     return { status, observation: answer.result, actions };
   };
   const clickTarget = async (selector: string, knownInspection?: { observation: any; actions: any }) => {
-    const inspection = knownInspection ?? await inspect();
-    const resolved = resolveLiveActionTarget({ targetSelector: selector }, inspection.actions);
-    let target = resolved.target;
-    let observedTarget: any;
-    if (!target) {
+    const resolveTarget = (inspection: { observation: any; actions: any }) => {
+      const resolved = resolveLiveActionTarget({ targetSelector: selector }, inspection.actions);
+      if (resolved.target) return { target: resolved.target as any, observedTarget: undefined, reason: undefined };
       if (inspection.actions.targetsComplete !== true) {
-        throw new Error(`target "${selector}" cannot be safely resolved from an incomplete live target list (${inspection.actions.targets?.length ?? 0}/${inspection.actions.targetCount ?? 'unknown'}; limit ${inspection.actions.targetLimit ?? 'unknown'}); use id:N from a current complete inspection`);
+        return { reason: `target "${selector}" cannot be safely resolved from an incomplete live target list (${inspection.actions.targets?.length ?? 0}/${inspection.actions.targetCount ?? 'unknown'}; limit ${inspection.actions.targetLimit ?? 'unknown'}); use id:N from a current complete inspection` };
       }
       const lowered = selector.toLowerCase();
       const observed = (inspection.observation.objects ?? []).filter((object: any) =>
@@ -206,18 +204,40 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
         String(object.to ?? '').toLowerCase() === lowered ||
         String(object.kind ?? '').toLowerCase() === lowered ||
         `tile:${object.tile}` === lowered);
-      if (observed.length !== 1) throw new Error(observed.length > 1
+      if (observed.length !== 1) return { reason: observed.length > 1
         ? `target "${selector}" is ambiguous (${observed.length} nearby objects)`
-        : resolved.reason ?? `target "${selector}" could not be resolved`);
+        : resolved.reason ?? `target "${selector}" could not be resolved` };
       const matches = inspection.actions.targets.filter((item: any) => item.tile === observed[0].tile && item.kind === observed[0].kind);
-      if (matches.length !== 1) throw new Error(matches.length > 1
+      if (matches.length !== 1) return { reason: matches.length > 1
         ? `observed target "${selector}" at tile ${observed[0].tile} maps to ${matches.length} live identities; target is ambiguous`
-        : `observed target "${selector}" at tile ${observed[0].tile} is absent from the live target list`);
-      target = matches[0];
-      observedTarget = observed[0];
+        : `observed target "${selector}" at tile ${observed[0].tile} is absent from the live target list` };
+      return { target: matches[0], observedTarget: observed[0], reason: undefined };
+    };
+    let inspection = knownInspection ?? await inspect();
+    let match = resolveTarget(inspection);
+    if (!match.target) throw new Error(match.reason ?? `target "${selector}" could not be resolved`);
+    let target = match.target;
+    let point = target.at ?? match.observedTarget?.at;
+    if (!point && target.steps >= 0) {
+      const centered = await fetch(`http://127.0.0.1:${descriptor.port}/`, {
+        method: 'POST',
+        headers: { 'x-f2-token': descriptor.token, 'content-type': 'application/json' },
+        body: JSON.stringify({ command: 'center', arguments: [String(target.tile)], options: { client: String(process.pid) } }),
+        signal: AbortSignal.timeout(35000),
+      });
+      const centerAnswer = await centered.json() as any;
+      if (!centered.ok || !centerAnswer.ok) throw new Error(centerAnswer.error ?? `could not center view on target "${selector}" at tile ${target.tile}`);
+      inspection = await inspect();
+      match = resolveTarget(inspection);
+      if (!match.target) throw new Error(match.reason ?? `target "${selector}" could not be resolved after centering`);
+      target = match.target;
+      point = target.at ?? match.observedTarget?.at;
+      if (!point) throw new Error(`target "${selector}" remains off-screen after centering on tile ${target.tile}; no refreshed click point is available`);
     }
-    const point = target.at ?? observedTarget?.at;
-    if (!Array.isArray(point) || point.length < 2) throw new Error(`target "${selector}" (id=${target.id}, tile=${target.tile}) has no current screen point`);
+    if (!Array.isArray(point) || point.length < 2) {
+      const pathState = target.steps < 0 ? 'has no known path to the player' : 'has no current screen point';
+      throw new Error(`target "${selector}" (id=${target.id}, tile=${target.tile}) ${pathState}`);
+    }
     const response = await fetch(`http://127.0.0.1:${descriptor.port}/`, {
       method: 'POST',
       headers: { 'x-f2-token': descriptor.token, 'content-type': 'application/json' },

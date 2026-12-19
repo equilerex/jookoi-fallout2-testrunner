@@ -92,6 +92,76 @@ test('Phase 1: named attach validates descriptor, scopes record windows, and det
   }
 });
 
+test('named target action centers a reachable off-screen target and refreshes identity before clicking', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-center-target-'));
+  const record = path.join(root, 'session.jsonl');
+  fs.writeFileSync(record, '');
+  const sessionId = 'center-target';
+  let actionReads = 0;
+  const commands: Array<{ command: string; arguments: string[]; payload?: any }> = [];
+  const server = http.createServer(async (req, res) => {
+    res.setHeader('content-type', 'application/json');
+    if (req.method === 'GET') {
+      res.end(JSON.stringify({ status: 'running', heartbeatAgeMs: 1 }));
+      return;
+    }
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const request = JSON.parse(body);
+    commands.push({ command: request.command, arguments: request.arguments ?? [], payload: request.options?.json ? JSON.parse(request.options.json) : undefined });
+    if (request.command === 'observe') {
+      res.end(JSON.stringify({ ok: true, result: { type: 'observe', map: 'fixture.map', objects: [] }, feed: [] }));
+      return;
+    }
+    if (request.command === 'center') {
+      res.end(JSON.stringify({ ok: true, result: { tile: Number(request.arguments[0]) }, feed: [] }));
+      return;
+    }
+    if (request.command === 'click') {
+      res.end(JSON.stringify({ ok: true, result: { clicked: request.arguments }, feed: [] }));
+      return;
+    }
+    const payload = JSON.parse(request.options.json);
+    if (payload.cmd === 'hello') {
+      res.end(JSON.stringify({ ok: true, result: { type: 'hello', version: 3, capabilities: ['list_actions'] }, feed: [] }));
+      return;
+    }
+    if (payload.cmd === 'list_actions') {
+      actionReads++;
+      res.end(JSON.stringify({ ok: true, result: {
+        type: 'actions', ok: true, revision: actionReads, screen: 'field', map: 'fixture.map',
+        targetsComplete: true, targetCount: 1, targetLimit: 64,
+        targets: [{ id: 99, kind: 'critter', name: 'Klint', tile: 21101, pid: 16777219, sid: 751, steps: 4, ...(actionReads > 1 ? { at: [320, 240] } : {}) }],
+      }, feed: [] }));
+      return;
+    }
+    res.statusCode = 400;
+    res.end(JSON.stringify({ ok: false, error: `unexpected command ${payload.cmd ?? request.command}` }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as any).port;
+  fs.writeFileSync(path.join(root, `.f2-session-id-${sessionId}.json`), JSON.stringify({
+    sessionId, pid: process.pid, port, token: 'test-token', status: 'ready', gameDir: root, record,
+  }));
+
+  try {
+    const attached = await attachRunnerSession({ sessionId, workspaceRoot: root });
+    try {
+      const initial = await attached.inspect();
+      const result = await attached.clickTarget('pid:16777219', initial);
+      assert.deepEqual(result.target, { id: 99, pid: 16777219, sid: 751, name: 'Klint', kind: 'critter', tile: 21101 });
+      assert.deepEqual(commands.find((entry) => entry.command === 'center')?.arguments, ['21101']);
+      assert.deepEqual(commands.find((entry) => entry.command === 'click')?.arguments, ['320', '240']);
+      assert.equal(actionReads, 2, 'the target list is refreshed after centering before a click is sent');
+    } finally {
+      attached.detach();
+    }
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Phase 1: stale and unresponsive descriptors are refused before route actions', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-stale-'));
   const record = path.join(root, 'session.jsonl');

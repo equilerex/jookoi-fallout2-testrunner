@@ -1246,6 +1246,7 @@ async function runCrawl(request: Request) {
 
 const argv = process.argv.slice(2);
 const request = parse(argv);
+if (argv.includes('--help') || argv.includes('-h')) request.command = 'help';
 if (request.command !== 'serve' && request.command !== 'help') {
   process.on('SIGINT', async () => {
     await command('stop').catch(() => {});
