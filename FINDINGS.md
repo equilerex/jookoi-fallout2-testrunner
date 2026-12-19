@@ -933,17 +933,18 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 - steps:
   - click (walk) critter Klint at tile 21101
 
-## F074 Game process exited during combat
+## F074 Stop command can terminate an active encounter before settlement
 
-- status: seen
-- sessions: 2026-12-19T12-52-10-061Z
+- status: fixed
+- sessions: 2026-12-19T12-52-10-061Z, 2026-12-19T12-57-52-398Z, 2026-12-19T12-59-37-638Z
 - first: 2026-12-19
 - last: 2026-12-19
-- source: phase3-live-exit | path:../_runs/vanilla | profile:vanilla
+- source: phase3-live-exit / phase3-combat-settle / phase3-fight-recovery | path:../_runs/vanilla | profile:vanilla
 - map: Temple: Foyer
 - steps:
-  - jump to artemple.map
-  - click (walk) exit Temple: Foyer at tile 15887
-  - combat-start; screen advanced to combat-player-turn
-  - game process exited with code null; digest recorded no crash or combat result
-  - combat outcome unresolved; no live process remained to advance the turn
+  - semantic exit from Temple Entrance reached Temple: Foyer
+  - delayed combat began on destination; a stop request shut down the process before normal post-command combat settlement
+  - in the recovery run, the fight driver settled one encounter in two player turns (HP 41/41), then a second delayed encounter began
+  - the second encounter was active when the stop request ended the process; its outcome is unresolved and must not be reported as a completed fight
+  - runner now preflights stop: automated combat is settled before shutdown; manual combat refuses unless `--force yes` is supplied
+  - pure stop-policy tests and full route suite pass (64/64); live stop-during-combat integration remains unverified

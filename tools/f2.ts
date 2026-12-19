@@ -20,6 +20,7 @@ import { crawl, defaultVerbs, verbs } from './crawl.ts';
 import { sweep } from './sweep.ts';
 import { GameDriver } from './driver.ts';
 import { DurableRecordPolicy, isMeaningfulMessage } from './telemetry-policy.ts';
+import { settleCombatBeforeStop } from './combat-stop.ts';
 
 const help = `node tools/f2.ts <command>
   start [--map NAME.map] [--tile N] [--elevation E] [--character N]
@@ -1271,6 +1272,15 @@ try {
   else if (request.command === 'crawl') await runCrawl(request);
   else if (request.command === 'sweep') await runSweep(request);
   else if (request.command === 'fight') await fightCurrentSession(request.options.sturdy === 'yes');
+  else if (request.command === 'stop') {
+    if (request.options.force !== 'yes') {
+      const current = await statusSnapshot();
+      await settleCombatBeforeStop(current, async () => { await fightCurrentSession(false); });
+      const final = await statusSnapshot();
+      if (String(final.screen ?? '').startsWith('combat')) throw new Error(`combat remains active (screen=${final.screen}); refusing to stop this session`);
+    }
+    print(await ask(request));
+  }
   else {
     const answer = await settleCombatAfterCommand(await ask(request));
     print(answer);
