@@ -10,6 +10,7 @@ import { adaptGraph, type RawGraph } from './adapter.ts';
 import {
   assertInboundFrameSize,
   buildReadCommand,
+  resolveLiveActionTarget,
   TcpCeSession,
   type CeCapabilities,
   type CeExecutionResult,
@@ -20,6 +21,21 @@ import {
 import { runLiveLoop } from './loop.ts';
 import { indexObjectives } from './objectives.ts';
 import { verifyExecutionProof } from './proof.ts';
+
+test('live target resolution refuses duplicate identities and reports truncated enumeration', () => {
+  const live = {
+    map: 'bridge.map', targetsComplete: true, targetCount: 2, targetLimit: 64,
+    targets: [
+      { id: 11, kind: 'critter', name: 'Guard', tile: 100, pid: 16777235, sid: 10, steps: 2 },
+      { id: 12, kind: 'critter', name: 'Guard', tile: 102, pid: 16777235, sid: 10, steps: 3 },
+    ],
+  };
+  assert.match(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, live).reason ?? '', /matches 2 live targets/);
+  assert.match(resolveLiveActionTarget({ targetSelector: 'Guard' }, live).reason ?? '', /matches 2 live targets/);
+  const partial = { ...live, targets: [live.targets[0]], targetsComplete: false, targetCount: 70, targetLimit: 64 };
+  assert.match(resolveLiveActionTarget({ targetSelector: 'script-index:11', scriptListIndex: 11 }, partial).reason ?? '', /partial live list \(1\/70; limit 64\)/);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, { ...live, targets: [live.targets[0]] }).target?.pid, 16777235);
+});
 
 function makePhase3DialogGraph(): RawGraph {
   return {

@@ -512,10 +512,20 @@ export async function cmdInspect(args: string[]): Promise<void> {
           messageId: option.messageId,
         })),
       },
-      targets: (data.observation.objects ?? []).slice(0, 40).map((target: any) => ({
+      targetEnumeration: {
+        complete: data.actions.targetsComplete,
+        count: data.actions.targetCount ?? data.actions.targets.length,
+        limit: data.actions.targetLimit,
+        returned: data.actions.targets.length,
+      },
+      targets: data.actions.targets.slice(0, 40).map((target: any) => ({
+        id: target.id, pid: target.pid, sid: target.sid,
         name: target.name, to: target.to, kind: target.kind, tile: target.tile, at: target.at,
       })),
-      targetCount: data.observation.objects?.length ?? 0,
+      nearbyObjects: (data.observation.objects ?? []).slice(0, 40).map((target: any) => ({
+        name: target.name, to: target.to, kind: target.kind, tile: target.tile, at: target.at,
+      })),
+      targetCount: data.actions.targetCount ?? data.actions.targets.length,
     };
     if (args.includes('--json')) console.log(JSON.stringify(result, null, 2));
     else console.log(`session ${result.sessionId} (${result.profile}) ${result.status}, screen=${result.screen}, map=${result.map ?? 'unknown'}, targets=${result.targetCount}`);

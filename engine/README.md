@@ -8,4 +8,4 @@ Refresh the bundle after building the designated `jookoi-fallout2-ce-forked` tes
 npm run engine:bundle
 ```
 
-By default, the sync command reads `../jookoi-fallout2-ce-forked/out/build/windows-x64/RelWithDebInfo/fallout2-ce.exe`. Set `F2_ENGINE_BUNDLE_SOURCE` to use another build. The checked-in executable matches the RelWithDebInfo build from `jookoi-fallout2-ce-forked` revision `6234ff915a6deaf6ddcd6fd5a8d0cbac84434c47` (SHA-256 `4F9426868172AB4ABABEE4163EE1F21DDE57B7FDAB2A9166F92C56CCECA1B9FA`). Rebuild and refresh it when that fork changes.
+By default, the sync command reads `../jookoi-fallout2-ce-forked/out/build/windows-x64/RelWithDebInfo/fallout2-ce.exe`. Set `F2_ENGINE_BUNDLE_SOURCE` to use another build. The checked-in executable matches the RelWithDebInfo build from `jookoi-fallout2-ce-forked` revision `c02056b573260ff362be26f128a06ba8b73ea81f` (SHA-256 `F52307679EF3924D88FE5469FC27E1A5D3C7EDD8725E465C02DF5C421338FA25`). Rebuild and refresh it when that fork changes.

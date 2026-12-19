@@ -181,7 +181,43 @@ export interface LiveActionList {
   lastInvokedHandler?: string;
   lastDialogChoiceReason?: string;
   dialogOptions: Array<{ id: number; key: number; text: string; index?: number; messageListId?: number; messageId?: number; procedureName?: string; procedureIndex?: number }>;
-  targets: Array<{ id: number; kind: string; name: string; tile: number; sid?: number; steps: number; at?: [number, number] }>;
+  targetCount?: number;
+  targetLimit?: number;
+  targetsComplete?: boolean;
+  targets: LiveActionTarget[];
+}
+
+export interface LiveActionTarget {
+  id: number;
+  kind: string;
+  name: string;
+  tile: number;
+  pid?: number;
+  sid?: number;
+  steps: number;
+  at?: [number, number];
+}
+
+export function resolveLiveActionTarget(
+  action: Pick<ExecutableAction, 'targetSelector' | 'scriptListIndex'>,
+  live: Pick<LiveActionList, 'targets' | 'targetsComplete' | 'targetCount' | 'targetLimit' | 'map'>,
+): { target?: LiveActionTarget; reason?: string } {
+  const describeMissing = () => live.targetsComplete === false
+    ? `target not found in partial live list (${live.targets.length}/${live.targetCount ?? 'unknown'}; limit ${live.targetLimit ?? 'unknown'})`
+    : live.targetsComplete === undefined
+      ? 'live target-list completeness was not reported; absence is inconclusive'
+      : `target not found on active map "${live.map ?? 'unknown'}"`;
+  if (action.scriptListIndex !== undefined) {
+    const matches = live.targets.filter((target) => target.sid === action.scriptListIndex);
+    if (matches.length > 1) return { reason: `script index ${action.scriptListIndex} matches ${matches.length} live targets; target identity is ambiguous` };
+    if (matches.length === 1) return { target: matches[0] };
+    return { reason: `${describeMissing()} (script index ${action.scriptListIndex})` };
+  }
+  const selector = action.targetSelector.toLowerCase();
+  const matches = live.targets.filter((target) => target.name.toLowerCase() === selector || `tile:${target.tile}` === selector);
+  if (matches.length > 1) return { reason: `target selector "${action.targetSelector}" matches ${matches.length} live targets; target identity is ambiguous` };
+  if (matches.length === 1) return { target: matches[0] };
+  return { reason: `${describeMissing()} (selector "${action.targetSelector}")` };
 }
 
 export interface LiveDialogueActionPayload {
@@ -487,6 +523,9 @@ export class TcpCeSession implements CeSession {
       lastInvokedHandler: typeof res.lastInvokedHandler === 'string' ? res.lastInvokedHandler : undefined,
       lastDialogChoiceReason: typeof res.lastDialogChoiceReason === 'string' ? res.lastDialogChoiceReason : undefined,
       dialogOptions: Array.isArray(res.dialogOptions) ? res.dialogOptions : [],
+      targetCount: typeof res.targetCount === 'number' ? res.targetCount : undefined,
+      targetLimit: typeof res.targetLimit === 'number' ? res.targetLimit : undefined,
+      targetsComplete: typeof res.targetsComplete === 'boolean' ? res.targetsComplete : undefined,
       targets: Array.isArray(res.targets) ? res.targets : [],
     };
   }
@@ -557,26 +596,19 @@ export class TcpCeSession implements CeSession {
     }
 
     if (actions.screen !== 'dialog') {
-    // Match target uniquely by scriptListIndex (sid) or name/tile selector.
-    let target = action.scriptListIndex !== undefined
-      ? actions.targets.find((t) => t.sid === action.scriptListIndex)
-      : undefined;
-    if (!target) {
-      const wantLower = action.targetSelector.toLowerCase();
-      target = actions.targets.find((t) => t.name.toLowerCase() === wantLower || `tile:${t.tile}` === wantLower);
-    }
-
-    if (!target) {
+    const targetResolution = resolveLiveActionTarget(action, actions);
+    if (!targetResolution.target) {
       return {
         accepted: false,
         refused: true,
-        reason: `target "${action.targetSelector}" (sid=${action.scriptListIndex ?? 'none'}) not found on active map "${actions.map ?? 'unknown'}"`,
+        reason: `${targetResolution.reason} (target "${action.targetSelector}", sid=${action.scriptListIndex ?? 'none'})`,
         revisionBefore,
         revisionAfter: this.revision,
         events: this.events.slice(startEvtIdx),
         postTransitionReads: await readPost(),
       };
     }
+    let target = targetResolution.target;
 
     // Dialogue requires pointer mode; a field click in walk mode only moves.
     const pointerDialogueAction = action.verb === 'talk' || Boolean(action.dialogueChoices?.length);

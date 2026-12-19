@@ -4,9 +4,11 @@ Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-
 
 **Purpose:** keep routes working as actors move or maps are rearranged, without fixing target identity to a tile or pixel.
 
-## Current footing and gaps
+## Implemented foundation and current gap
 
-`play.ts` and `route/ce-control.ts` observe and navigate targets, but route target fallback can use names or `tile:<n>`. CE `list_actions` currently caps target enumeration at 64; incomplete enumeration must not be reported as complete coverage. Existing graph/checkpoint dependency tracking can help identify map changes but does not by itself provide dynamic rebinding.
+CE `list_actions` retains a 64-target payload bound, but now returns the total eligible count, limit, and `targetsComplete`. Each target exposes its runtime object ID, prototype PID, optional script-list index, map tile, path steps and click point. The runner's `inspect` reports that inventory separately from nearby observation objects. Route execution binds script indexes only when unique, and refuses duplicate names/tiles or missing targets from a partial list with an explicit reason.
+
+This first slice prevents silent mis-targeting and makes truncation visible. Semantic selector composition (prototype/role plus map/context and instance state), rebinding after actor relocation, and semantic destination/path execution remain open.
 
 ## Work
 
@@ -28,3 +30,10 @@ Complete geometry modeling for every map, universal navigation AI, and brittle c
 ## Owners
 
 Semantic selector/runtime resolution: runner. Enumeration completeness/object identity fields: CE fork. Source map/object/placement model gaps: modder workspace.
+
+## Progress (19-12-2026)
+
+- CE fork commit `c02056b5` adds `pid`, `targetCount`, `targetLimit`, and `targetsComplete` while keeping the 64-entry response bound. The RelWithDebInfo fork target builds successfully; the runner bundle was refreshed from this commit.
+- Runner target matching now requires a unique script index or unique name/tile. Duplicate matches refuse as ambiguous; a missing target from a truncated or legacy-unreported list says that absence is inconclusive. `inspect` returns CE target metadata and nearby observations separately.
+- Vanilla live demo on `Temple Entrance`: `list_actions` and `route inspect` agreed on 22 targets, `targetsComplete: true`, limit 64; Klint exposed PID 16777219 and script-list index 751. Session stopped after the read-only check.
+- Fixture tests cover duplicate script/name matches and a partial 1-of-70 list. Route suite passes 56/56. Phase 3 acceptance is still open: no relocated actor/path change has yet been rebound to its role and followed to the requested effect.
