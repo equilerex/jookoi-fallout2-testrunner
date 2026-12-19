@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { TcpCeSession, type CeTransportSocket } from './ce-control.ts';
+import { isMeaningfulMessage } from '../telemetry-policy.ts';
 
 export interface RunnerSessionDescriptor {
   sessionId: string;
@@ -19,6 +20,9 @@ const responseTypes: Record<string, string> = {
   read_state: 'state', state_delta: 'state_delta', trace_branch: 'trace_branch', list_actions: 'actions',
   path_query: 'path', perform_action: 'action_result', center: 'center', click: 'action-done',
 };
+export function isUsefulTelemetryMessage(message: any): boolean {
+  return isMeaningfulMessage(message);
+}
 
 class RunnerControlSocket implements CeTransportSocket {
   private readonly listeners = new Map<string, Array<(...args: any[]) => void>>();
@@ -72,7 +76,9 @@ class RunnerControlSocket implements CeTransportSocket {
     }
     if (!answer.ok) throw new Error(answer.error ?? 'named session command failed');
     for (const event of answer.feed ?? []) {
-      if (event && typeof event.type === 'string') this.emit('data', Buffer.from(`${JSON.stringify(event)}\n`));
+      if (!event || typeof event.type !== 'string') continue;
+      if (!isUsefulTelemetryMessage(event)) continue;
+      this.emit('data', Buffer.from(`${JSON.stringify(event)}\n`));
     }
     if (answer.result && typeof answer.result === 'object' && typeof answer.result.type === 'string') {
       this.emit('data', Buffer.from(`${JSON.stringify(answer.result)}\n`));
@@ -100,6 +106,7 @@ export interface AttachedRunnerSession {
   readonly takenOver: boolean;
   session: TcpCeSession;
   inspect(): Promise<{ status: any; observation: any; actions: any }>;
+  clickTarget(selector: string, observation?: any): Promise<any>;
   detach(): void;
   readRecordsSince(offset?: number): { nextOffset: number; records: any[] };
 }
@@ -166,11 +173,45 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
     const actions = await session.listActions(200);
     return { status, observation: answer.result, actions };
   };
+  const clickTarget = async (selector: string, knownObservation?: any) => {
+    const observation = knownObservation ?? (await inspect()).observation;
+    const candidates = (observation.objects ?? []).filter((object: any) =>
+      String(object.name ?? '').toLowerCase() === selector.toLowerCase() ||
+      String(object.to ?? '').toLowerCase() === selector.toLowerCase() ||
+      String(object.kind ?? '').toLowerCase() === selector.toLowerCase() ||
+      `tile:${object.tile}`.toLowerCase() === selector.toLowerCase());
+    if (candidates.length !== 1) throw new Error(candidates.length ? `target "${selector}" is ambiguous (${candidates.length} live objects)` : `target "${selector}" not found in fresh observation`);
+    const target = candidates[0];
+    if (!Array.isArray(target.at) || target.at.length < 2) throw new Error(`target "${selector}" at tile ${target.tile} has no current screen point`);
+    const response = await fetch(`http://127.0.0.1:${descriptor.port}/`, {
+      method: 'POST',
+      headers: { 'x-f2-token': descriptor.token, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        command: 'click',
+        arguments: target.at.map(String),
+        options: { client: String(process.pid) },
+      }),
+      signal: AbortSignal.timeout(35000),
+    });
+    if (!response.ok) throw new Error(`named session click returned HTTP ${response.status}`);
+    const answer = await response.json() as any;
+    if (answer.takeover) {
+      socket.takenOver = true;
+      throw new Error(answer.error ?? 'interrupted: manual takeover');
+    }
+    if (!answer.ok) throw new Error(answer.error ?? 'named session click failed');
+    return {
+      target: { name: target.name, to: target.to, kind: target.kind, tile: target.tile },
+      result: answer.result,
+      feed: (answer.feed ?? []).filter(isUsefulTelemetryMessage),
+    };
+  };
   return {
     descriptor,
     recordOffset,
     session,
     inspect,
+    clickTarget,
     get takenOver() { return socket.takenOver; },
     detach: () => rawSession.close(),
     readRecordsSince(offset = recordOffset) {

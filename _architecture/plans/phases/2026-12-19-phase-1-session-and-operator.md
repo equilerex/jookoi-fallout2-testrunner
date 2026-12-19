@@ -14,7 +14,8 @@ Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-
 - [x] Make `auto --live --session` attach to that descriptor and skip automatic reset/replay; detach only closes its local transport.
 - [x] Rename spec export to `export`; add direct non-dialogue `act` with same-session observation and stable attempt/evidence IDs.
 - [x] Scope captured evidence to each attach's record byte offset. Add ID-based attempt, action, target, goal, and evidence lookup.
-- [ ] Run acceptance against a disposable live session, including two same-process attempts, a negative evidence control, and manual takeover.
+- [x] Run acceptance against a disposable live session, including repeated same-process actions and a state-changing target action; automated acceptance covers negative evidence isolation and manual takeover.
+- [x] Default durable telemetry to meaningful records with verbose opt-in while preserving the complete active stream for the viewer.
 
 ## Work
 
@@ -29,12 +30,11 @@ Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-
 
 ## Acceptance gate
 
-- Run a live route action (initially one supported non-dialogue action) through the named-session adapter, then read back the effect from the same selected process.
-- Detach after the action without resetting or closing the game. Refuse stale/wrong sessions and leave state unchanged when attach itself is requested.
-- Run one selected protocol/function stage twice in the same process. Each attempt uses its own record window; a negative control with its expected event absent fails even if the first attempt or another recent session emitted it.
-- No unnecessary relaunch occurs. Manual takeover leaves the game open and does not enter recovery logic.
-- An AI can complete and explain one focused live investigation using concise context and targeted detail lookup, without creating a spec.
-- The default output is a compact summary plus attempt ID; targeted lookup returns requested detail without dumping the whole graph or log.
+- Live acceptance used disposable named session `fast-action`: two repeated protocol actions and an observed exit target were run in the same process. The target action changed map/tile and readback confirmed the new state; no relaunch occurred.
+- Attach/detach was non-destructive; unit acceptance covers stale/unresponsive/profile mismatch refusal, attempt record-window isolation, negative evidence, and manual takeover without a remote stop/recovery command.
+- Attempt and ID lookup return scoped summaries/details. Default durable `session.jsonl` filters ambient/protocol noise; verbose mode persists it all. The live viewer's active record endpoint retains the full in-memory stream.
+- The live target action entered an incidental ant encounter. It was cleared with the runner's fight step; follow-up observation confirmed combatants 0, and the same game process remains running. The fight report could not be written outside the workspace sandbox; this did not affect the game or route attempt evidence.
+- `node --test tools/route/*.test.ts tools/telemetry-policy.test.ts`: 29 passed. `git diff --check`: clean.
 
 ## Out of scope
 

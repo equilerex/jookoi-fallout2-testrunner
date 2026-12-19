@@ -50,6 +50,7 @@ The helper needs Python 3 and Tkinter. It browses records on Linux, macOS and Wi
 - Speed is the maximum by default. Watching: `--speed 100`, or change it any time with `speed 100`. Clicks themselves run at normal speed.
 - `--setup FILE.json` prepares the character, see below.
 - Pass `--session <id>` (or `F2_SESSION=<id>`) on `start` and every follow-up command. Each id gets its own session file and port.
+- Session records default to meaningful events and action evidence; `--verbose yes` on `start` persists the full telemetry stream. The live viewer always reads the full in-memory stream for the active session.
 - A session id on a profile folder gets its own game folder: `../_runs/f2-instances/<game>/<id>`. Large `.dat` files are hard links. `mods` is a junction. The exe, config and saves are copies. The profile folder stays as it is, so two sessions can run at once.
 - `--game-dir` or `F2_GAME_DIR` uses that folder. If a session is already running there, the new id gets an instance instead of replacing the exe.
 - `--shared yes` stays on the named folder and refuses to start when another session has it.

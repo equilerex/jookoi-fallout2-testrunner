@@ -18,6 +18,7 @@ import { jumpsWithoutSayingSo, runSpec, type Spec } from './spec.ts';
 import { crawl, defaultVerbs, verbs } from './crawl.ts';
 import { sweep } from './sweep.ts';
 import { GameDriver } from './driver.ts';
+import { DurableRecordPolicy, isMeaningfulMessage } from './telemetry-policy.ts';
 
 const help = `node tools/f2.ts <command>
   start [--map NAME.map] [--tile N] [--elevation E] [--character N]
@@ -49,8 +50,9 @@ const help = `node tools/f2.ts <command>
 
 start also takes --label TEXT (what this run is, shown in the viewer; default F2_RUN_LABEL or the session id),
 --setup FILE.json and --speed PERCENT (100 to 1000, default
-1000 or "speed" in f2.local.json; 100 for watching). The game always runs
-windowed in the background (windowed=1, --test-window=shown, never hidden or fullscreen).
+1000 or "speed" in f2.local.json; 100 for watching), and --verbose yes to persist all telemetry.
+By default session.jsonl keeps meaningful events and action evidence; the live viewer still receives the full feed.
+The game always runs windowed in the background (windowed=1, --test-window=shown, never hidden or fullscreen).
 The desktop telemetry viewer opens by default after a session starts; use --viewer no to skip it.
   speed PERCENT        change it while running
   trace on|off         toggle live opIf bytecode branch edge tracing (recorded in session.jsonl & digest.json)
@@ -257,7 +259,14 @@ async function serve(request: Request) {
   const runDir = path.join(gameDir, 'f2-sessions', new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(runDir, { recursive: true });
   const recordFile = path.join(runDir, 'session.jsonl');
-  const record = (entry: object) => fs.appendFileSync(recordFile, JSON.stringify({ time: new Date().toISOString(), ...entry }) + '\n');
+  const verbose = ['yes', 'true', '1'].includes(request.options.verbose ?? '') || process.env.F2_VERBOSE === '1';
+  const liveEntries: string[] = [];
+  const recordPolicy = new DurableRecordPolicy(verbose);
+  const record = (entry: object) => {
+    const line = JSON.stringify({ time: new Date().toISOString(), ...entry });
+    liveEntries.push(line);
+    if (recordPolicy.shouldPersist(entry)) fs.appendFileSync(recordFile, line + '\n');
+  };
 
   // What this run is, so records can be told apart later.
   const label = request.options.label ?? process.env.F2_RUN_LABEL ?? activeSessionId ?? 'unlabelled';
@@ -332,7 +341,7 @@ async function serve(request: Request) {
       return;
     }
     const nowIso = new Date().toISOString();
-    const meaningfulEvent = message.type === 'event' && ['variable', 'door-opened', 'door-closed', 'combat-start', 'combat-end', 'attack', 'flee', 'crash', 'script_error', 'script_error_summary'].includes(message.name);
+    const meaningfulEvent = message.type === 'event' && isMeaningfulMessage(message);
     if (message.type === 'dialog' || meaningfulEvent) lastProgressAt = Date.now();
     if (message.type === 'action-done') {
       lastActionDone = { at: nowIso, reason: message.reason, from: message.from, tile: message.tile };
@@ -761,6 +770,7 @@ async function serve(request: Request) {
           heartbeatCount,
           held,
           manual,
+          verbose,
           progressAgeMs: Date.now() - lastProgressAt,
           screenChangedAt: new Date(lastScreenChangeAt).toISOString(),
           lastIntent,
@@ -778,7 +788,10 @@ async function serve(request: Request) {
         outgoing.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(text);
       } else if (url.pathname === '/record') {
         const file = path.join(sessionFolder, 'session.jsonl');
-        const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').slice(Number(url.searchParams.get('from') ?? 0), -1) : [];
+        const from = Math.max(0, Number(url.searchParams.get('from') ?? 0));
+        const lines = sessionFolder === runDir
+          ? liveEntries.slice(from)
+          : fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').slice(from, -1) : [];
         outgoing.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(lines));
       } else {
         outgoing.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(fs.readFileSync(path.join(import.meta.dirname, 'panel.html')));
@@ -828,6 +841,7 @@ async function serve(request: Request) {
       JSON.stringify({
         sessionId: activeSessionId ?? (process.env.F2_GAME_DIR ? path.basename(process.env.F2_GAME_DIR) : 'default'),
         profile: process.env.F2_PROFILE,
+        verbose,
         pid: process.pid,
         port,
         token,
@@ -937,6 +951,7 @@ function print(answer: { result?: any; feed?: Message[]; screen?: string; error?
   const lines = new Map<string, number>();
   const scriptErrors = new Map<string, Message>();
   for (const message of answer.feed ?? []) {
+    if (!readSession()?.verbose && !isMeaningfulMessage(message)) continue;
     if (message.type === 'float') {
       if (speakers.has(message.name)) continue;
       speakers.add(message.name);
@@ -1060,6 +1075,7 @@ function listSessions(prune = false) {
       results.push({
         sessionId: data.sessionId ?? (name.replace(/^\.f2-session-?|\.json$/g, '') || 'default'),
         profile: data.profile,
+        verbose: Boolean(data.verbose),
         file: name,
         pid: data.pid,
         alive,

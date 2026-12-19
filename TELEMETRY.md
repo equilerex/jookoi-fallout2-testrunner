@@ -5,7 +5,7 @@ What a run leaves behind, where, under which names. Read the digest, not the raw
 ## Folders (inside the run folder, never in this repository)
 
 - `f2-sessions/<UTC timestamp>/` one folder per game session, name `2026-12-17T03-02-08-076Z`.
-  - `session.jsonl` raw record. One JSON object per line, `time` plus one of: `received` (game message), `sent` (command), `intent` (what the runner was about to do), `heartbeat` (screen changes and 5-second samples), `checkpoint`, `patched`, `warning`, `hang`, `unreadable`, `exit`. Large and noisy. Do not feed it to an AI.
+  - `session.jsonl` durable record. By default it keeps meaningful game responses, state/effect events, action intents, warnings, failures, checkpoints, and sparse heartbeat samples. Music/hook noise, ambient floats, routine observations, and polling replies are omitted. Start with `--verbose yes` to persist every entry. The active viewer reads the full in-memory stream before this filter, so it remains complete during the run.
   - `digest.json` and `digest.txt` summary of the record, written when a spec run ends and when the game exits. `node tools/digest.ts [latest|FOLDER]` rebuilds it.
   - On command or screen timeout, the runner requests `f2-timeouts/timeout-<time>.png` before terminating the CE process; the timeout record and digest link to it. If the agent cannot answer the screenshot request, that is recorded as unavailable.
   - `<spec file name>.report.json` step results of a spec run.
@@ -32,7 +32,7 @@ Same text with the numbers removed counts as one flag with a count. Each flag ca
 
 ## What an AI reads
 
-1. `digest.txt` (about 15 lines): verdict, failure and its screenshot, red flags with counts, script-error call sites, maps, dialogs, engine events, milestones.
+1. `digest.txt` (about 15 lines): verdict, failure and its screenshot, red flags with counts, script-error call sites, maps, dialogs, engine events, milestones. It reflects the durable record mode selected at start.
 2. `digest.json` for all flags.
 3. The report for one failed step.
 4. The raw record only to answer one specific question, with a search, never whole.

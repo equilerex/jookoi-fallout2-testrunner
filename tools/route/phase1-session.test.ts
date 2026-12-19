@@ -25,7 +25,9 @@ test('Phase 1: named attach validates descriptor, scopes record windows, and det
     const request = JSON.parse(body);
     const payload = JSON.parse(request.options.json);
     res.writeHead(200, { 'content-type': 'application/json' });
-    const feed = payload.cmd === 'hello' && ++helloCount === 1 ? [{ type: 'event', name: 'variable', id: 9, to: 1 }] : [];
+    const feed = payload.cmd === 'hello' && ++helloCount === 1
+      ? [{ type: 'event', name: 'music', track: 1 }, { type: 'event', name: 'variable', id: 9, to: 1 }, { type: 'event', name: 'hook', hook: 23 }]
+      : [];
     res.end(JSON.stringify({ ok: true, result: { type: 'hello', version: 3, capabilities: ['gvar'] }, feed }));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -47,6 +49,7 @@ test('Phase 1: named attach validates descriptor, scopes record windows, and det
     assert.equal(firstWindow.records[0].received.name, 'first');
     attached.detach();
     assert.equal(rawRequests, 1, 'attach only sent hello; detach issued no remote command');
+    assert.deepEqual(await attached.session.getEvents(), [{ type: 'event', name: 'variable', id: 9, to: 1 }], 'ambient music and hook noise stay out of focused telemetry');
 
     const next = await attachRunnerSession({ sessionId, workspaceRoot: root, profile: 'fixture' });
     const currentEvents = await next.session.getEvents();

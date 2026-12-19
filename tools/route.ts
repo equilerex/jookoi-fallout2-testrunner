@@ -16,7 +16,7 @@ import { indexObjectives } from './route/objectives.ts';
 import { formatPredicate } from './route/predicate.ts';
 import { exportReplaySpec } from './route/proof.ts';
 import { searchRoutes } from './route/search.ts';
-import { attachRunnerSession, type AttachedRunnerSession } from './route/session-adapter.ts';
+import { attachRunnerSession, isUsefulTelemetryMessage, type AttachedRunnerSession } from './route/session-adapter.ts';
 import {
   validateRequest,
   validateWorkspaceIndex,
@@ -29,6 +29,22 @@ function getOption(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
   if (idx < 0 || idx + 1 >= args.length) return undefined;
   return args[idx + 1];
+}
+
+function attemptEvidence(records: any[], attemptId: string) {
+  return records.filter((row) => [
+    'event', 'action-done', 'dialog', 'action_result', 'state', 'gvar', 'mvar', 'stat', 'skill', 'perk',
+  ].includes(row.received?.type) && isUsefulTelemetryMessage(row.received)).map((row, index) => {
+    const message = row.received;
+    const summary = message.text ?? message.reason ?? (message.accepted !== undefined
+      ? `accepted=${message.accepted} revision=${message.revision ?? '?'}`
+      : message.value !== undefined ? `value=${message.value}` : '');
+    return {
+      evidenceId: `${attemptId}:evidence:${index + 1}`,
+      record: row,
+      summary: { type: message.type, name: message.name, text: String(summary).slice(0, 100) },
+    };
+  });
 }
 
 function loadIndex(workDir: string): WorkspaceIndex {
@@ -284,8 +300,7 @@ export async function cmdAuto(args: string[]): Promise<void> {
       targets: targetIds.map((id) => ({ id, owner: autoResult!.index.owners[id], actions: actionDetails.filter((action) => action!.targetSelector === id) })),
       goal: autoResult?.index.goals.find((goal) => goal.id === report?.goalId),
     };
-    const attemptEvidence = records.filter((row) => row.received?.type === 'event' || row.received?.type === 'action-done' || row.received?.type === 'dialog')
-      .map((row, index) => ({ evidenceId: `${attemptId}:evidence:${index + 1}`, record: row }));
+    const attemptEvidenceDetails = attemptEvidence(records, attemptId);
     const attempt = {
       id: attemptId,
       sessionId: attached.descriptor.sessionId,
@@ -301,17 +316,15 @@ export async function cmdAuto(args: string[]): Promise<void> {
       goalPredicate: report?.goalPredicate,
       stopReason: report?.stopReason ?? (failure instanceof Error ? failure.message : String(failure ?? 'unknown')),
       details: { graph: `${attemptId}.details.json`, evidence: `${attemptId}.evidence.json` },
-      evidence: attemptEvidence.map(({ evidenceId, record }) => ({
+      evidence: attemptEvidenceDetails.map(({ evidenceId, summary }) => ({
         evidenceId,
-        type: record.received.type,
-        name: record.received.name,
-        summary: String(record.received.text ?? record.received.reason ?? '').slice(0, 100),
+        ...summary,
       })),
       relaunches: 0,
     };
     const attemptFile = path.join(dir, `${attemptId}.json`);
     fs.writeFileSync(attemptFile, `${JSON.stringify(attempt, null, 2)}\n`);
-    fs.writeFileSync(path.join(dir, `${attemptId}.evidence.json`), `${JSON.stringify(attemptEvidence, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, `${attemptId}.evidence.json`), `${JSON.stringify(attemptEvidenceDetails.map(({ evidenceId, record }) => ({ evidenceId, record })), null, 2)}\n`);
     fs.writeFileSync(path.join(dir, `${attemptId}.details.json`), `${JSON.stringify(detailData, null, 2)}\n`);
     if (attached.takenOver) {
       console.error(`interrupted: manual takeover; session left running. Attempt: ${attemptId}`);
@@ -429,10 +442,10 @@ export async function cmdInspect(args: string[]): Promise<void> {
       heartbeatAgeMs: data.status.heartbeatAgeMs,
       map: data.observation.map,
       player: data.observation.player,
-      targets: (data.actions.targets ?? []).slice(0, 40).map((target: any) => ({
-        id: target.id, name: target.name, kind: target.kind, tile: target.tile, sid: target.sid,
+      targets: (data.observation.objects ?? []).slice(0, 40).map((target: any) => ({
+        name: target.name, to: target.to, kind: target.kind, tile: target.tile, at: target.at,
       })),
-      targetCount: data.actions.targets?.length ?? 0,
+      targetCount: data.observation.objects?.length ?? 0,
     };
     if (args.includes('--json')) console.log(JSON.stringify(result, null, 2));
     else console.log(`session ${result.sessionId} (${result.profile}) ${result.status}, screen=${result.screen}, map=${result.map ?? 'unknown'}, targets=${result.targetCount}`);
@@ -443,8 +456,10 @@ export async function cmdAct(args: string[]): Promise<void> {
   const sessionId = getOption(args, '--session');
   const workDir = getOption(args, '--work');
   const verb = getOption(args, '--verb');
+  const targetSelector = getOption(args, '--target');
   const profile = getOption(args, '--profile');
-  if (!sessionId || !workDir || !verb) throw new Error('usage: node tools/route.ts act --session <id> --verb <verb> --work <work-dir> [--profile <name>] [--option N|--code N]');
+  if (!sessionId || !workDir || !verb) throw new Error('usage: node tools/route.ts act --session <id> --verb <verb> --work <work-dir> [--profile <name>] [--target <live name|tile:N>] [--option N|--code N]');
+  if (targetSelector && (getOption(args, '--option') || getOption(args, '--code'))) throw new Error('target actions do not accept --option or --code');
   if (getOption(args, '--option') && getOption(args, '--code')) throw new Error('choose either --option or --code');
   const option = getOption(args, '--option');
   const code = getOption(args, '--code');
@@ -454,22 +469,41 @@ export async function cmdAct(args: string[]): Promise<void> {
   const attemptId = `att_${new Date().toISOString().replaceAll(/[-:.TZ]/g, '')}_${randomUUID().slice(0, 8)}`;
   const initialOffset = attached.recordOffset;
   let actionResult: any;
+  let revisionBefore: number | undefined;
   let readback: any;
   let failure: unknown;
+  let initialWorld: any;
   try {
-    const before = await attached.session.listActions(200);
-    if (!before.ok) throw new Error(`cannot inspect named session before action (screen=${before.screen})`);
-    actionResult = await attached.session.performAction({
-      verb,
-      ...(option === undefined ? {} : { option: Number(option) }),
-      ...(code === undefined ? {} : { code: Number(code) }),
-      expectedRevision: before.revision,
-    });
+    initialWorld = await attached.inspect();
+    if (!initialWorld.actions.ok) throw new Error(`cannot inspect named session before action (screen=${initialWorld.actions.screen})`);
+    revisionBefore = initialWorld.actions.revision;
+    actionResult = targetSelector
+      ? await attached.clickTarget(targetSelector, initialWorld.observation)
+      : await attached.session.performAction({
+        verb,
+        ...(option === undefined ? {} : { option: Number(option) }),
+        ...(code === undefined ? {} : { code: Number(code) }),
+        expectedRevision: initialWorld.actions.revision,
+      });
     readback = await attached.inspect();
   } catch (error) { failure = error; }
   const records = attached.readRecordsSince(initialOffset);
-  const attemptEvidence = records.records.filter((row: any) => row.received?.type === 'event' || row.received?.type === 'action-done' || row.received?.type === 'dialog')
-    .map((row: any, index: number) => ({ evidenceId: `${attemptId}:evidence:${index + 1}`, record: row }));
+  const attemptEvidenceDetails = attemptEvidence(records.records, attemptId);
+  const stateChanged = Boolean(readback && initialWorld && (
+    initialWorld.observation.map !== readback.observation.map ||
+    initialWorld.observation.player?.tile !== readback.observation.player?.tile ||
+    initialWorld.observation.screen !== readback.observation.screen
+  ));
+  const actionAccepted = targetSelector
+    ? actionResult?.result?.type === 'action-done'
+    : actionResult?.accepted === true || actionResult?.ok === true;
+  const storedActionResult = targetSelector ? {
+    target: actionResult?.target,
+    result: actionResult?.result,
+    events: (actionResult?.feed ?? []).filter((message: any) => message.type === 'event').map((message: any) => ({
+      name: message.name, id: message.id, from: message.from, to: message.to,
+    })),
+  } : actionResult;
   const attempt = {
     id: attemptId,
     sessionId: attached.descriptor.sessionId,
@@ -480,27 +514,27 @@ export async function cmdAct(args: string[]): Promise<void> {
     elapsedMs: Date.now() - startedAt,
     recordOffsetStart: initialOffset,
     recordOffsetEnd: records.nextOffset,
-    action: { id: `${attemptId}:action:1`, verb, option: option === undefined ? undefined : Number(option), code: code === undefined ? undefined : Number(code), result: actionResult },
+    action: { id: `${attemptId}:action:1`, verb, targetSelector, option: option === undefined ? undefined : Number(option), code: code === undefined ? undefined : Number(code), revisionBefore, revisionAfter: actionResult?.revisionAfter ?? actionResult?.revision, result: storedActionResult },
     readback: readback ? {
       status: readback.status.status, screen: readback.status.screen,
       map: readback.observation.map, player: readback.observation.player,
+      changes: {
+        screen: initialWorld?.observation.screen !== readback.observation.screen,
+        map: initialWorld?.observation.map !== readback.observation.map,
+        tile: initialWorld?.observation.player?.tile !== readback.observation.player?.tile,
+      },
     } : undefined,
-    status: attached.takenOver ? 'interrupted' : failure ? 'failed' : actionResult?.ok && actionResult?.accepted !== false ? 'observed' : 'refused',
+    status: attached.takenOver ? 'interrupted' : failure ? 'failed' : !actionAccepted ? 'refused' : stateChanged ? 'observed' : 'accepted-no-visible-delta',
     stopReason: failure instanceof Error ? failure.message : undefined,
     details: { evidence: `${attemptId}.evidence.json` },
-    evidence: attemptEvidence.map(({ evidenceId, record }) => ({
-      evidenceId,
-      type: record.received.type,
-      name: record.received.name,
-      summary: String(record.received.text ?? record.received.reason ?? '').slice(0, 100),
-    })),
+    evidence: attemptEvidenceDetails.map(({ evidenceId, summary }) => ({ evidenceId, ...summary })),
     relaunches: 0,
   };
   attached.detach();
   const dir = path.join(path.resolve(workDir), 'attempts');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${attemptId}.json`), `${JSON.stringify(attempt, null, 2)}\n`);
-  fs.writeFileSync(path.join(dir, `${attemptId}.evidence.json`), `${JSON.stringify(attemptEvidence, null, 2)}\n`);
+  fs.writeFileSync(path.join(dir, `${attemptId}.evidence.json`), `${JSON.stringify(attemptEvidenceDetails.map(({ evidenceId, record }) => ({ evidenceId, record })), null, 2)}\n`);
   if (attached.takenOver) {
     console.error(`interrupted: manual takeover; session left running. Attempt: ${attemptId}`);
     process.exitCode = 75;
@@ -522,7 +556,7 @@ export async function runCli(argv: string[]): Promise<void> {
       '  auto    --graph <graph.json> [--mod <mod-dir>] [--profile <name>] --work <work-dir> [--request <request.json>] [--json]',
       '  auto    ... --live --session <id> [--profile <name>]  attach and run one attempt; never launches or resets',
       '  inspect --session <id> [--profile <name>] [--json]  read current status, map and targets',
-      '  act     --session <id> --verb <verb> --work <work-dir> [--option N|--code N]  act and read back',
+      '  act     --session <id> --verb <verb> --work <work-dir> [--target <name|tile:N>] [--option N|--code N]  act and read back',
       '  export  --work <work-dir> [--candidate <id>] [--profile <name>] [--out <spec.json>]',
       '  attempt --work <work-dir> --id <attempt-id> [--action <id>|--target <id>|--goal <id>|--evidence <id>]',
     ].join('\n'));
