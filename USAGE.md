@@ -195,9 +195,9 @@ A spec is a JSON file with a start and steps. The run stops at the first failed 
 |---|---|
 | `talk` | `who` or `tile` |
 | `choose` | `option`: text pattern or number |
-| `use` | `name`, `tile`, `kind` |
+| `use` | `name`, `tile`, `kind`, `pid`. For doors, pair `beforeOpen` with `expect.open` to prove the transition on the same live object. |
 | `skill` | `skill` (skilldex name: `science`, `repair`, `lockpick`...), `tile` or `name`, `kind` |
-| `walk` | `tile`, or semantic `who`/`name`/`script` with optional `kind` |
+| `walk` | `tile`, or semantic `who`/`name`/`script`/`pid` with optional `kind` |
 | `exit` | `to`: a map name from `observe`, or `world map`. Walks onto the exit grid |
 | `travel` | `to`: a known town, on the world map |
 | `save`, `load` | `name` |
@@ -205,6 +205,8 @@ A spec is a JSON file with a start and steps. The run stops at the first failed 
 | `key`, `wait`, `fight` | `key`; `seconds`; `sturdy` (setup healing, default false) |
 
 A `fight` step advances every opponent turn and ends the player's turn with `space` when no attack or movement can be made with current AP, preserving unused AP carryover. It keeps walking toward a hostile while movement spends AP, then retries attacking from the new position. Combat is settled automatically when it interrupts a spec step and after an ordinary runner action; manual-control mode stays user-driven. The shared `node tools/f2.ts fight --session <id>` command can also settle the current encounter. The script does not use setup healing by default; `sturdy: true` or `--sturdy yes` is an explicit test aid. It does not have a default total-turn, combatant-count, or damage cap. The default stall guard is 8 consecutive **player turns** with no successful hit, movement, flee, or hostile position/count change. Enemy turns do not count as player turns or trigger this guard while still underway. Optional `limits` can impose scenario-specific caps: `{ "do": "fight", "limits": { "maxTurns": 30, "maxIdleTurns": 8 } }`; `maxTurns` counts player turns. The player dying always fails the step.
+
+Run `node tools/f2.ts run specs/vanilla/foyer-door.json --session foyer-proof` on English vanilla, then `node tools/f2.ts stop --session foyer-proof`. This New Game example ends at the first open door. The report records the exit grid and arrival, then the door ID and both states. `expect.mapIndex` and `expect.elevation` constrain exit selection and verify arrival. On `walk` and `use`, `reachable: true` filters out objects without a known path. Reachability alone says nothing about trap exposure.
 
 A tile `walk` keeps an explicit geometry target. A semantic `walk` such as `{ "do": "walk", "script": 751, "kind": "critter" }` re-resolves the actor from live observations after each movement segment and walks toward its current tile, up to eight replans. Ambiguous names or repeated script identities are refused before movement. If the actor becomes unreachable or stops allowing progress, the step fails with a reason instead of looping indefinitely.
 

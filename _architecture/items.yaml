@@ -272,7 +272,9 @@ items:
       Roadmap and Astra review supersede the prior exit claim. A co-located blocker produced a false destination. Phase 4A verifies input scope, provenance, true exits and one door. Follow plans/phases/2026-12-19-phase-4-earned-route.md for mechanic checks, composition and continuous acceptance in order.
 
       4A underway. CE 4463fc7b built and bundled in ff14dd5. Runtime graph confirms eight loose compiled scripts on vanilla. Treat as diagnostic. Removed default replay/travel healing and preserved unknown checkpoint provenance. Route tests 66/66. Next static exit evidence and bounded door spec.
+
+      4A diagnostic New Game to Foyer door passed 5/5, both fights ended, session closed. Suite 67/67. See Phase 4 plan for evidence, remaining clean vanilla comparison and 4B trap choices. No trap outcome inferred.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T13:53:09Z
+    ts_touched: 2026-12-19T13:59:01Z

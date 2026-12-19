@@ -27,7 +27,9 @@ export type Step = {
   sturdy?: boolean;
   limits?: { maxTurns?: number; maxCombatants?: number; maxDamage?: number; maxIdleTurns?: number };
   // `event` matches what the engine did: every given field must be equal.
-  expect?: { dialog?: string; heard?: string; screen?: string; map?: string; tile?: number; open?: boolean; event?: Record<string, string | number> };
+  reachable?: boolean;
+  beforeOpen?: boolean;
+  expect?: { mapIndex?: number; elevation?: number; dialog?: string; heard?: string; screen?: string; map?: string; tile?: number; open?: boolean; event?: Record<string, string | number> };
 };
 
 export type LevelProof = {
@@ -66,10 +68,11 @@ export type Spec = {
 // Where a step runs: which spec file and which step number, for milestone manifests.
 type Context = { file?: string; index: number };
 
-async function runStep(player: Player, step: Step, context: Context = { index: 0 }) {
+async function runStep(player: Player, step: Step, context: Context, settleCombat: () => Promise<void>) {
   const before = player.screen;
   player.clearSaid();
   let acted: any;
+  let proof: any;
   switch (step.do) {
     case 'talk':
       acted = await player.act({ who: step.who, script: step.script, tile: step.tile, kind: 'critter' });
@@ -79,9 +82,19 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
     case 'leave':
       await player.leave();
       break;
-    case 'use':
-      acted = await player.act({ name: step.name ?? step.who, tile: step.tile, kind: step.kind });
+    case 'use': {
+      const selector = { reachable: step.reachable, name: step.name ?? step.who, tile: step.tile, kind: step.kind, pid: step.pid };
+      if (step.beforeOpen !== undefined) {
+        const door = await player.find({ ...selector, unique: true });
+        if (door.kind !== 'door' || !Number.isInteger(door.id) || door.open !== step.beforeOpen) {
+          throw new StepFailed('door identity or initial open state did not match');
+        }
+        const source = await player.observe(1);
+        proof = { id: door.id, pid: door.pid, beforeOpen: door.open, mapIndex: source.mapIndex, elevation: source.player.elevation };
+        acted = await player.act({ ...selector, id: door.id });
+      } else acted = await player.act(selector);
       break;
+    }
     case 'skill': {
       const object = await player.find({ name: step.name, tile: step.tile, kind: step.kind });
       await player.skill(step.skill!, { tile: object.tile, kind: object.kind });
@@ -93,15 +106,17 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
         const reached = await player.walk(step.tile);
         const tile = (await player.observe(1)).player.tile;
         if (tile !== reached && !player.screen.startsWith('combat')) throw new StepFailed(`stopped at ${tile}, wanted ${reached}`);
-      } else if (step.who || step.name || step.script !== undefined) {
-        await player.walkTo({ who: step.who, name: step.name, script: step.script, kind: step.kind });
+      } else if (step.who || step.name || step.script !== undefined || step.pid !== undefined) {
+        await player.walkTo({ pid: step.pid, reachable: step.reachable, who: step.who, name: step.name, script: step.script, kind: step.kind });
       } else {
         throw new StepFailed('walk requires tile or semantic target (who, name, or script)');
       }
       break;
     }
     case 'exit':
-      await player.exit(step.to!);
+      proof = await player.exit(step.to!, { mapIndex: step.expect?.mapIndex, elevation: step.expect?.elevation });
+      // Arrival was already observed. Never replay a completed exit after a fight.
+      if (player.screen.startsWith('combat') && !step.expect?.screen?.startsWith('combat')) await settleCombat();
       break;
     case 'travel':
       await player.travel(step.to!, { sturdy: step.sturdy ?? false });
@@ -170,12 +185,21 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
     if (!events.some(matches)) throw new StepFailed(`engine never did ${JSON.stringify(expect.event)}, it did ${JSON.stringify(events)}`);
   }
   if (expect.screen && player.screen !== expect.screen) throw new StepFailed(`screen is ${player.screen}, wanted ${expect.screen}`);
-  if (expect.map || expect.tile !== undefined || expect.open !== undefined) {
+  if (expect.map || expect.mapIndex !== undefined || expect.elevation !== undefined || expect.tile !== undefined || expect.open !== undefined) {
     const view = await player.observe();
+    if (expect.mapIndex !== undefined && view.mapIndex !== expect.mapIndex) throw new StepFailed('unexpected map index ' + view.mapIndex);
+    if (expect.elevation !== undefined && view.player.elevation !== expect.elevation) throw new StepFailed('unexpected elevation ' + view.player.elevation);
     if (expect.map && view.map !== expect.map) throw new StepFailed(`map is ${view.map}, wanted ${expect.map}`);
     if (expect.tile !== undefined && view.player.tile !== expect.tile) throw new StepFailed(`player at ${view.player.tile}, wanted ${expect.tile}`);
     if (expect.open !== undefined) {
-      const object = view.objects.find((candidate: any) => candidate.tile === acted?.tile);
+      const object = view.objects.find((candidate: any) => candidate.tile === acted?.tile && candidate.kind === acted?.kind &&
+        (acted?.id === undefined || candidate.id === acted.id));
+      if (step.beforeOpen !== undefined) {
+        if (view.mapIndex !== proof.mapIndex || view.player.elevation !== proof.elevation || object?.id !== proof.id || object?.pid !== proof.pid) {
+          throw new StepFailed('door identity changed during interaction');
+        }
+        proof.afterOpen = object.open;
+      }
       if (object?.open !== expect.open) throw new StepFailed(`open is ${object?.open}, wanted ${expect.open}`);
     }
   }
@@ -184,6 +208,7 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
   if (step.do !== 'fight' && player.screen.startsWith('combat') && !before.startsWith('combat') && !expect.screen?.startsWith('combat')) {
     throw new StepFailed('interrupted: combat started');
   }
+  return proof;
 }
 
 async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, context: Context) {
@@ -192,11 +217,14 @@ async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, 
   const resumable = ['walk', 'exit', 'travel'].includes(step.do);
   const maxResumes = Math.max(0, policy?.maxStepResumes ?? 3);
   let resumes = 0;
+  let settlementFailed = false;
   const settleDialog = async () => {
     if (policy?.dialog) await player.walkThroughDialog(12, policy.dialog === 'random' ? 'random' : 'exit-first', (policy.seed ?? 1) + context.index);
   };
   const settleCombat = async () => {
-    if (policy?.combat === 'fight') await player.fight(policy.sturdy, policy.fightLimits);
+    settlementFailed = true;
+    await player.fight(policy.sturdy, policy.fightLimits);
+    settlementFailed = false;
   };
 
   for (;;) {
@@ -212,9 +240,14 @@ async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, 
     }
 
     try {
-      await runStep(player, step, context);
+      const proof = await runStep(player, step, context, settleCombat);
+      if (!intentionalDialog && player.screen === 'dialog') {
+        if (!policy.dialog) throw new StepFailed('step left an unexpected dialog open');
+        await settleDialog();
+      }
+      return proof;
     } catch (error) {
-      if (!(error instanceof StepFailed)) throw error;
+      if (settlementFailed || !(error instanceof StepFailed)) throw error;
       if (step.do !== 'fight' && player.screen.startsWith('combat') && policy?.combat === 'fight') {
         await settleCombat();
         if (resumable && resumes < maxResumes) {
@@ -230,12 +263,6 @@ async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, 
       }
       throw error;
     }
-
-    if (!intentionalDialog && player.screen === 'dialog') {
-      if (!policy?.dialog) throw new StepFailed('step left an unexpected dialog open');
-      await settleDialog();
-    }
-    return;
   }
 }
 
@@ -303,14 +330,14 @@ export async function runSpec(ask: Ask, spec: Spec, evidence: (name: string) => 
       );
     }
     try {
-      await runStepWithInterruptions(player, spec, step, { file, index });
+      const proof = await runStepWithInterruptions(player, spec, step, { file, index });
       const scriptError = player.said.find((message) => message.type === 'event' && message.name === 'script_error');
       if (scriptError) throw new StepFailed(`script error during step: ${scriptError.message ?? scriptError.script ?? 'unknown script error'}`);
       const animationFailure = player.said.find((message) => /Something went wrong with a ranged attack sequence!/i.test(String(message.text ?? '')));
       if (animationFailure) throw new StepFailed('ranged attack animation failure');
       await player.send('note', [], { json: JSON.stringify({ StepResult: { title: label, status: 'pass', ms: Date.now() - stepStartedAt } }) });
       console.log(`pass ${label}`);
-      results.push({ step, status: 'pass', heard: player.heard(), dialog: player.dialog });
+      results.push({ step, status: 'pass', proof, heard: player.heard(), dialog: player.dialog });
     } catch (error) {
       if (error instanceof ManualTakeoverError || /manual takeover/i.test(String((error as Error)?.message))) throw error;
       const stepRows = player.said.map((received) => ({ received }));

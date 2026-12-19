@@ -14,11 +14,13 @@ The world-map observation was inconclusive. CE classified a Scroll Blocker as an
 - Identify each grid by prototype and destination map and elevation across observe, actions and toward. Reject ambiguity. Check the source and arrival independently against static map transition evidence.
 - Run a bounded vanilla New Game to Foyer example, settle delayed combat unassisted, prove the same ordinary door changes from closed to open, save the report and stop. A diagnostic result cannot certify vanilla parity.
 
-**4A progress.** CE 4463fc7b and runner ff14dd5 bind grids to real objects and destination elevations. The vanilla runtime graph now includes all eight loose compiled scripts, including gl_f2nullprobe. Treat this installation as diagnostic pending clean input verification. Replay export and travel default to unassisted fights. Missing checkpoint patch history stays unknown. Static exit evidence and the live door example remain open.
+**4A progress.** CE 4463fc7b and runner ff14dd5 bind grids to real objects and destination elevations. The vanilla runtime graph now includes all eight loose compiled scripts, including gl_f2nullprobe. Treat this installation as diagnostic pending clean input verification. Replay export and travel default to unassisted fights. Missing checkpoint patch history stays unknown. The selected archives show ARTEMPLE grids to map 3 elevation 0, including tile 15885. Diagnostic run 2026-12-19T13-56-18-173Z passed specs/vanilla/foyer-door.json 5/5 from New Game in 67s. Report shows grid 32 from 126 to 3/0 and door 1482 PID 33555366 closed then open. Digest records two combat starts and ends, one door opening and startup probe errors. Session stopped. Clean vanilla comparison remains open.
 
 ### 4B — Required gameplay actions
 
 Prove each required action with a small spec and before/after observations. Label isolated mechanic checks. Cover lockpick with bounded recoverable failures, container loot and item count, timed item use with retreat and delayed barrier change, and handler-bound speech followed by observed unlock. Verify actual CE support. Resolve repeated door scripts by context and identity. Dispatch or timer expiry alone cannot prove an effect.
+
+Treat floor hazards as route choices. The cached ARCAVES graph links 18 spatial trap candidates. Resolve trigger tile, radius, elevation and guards from the profile. Test detour, detected trap disarm with success/failure, and deliberate exposure within a health budget. Record actual movement, skill result, trigger and damage separately from combat. Missing trigger evidence leaves avoidance unknown. The Foyer door example makes no trap claim.
 
 ### 4C — Executable route from verified actions
 

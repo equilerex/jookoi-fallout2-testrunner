@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Player } from './play.ts';
+import { runSpec } from './spec.ts';
+
+test('door proof requires a reachable closed door and rejects a replacement on the same tile', async () => {
+  for (const replace of [false, true]) {
+    let clicked = false;
+    const report = await runSpec(async (command) => {
+      if (command === 'click') clicked = true;
+      const door = { kind: 'door', pid: 22, id: clicked && replace ? 4 : 3, open: clicked, tile: 110, steps: 1, at: [100, 100] };
+      return { ok: true, screen: 'field', feed: [], result: command === 'observe' ? {
+        mapIndex: 91, player: { elevation: 1, cursor: 1, tile: 111 },
+        objects: [{ ...door, id: 2, tile: 130, steps: -1 }, { kind: 'scenery', tile: 110 }, door],
+      } : {} };
+    }, { name: 'door', start: {}, leveling: 'ignore', steps: [
+      { do: 'use', pid: 22, kind: 'door', reachable: true, beforeOpen: false, expect: { open: true } },
+    ] }, async () => '');
+    assert.equal(clicked, true);
+    assert.equal(report.passed, !replace);
+    if (replace) assert.match((report.steps[0] as any).reason, /identity changed/);
+    else assert.deepEqual((report.steps[0] as any).proof, { id: 3, pid: 22, mapIndex: 91, elevation: 1, beforeOpen: false, afterOpen: true });
+  }
+});
 
 test('semantic walk re-resolves a moving target between path segments', async () => {
   let playerTile = 10;

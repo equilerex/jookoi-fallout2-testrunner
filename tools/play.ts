@@ -87,12 +87,15 @@ export class Player {
     return this.heard().flatMap((text) => (text.match(/^SCRIPTTILE (\d+)/) ? [Number(text.slice(11))] : []));
   }
 
-  async find(target: { who?: string; name?: string; tile?: number; kind?: string; script?: number; unique?: boolean }) {
+  async find(target: { reachable?: boolean; id?: number; pid?: number; who?: string; name?: string; tile?: number; kind?: string; script?: number; unique?: boolean }) {
     const tiles = target.script === undefined ? undefined : await this.scriptTiles(target.script);
     if (tiles && !tiles.length) throw new StepFailed(`nobody on this map runs script ${target.script}`);
     const view = await this.observe();
     const matches = view.objects.filter(
       (object: any) =>
+        (!target.reachable || object.steps >= 0) &&
+        (target.id === undefined || object.id === target.id) &&
+        (target.pid === undefined || object.pid === target.pid) &&
         (tiles === undefined || tiles.includes(object.tile)) &&
         (target.tile === undefined || object.tile === target.tile) &&
         (target.kind === undefined || object.kind === target.kind) &&
@@ -109,7 +112,7 @@ export class Player {
   // not scroll that far, like a player would.
   // Gets a thing onto the screen (scrolls, walks closer) and says where to click it.
   async reveal(object: any) {
-    const look = async () => (await this.find({ tile: object.tile, kind: object.kind })).at;
+    const look = async () => (await this.find({ id: object.id, tile: object.tile, kind: object.kind })).at;
     let at = object.at;
     if (!at) {
       await this.send('center', [object.tile]);
@@ -167,7 +170,7 @@ export class Player {
     return point.tile;
   }
 
-  async act(target: { who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
+  async act(target: { id?: number; pid?: number; who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
     let object = await this.find(target);
     if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
     if (object.steps > 1) {
@@ -207,7 +210,7 @@ export class Player {
   // Follow a moving semantic target by resolving its current tile after each
   // walking action. A route step is bounded so an unreachable or moving-away
   // actor cannot trap an unattended run.
-  async walkTo(target: { who?: string; name?: string; kind?: string; script?: number }, maxReplans = 8) {
+  async walkTo(target: { pid?: number; reachable?: boolean; who?: string; name?: string; kind?: string; script?: number }, maxReplans = 8) {
     for (let attempt = 0; attempt < maxReplans; attempt++) {
       const object = await this.find({ ...target, unique: true });
       if (!Number.isFinite(object.steps)) throw new StepFailed(`path length is unknown for ${object.kind} ${object.name} at ${object.tile}`);
@@ -257,8 +260,13 @@ export class Player {
 
   // Walks onto the exit grid that leads to a map, or to the world map.
   // If a scripted dialogue opens on exit, walks through it by default unless allowDialog is set.
-  async exit(to: string, options: { allowDialog?: boolean } = {}) {
-    const way = (await this.observe()).objects.find((object: any) => object.kind === 'exit' && object.to === to);
+  async exit(to: string, options: { allowDialog?: boolean; mapIndex?: number; elevation?: number } = {}) {
+    const source = await this.observe();
+    const ways = source.objects.filter((object: any) => object.kind === 'exit' && object.to === to &&
+      (options.mapIndex === undefined || object.toMap === options.mapIndex) &&
+      (options.elevation === undefined || object.toElevation === options.elevation));
+    if (ways.length > 1) throw new StepFailed('ambiguous exit to ' + to);
+    const way = ways[0];
     if (!way || way.steps === -1) throw new StepFailed(`no way to an exit to ${to}`);
     await this.walk(way.tile);
     await this.send('wait', [3]);
@@ -269,7 +277,12 @@ export class Player {
       view = await this.observe(1);
     }
     const arrived = to === 'world map' ? view.screen === 'worldmap' : view.map === to;
+    if (arrived && to !== 'world map' && way.toMap !== undefined &&
+        (view.mapIndex !== way.toMap || view.player.elevation !== way.toElevation)) {
+      throw new StepFailed('exit destination map index or elevation differs from the selected grid');
+    }
     if (!arrived) throw new StepFailed(`did not leave for ${to}, still on ${view.map ?? view.screen}`);
+    return { from: source.mapIndex, grid: way.id, to: view.mapIndex, elevation: view.player?.elevation };
   }
 
   // On the world map: walk to a known town and go in.
