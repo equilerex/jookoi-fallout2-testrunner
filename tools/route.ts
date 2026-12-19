@@ -343,6 +343,7 @@ export async function cmdAuto(args: string[]): Promise<void> {
   if (attemptId && attached) {
     const dir = path.join(resolvedWork, 'attempts');
     fs.mkdirSync(dir, { recursive: true });
+    const assistance = readSessionPatchHistory(attached.descriptor.record);
     const liveResult = autoResult?.liveResult;
     const actionIds = [...new Set((liveResult?.proofs ?? []).map((proof) => proof.actionId))];
     const actionDetails = actionIds.map((id) => autoResult!.index.actions.find((action) => action.id === id)).filter(Boolean);
@@ -361,7 +362,8 @@ export async function cmdAuto(args: string[]): Promise<void> {
       sessionId: attached.descriptor.sessionId,
       profile: attached.descriptor.profile ?? 'unlabeled',
       purpose: 'ai-investigation',
-      stateOrigin: 'continuous-session',
+      stateOrigin: assistance.length ? 'patched' : 'continuous-session',
+      assistance: assistance.length ? assistance : undefined,
       startedAt: new Date(startedAt).toISOString(),
       elapsedMs: Date.now() - startedAt,
       recordOffsetStart: attached.recordOffset,
