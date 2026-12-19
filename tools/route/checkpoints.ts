@@ -71,6 +71,8 @@ export function checkCheckpointCompatibility(
 
   // Check inherited patched/assisted/isolated ancestry!
   if (requireUnassisted) {
+    if (typeof manifest.patched !== 'boolean') reasons.push('checkpoint patch history unknown');
+    if (manifest.parentId && !allManifestsById) reasons.push('checkpoint ancestry unavailable');
     if (manifest.patched) reasons.push('checkpoint is patched (unassisted required)');
     if (manifest.isolated) reasons.push('checkpoint comes from an isolated run');
     if (manifest.assistedActions.length > 0) {
@@ -86,11 +88,12 @@ export function checkCheckpointCompatibility(
           reasons.push(`missing ancestor manifest "${curParentId}"`);
           break;
         }
-        if (parent.patched || parent.isolated || parent.assistedActions.length > 0) {
+        if (parent.patched !== false || parent.isolated || parent.assistedActions.length > 0) {
           reasons.push(`ancestor "${parent.id}" is patched/assisted/isolated`);
           break;
         }
         curParentId = parent.parentId;
+        if (curParentId && seen.has(curParentId)) reasons.push('cyclic checkpoint ancestry');
       }
     }
   }

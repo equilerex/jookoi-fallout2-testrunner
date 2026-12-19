@@ -291,7 +291,7 @@ export class Player {
         if (this.screen === 'dialog') {
           await this.walkThroughDialog();
         } else if (this.screen.startsWith('combat')) {
-          await this.fight(options.sturdy ?? true);
+          await this.fight(options.sturdy ?? false);
         } else if (this.screen === 'field') {
           const encView = await this.observe();
           const out = encView.objects.find((o: any) => o.kind === 'exit' && o.to === 'world map')

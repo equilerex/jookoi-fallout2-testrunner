@@ -4,7 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { attachRunnerSession, readSessionPatchHistory } from './session-adapter.ts';
+import { attachRunnerSession, readSessionOrigin, readSessionPatchHistory } from './session-adapter.ts';
 import { verifyExecutionProof } from './proof.ts';
 
 test('session patch history retains setup provenance and ignores malformed trailing telemetry', () => {
@@ -22,6 +22,11 @@ test('session patch history retains setup provenance and ignores malformed trail
       { setup: { items: [[7, 1]] } },
     ]);
     assert.deepEqual(readSessionPatchHistory(path.join(root, 'missing.jsonl')), []);
+    assert.equal(readSessionOrigin(record).origin, 'patched');
+    fs.appendFileSync(record, '\n' + JSON.stringify({ loadedCheckpoint: 'legacy', patched: null }));
+    assert.equal(readSessionOrigin(record).origin, 'unknown');
+    fs.appendFileSync(record, '\n' + JSON.stringify({ loadedCheckpoint: 'known', patched: false }));
+    assert.equal(readSessionOrigin(record).origin, 'checkpoint');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

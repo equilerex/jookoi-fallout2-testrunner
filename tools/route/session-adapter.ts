@@ -15,17 +15,28 @@ export interface RunnerSessionDescriptor {
   profile?: string;
 }
 
-export function readSessionPatchHistory(recordPath: string): any[] {
-  if (!fs.existsSync(recordPath)) return [];
-  const history: any[] = [];
+export function readSessionOrigin(recordPath: string) {
+  const assistance: any[] = [];
+  let origin = 'continuous-session';
+  if (!fs.existsSync(recordPath)) return { origin: 'unknown', assistance };
   for (const line of fs.readFileSync(recordPath, 'utf8').split(/\r?\n/)) {
-    if (!line.includes('"patched"')) continue;
+    if (!line.includes('"patched"') && !line.includes('"loadedCheckpoint"')) continue;
     try {
       const row = JSON.parse(line);
-      if (row.patched && typeof row.patched === 'object') history.push(row.patched);
+      if (row.loadedCheckpoint) {
+        origin = row.patched === false ? 'checkpoint' : row.patched === true ? 'patched' : 'unknown';
+        if (row.patched === true) assistance.push({ checkpoint: row.loadedCheckpoint });
+      } else if (row.patched && typeof row.patched === 'object') {
+        origin = 'patched';
+        assistance.push(row.patched);
+      }
     } catch { /* Ignore incomplete trailing telemetry lines. */ }
   }
-  return history;
+  return { origin, assistance };
+}
+
+export function readSessionPatchHistory(recordPath: string) {
+  return readSessionOrigin(recordPath).assistance;
 }
 
 const responseTypes: Record<string, string> = {

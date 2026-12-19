@@ -267,9 +267,9 @@ export function exportReplaySpec(
 
   return {
     name,
-    checkpoints: true,
+    checkpoints: false,
     start: startCheckpoint ? { checkpoint: startCheckpoint } : {},
-    interruptions: { dialog: 'advance', combat: 'fight', sturdy: true, maxStepResumes: 3 },
+    interruptions: { combat: 'fight', sturdy: false, maxStepResumes: 3 },
     steps,
   };
 }

@@ -145,6 +145,7 @@ function staleness(gameDir: string, manifestPath: string, engineExe?: string) {
   const manifest = readManifest(manifestPath);
   if (!manifest) return ['no manifest, cannot tell if the mod or engine changed since this save'];
   const reasons: string[] = [];
+  if (typeof manifest.patched !== 'boolean') reasons.push('checkpoint patch history is unknown');
   if (manifest.mod !== modFingerprint(gameDir)) {
     reasons.push(`mod scripts or maps changed since it was saved, the save still holds the old maps. Refresh: ${manifest.spec ? `node tools/f2.ts run ${manifest.spec}` : 'run the route that made it again'}`);
   }
@@ -521,7 +522,7 @@ async function serve(request: Request) {
   // A milestone is a checkpoint with a manifest next to it (f2-checkpoints/NAME.json). The game has
   // ten save slots, a folder holds as many as wanted. A save keeps its own copy of every map it
   // touched, so one made before a mod change still has the old map: the manifest tells.
-  let patchedState = false;
+  let patchedState: boolean | null = false;
   const manifestFile = (name: string) => `${checkpointDir(name)}.json`;
   const save = async (name: string, options: Record<string, string> = {}) => {
     const target = checkpointDir(name);
@@ -563,7 +564,9 @@ async function serve(request: Request) {
     await reach('field', 12);
     trail.length = 0;
     intend(`load checkpoint ${name}`);
-    patchedState = readManifest(manifestFile(name))?.patched ?? false;
+    const inherited = readManifest(manifestFile(name))?.patched;
+    patchedState = typeof inherited === 'boolean' ? inherited : null;
+    record({ loadedCheckpoint: name, patched: patchedState });
     const loaded = await observe();
     return warnings.length ? { ...loaded, warnings } : loaded;
   };

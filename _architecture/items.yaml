@@ -270,7 +270,9 @@ items:
       2026-12-19 Phase 4 started. Semantic destination resolution now selects the named Exit Grid when a co-located blocker shares its tile; fixture and route suite pass 66/66. Live navigation confirmed Temple exit is physically gated by challenge progression. Phase 4 acceptance is continuous unmodified new-game Temple-to-Arroyo; checkpoints are only for focused follow-ups. Generic gate investigation must derive candidate locks/prerequisites/alternate exits from the selected profile and live evidence, with uncertainty.
 
       Roadmap and Astra review supersede the prior exit claim. A co-located blocker produced a false destination. Phase 4A verifies input scope, provenance, true exits and one door. Follow plans/phases/2026-12-19-phase-4-earned-route.md for mechanic checks, composition and continuous acceptance in order.
+
+      4A underway. CE 4463fc7b built and bundled in ff14dd5. Runtime graph confirms eight loose compiled scripts on vanilla. Treat as diagnostic. Removed default replay/travel healing and preserved unknown checkpoint provenance. Route tests 66/66. Next static exit evidence and bounded door spec.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T13:50:41Z
+    ts_touched: 2026-12-19T13:53:09Z

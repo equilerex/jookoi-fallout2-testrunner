@@ -21,10 +21,10 @@ test('profile graph cache reuses matching inputs and detects same-size/same-mtim
   fs.mkdirSync(path.join(gameDir, 'nested'), { recursive: true });
   fs.writeFileSync(path.join(gameDir, 'nested', 'ignored.dat'), 'nested archive');
   fs.mkdirSync(repoRoot, { recursive: true });
-  fs.writeFileSync(path.join(repoRoot, 'f2.local.json'), JSON.stringify({ profiles: { fixture: { gameDir: 'runtime' } } }));
+  fs.writeFileSync(path.join(repoRoot, 'f2.local.json'), JSON.stringify({ profiles: { vanilla: { gameDir: 'runtime' } } }));
 
   try {
-    const options = { repoRoot, profileName: 'fixture', builderPath, cacheRoot };
+    const options = { repoRoot, profileName: 'vanilla', builderPath, cacheRoot };
     const first = resolveProfileGraph(options);
     assert.equal(first.reused, false);
     const second = resolveProfileGraph(options);

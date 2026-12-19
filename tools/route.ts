@@ -16,7 +16,7 @@ import { indexObjectives } from './route/objectives.ts';
 import { formatPredicate } from './route/predicate.ts';
 import { exportReplaySpec } from './route/proof.ts';
 import { searchRoutes } from './route/search.ts';
-import { attachRunnerSession, isUsefulTelemetryMessage, readSessionPatchHistory, type AttachedRunnerSession } from './route/session-adapter.ts';
+import { attachRunnerSession, isUsefulTelemetryMessage, readSessionOrigin, type AttachedRunnerSession } from './route/session-adapter.ts';
 import { resolveProfileGraph } from './route/graph-cache.ts';
 import { loadWorkspaceIndex, writeWorkspaceIndex } from './route/deliveries.ts';
 import { walkProcedurePaths, type ProcedurePathMode } from './route/paths.ts';
@@ -343,7 +343,7 @@ export async function cmdAuto(args: string[]): Promise<void> {
   if (attemptId && attached) {
     const dir = path.join(resolvedWork, 'attempts');
     fs.mkdirSync(dir, { recursive: true });
-    const assistance = readSessionPatchHistory(attached.descriptor.record);
+    const { origin, assistance } = readSessionOrigin(attached.descriptor.record);
     const liveResult = autoResult?.liveResult;
     const actionIds = [...new Set((liveResult?.proofs ?? []).map((proof) => proof.actionId))];
     const actionDetails = actionIds.map((id) => autoResult!.index.actions.find((action) => action.id === id)).filter(Boolean);
@@ -362,7 +362,7 @@ export async function cmdAuto(args: string[]): Promise<void> {
       sessionId: attached.descriptor.sessionId,
       profile: attached.descriptor.profile ?? 'unlabeled',
       purpose: 'ai-investigation',
-      stateOrigin: assistance.length ? 'patched' : 'continuous-session',
+      stateOrigin: origin,
       assistance: assistance.length ? assistance : undefined,
       startedAt: new Date(startedAt).toISOString(),
       elapsedMs: Date.now() - startedAt,
@@ -607,7 +607,7 @@ export async function cmdAct(args: string[]): Promise<void> {
     }
   } catch (error) { failure = error; }
   const records = attached.readRecordsSince(initialOffset);
-  const assistance = readSessionPatchHistory(attached.descriptor.record);
+  const { origin, assistance } = readSessionOrigin(attached.descriptor.record);
   const attemptEvidenceDetails = attemptEvidence(records.records, attemptId);
   const stateChanged = Boolean(readback && initialWorld && (
     initialWorld.observation.map !== readback.observation.map ||
@@ -631,7 +631,7 @@ export async function cmdAct(args: string[]): Promise<void> {
     sessionId: attached.descriptor.sessionId,
     profile: attached.descriptor.profile ?? 'unlabeled',
     purpose: 'ai-investigation',
-    stateOrigin: assistance.length ? 'patched' : 'continuous-session',
+    stateOrigin: origin,
     assistance: assistance.length ? assistance : undefined,
     startedAt: new Date(startedAt).toISOString(),
     elapsedMs: Date.now() - startedAt,

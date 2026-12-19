@@ -44,7 +44,7 @@ export type Spec = {
   profile?: string;
   // Not play: may jump, use setup and `goto`. Continuous runs must leave it out.
   isolated?: boolean;
-  // Saves before each step when possible, to rerun a failure from there. Default true.
+  // Saves before each step when possible, to rerun a failure from there. Default false.
   checkpoints?: boolean;
   // Absent spends the default (Speech, Science, Repair). "ignore" does not press c.
   leveling?: Leveling;
@@ -104,7 +104,7 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
       await player.exit(step.to!);
       break;
     case 'travel':
-      await player.travel(step.to!);
+      await player.travel(step.to!, { sturdy: step.sturdy ?? false });
       break;
     case 'save':
       // A named save in a spec is a milestone: kept with a manifest, reused by later specs.
@@ -196,7 +196,7 @@ async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, 
     if (policy?.dialog) await player.walkThroughDialog(12, policy.dialog === 'random' ? 'random' : 'exit-first', (policy.seed ?? 1) + context.index);
   };
   const settleCombat = async () => {
-    if (policy?.combat === 'fight') await player.fight(policy.sturdy ?? true, policy.fightLimits);
+    if (policy?.combat === 'fight') await player.fight(policy.sturdy, policy.fightLimits);
   };
 
   for (;;) {

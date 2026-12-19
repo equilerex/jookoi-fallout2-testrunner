@@ -14,6 +14,8 @@ The world-map observation was inconclusive. CE classified a Scroll Blocker as an
 - Identify each grid by prototype and destination map and elevation across observe, actions and toward. Reject ambiguity. Check the source and arrival independently against static map transition evidence.
 - Run a bounded vanilla New Game to Foyer example, settle delayed combat unassisted, prove the same ordinary door changes from closed to open, save the report and stop. A diagnostic result cannot certify vanilla parity.
 
+**4A progress.** CE 4463fc7b and runner ff14dd5 bind grids to real objects and destination elevations. The vanilla runtime graph now includes all eight loose compiled scripts, including gl_f2nullprobe. Treat this installation as diagnostic pending clean input verification. Replay export and travel default to unassisted fights. Missing checkpoint patch history stays unknown. Static exit evidence and the live door example remain open.
+
 ### 4B — Required gameplay actions
 
 Prove each required action with a small spec and before/after observations. Label isolated mechanic checks. Cover lockpick with bounded recoverable failures, container loot and item count, timed item use with retreat and delayed barrier change, and handler-bound speech followed by observed unlock. Verify actual CE support. Resolve repeated door scripts by context and identity. Dispatch or timer expiry alone cannot prove an effect.

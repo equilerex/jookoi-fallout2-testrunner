@@ -68,7 +68,7 @@ export function resolveProfileGraph(options: ProfileGraphOptions): ProfileGraphC
   const gameDir = path.resolve(repoRoot, profile.gameDir);
   if (!fs.existsSync(gameDir)) throw new Error(`game folder for profile "${options.profileName}" does not exist: ${gameDir}`);
   const language = String(options.language ?? profile.language ?? 'english').toLowerCase();
-  const projectMode: 'empty' | 'runtime' = profile.graphProject === 'empty' || options.profileName.toLowerCase() === 'vanilla' ? 'empty' : 'runtime';
+  const projectMode: 'empty' | 'runtime' = profile.graphProject === 'empty' ? 'empty' : 'runtime';
   const excludes = Array.isArray(profile.graphExcludes) ? profile.graphExcludes.map(String) : [];
   const builder = options.builderPath ?? path.join(repoRoot, '.agents', 'skills', 'jookoi-fallout2-modder', 'scripts', 'build-dependency-graph.js');
   if (!fs.existsSync(builder)) throw new Error(`maintained dependency graph builder not found: ${builder}`);

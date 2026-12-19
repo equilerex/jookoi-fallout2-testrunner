@@ -82,7 +82,7 @@ Use `goto --map ...` only for isolated diagnostics after the character is alread
 
 ### Combat in a walkthrough
 
-Prepare the character on the field before the encounter and verify the actual equipped `hand` and ammo. A granted item is not automatically equipped. Only treat combat as intended when the route asks for it; then use `fight` and inspect player `attack` and `combat-end` events. The default fight helper uses `sturdy: true` (heals each player turn), advances opponents until the player's next turn, and ends the player's turn when no action is available so unused AP carries over. It has no default total-turn, combatant-count, or damage cap; its stall guard is 8 player turns without a hit or other combat state progress. If that stall guard fires while combat remains active, record the run as blocked/incomplete; it is not a completed fight. Do not silently skip a still-active fight in a walkthrough.
+Prepare the character on the field before the encounter and verify the actual equipped `hand` and ammo. A granted item is not automatically equipped. Only treat combat as intended when the route asks for it; then use `fight` and inspect player `attack` and `combat-end` events. By default the fight helper runs without healing, advances opponents until the player's next turn, and ends the player's turn when no action is available so unused AP carries over. It has no default total-turn, combatant-count, or damage cap; its stall guard is 8 player turns without a hit or other combat state progress. If that stall guard fires while combat remains active, record the run as blocked/incomplete; it is not a completed fight. Do not silently skip a still-active fight in a walkthrough.
 
 ## Pick the kind of test
 
