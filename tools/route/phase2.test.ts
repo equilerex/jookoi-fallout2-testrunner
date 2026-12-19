@@ -47,6 +47,32 @@ test('live menu replanning starts at an already-visible handler and drops stale 
   assert.equal(rebased.actions[0].outcomes[0].changes[0].value, 1);
 });
 
+test('renamed and reordered live options retain paths by handler identity', () => {
+  const index = {
+    owners: { 'script:dialog': { kind: 'script', label: 'dialog' } },
+    actions: [{
+      id: 'act:script:dialog:talk_p_proc',
+      dependencies: ['script:dialog'],
+      outcomes: [
+        { id: 'out:a', guard: { kind: 'const', value: true }, changes: [], dialogueChoices: [{ handler: 'NodeA' }, { handler: 'NodeGoalA' }], postChoiceGuard: { kind: 'const', value: true } },
+        { id: 'out:b', guard: { kind: 'const', value: true }, changes: [], dialogueChoices: [{ handler: 'NodeB' }, { handler: 'NodeGoalB' }], postChoiceGuard: { kind: 'const', value: true } },
+      ],
+    }],
+  } as any;
+  const rebased = indexForLiveDialogueMenu(index, {
+    screen: 'dialog',
+    scriptName: 'scripts\\dialog.int',
+    dialogOptions: [
+      { procedureName: 'NodeB', text: 'New wording for B' },
+      { procedureName: 'NodeA', text: 'New wording for A' },
+    ],
+  } as any);
+  assert.deepEqual(rebased.actions[0].outcomes.map((outcome: any) => [outcome.id, outcome.dialogueChoices.map((choice: any) => choice.handler)]), [
+    ['out:a', ['NodeA', 'NodeGoalA']],
+    ['out:b', ['NodeB', 'NodeGoalB']],
+  ]);
+});
+
 test('live dialogue binding accepts unique handlers without message IDs and rejects procedure zero', () => {
   const live = [
     { id: 1, key: 49, text: 'Changed wording', procedureName: 'NodeNext', procedureIndex: 4 },
