@@ -40,12 +40,14 @@ Walkthroughs are reference only; derive paths from the cached profile graph. Ref
 
 Run after 4A–4C pass review. The proposed vanilla peaceful example uses premade character 2, ARCAVES elevations 0–2, ACTEMVIL Node015a with global 10 changing from 0 to 2, then ARVILLAG with 2 retained. Validate the candidate against the live menu and state. Values 1 and 3 cannot prove this method. Keep these identities scoped to the example. Save a milestone after proof.
 
+**Vanilla progression constraint (owner-confirmed):** the Temple of Trials is mandatory for the normal opening. Starting equipment and the wider game are gated until its challenges are completed. Driving or forcing the exit before completing the challenge is an invalid/failing route. The continuous acceptance must solve the Temple with player-legal actions and leave through the actual available exit; map jumps or forced transitions are diagnostic setup only and cannot satisfy 4D.
+
 ## Execution rules
 
 Prepare an executable spec for the current slice before live verification. Set finite time, action, repair and replan budgets. On repeated state or missing capability, preserve evidence and repair that dependency offline. Avoid manual room traversal. Apply the following to the continuous route.
 
 
-- Make the initial Temple of Trials the first continuity segment of the representative earned route. Start at an unmodified new game, pass each map challenge by player-legal actions, and reach Arroyo in the same process; do not use `start.map`, `goto`, setup, or a pre-existing save as a substitute. A post-Temple checkpoint may speed focused follow-up tests, but a full-playthrough replay must include the Temple opening.
+- Make the initial Temple of Trials the first continuity segment of the representative earned route. Starting equipment and later progression depend on completing its challenges; forcing the blocked exit invalidates the run. Start at an unmodified new game, pass each map challenge by player-legal actions, use the actual exit when available, and reach Arroyo in the same process. Do not use `start.map`, `goto`, setup, or a pre-existing save as a substitute. A post-Temple checkpoint may speed focused follow-up tests, but a full-playthrough replay must include the Temple opening.
 - Use the Temple segment to validate reusable route execution: semantic map exits, target approach, required doors/items/dialogue, unassisted fights, interruptions, and milestone proof. Generate the route/spec before live execution; the runner should perform the complete segment as one bounded job.
 - Use the peaceful trial as the first representative goal. Broaden gate inference across profiles after this proof.
 - Pin the success predicate to the quest's actual successful terminal state. Do not use a threshold that also accepts failed/alternate terminal values (for example, dog rescue GVAR 191 must be exactly 5; values 4 and 6 are not rescue success).

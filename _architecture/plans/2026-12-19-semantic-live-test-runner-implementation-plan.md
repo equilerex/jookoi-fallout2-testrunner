@@ -51,7 +51,7 @@ Default authoring is waypoint-first: specify semantic start/goal anchors and any
 | 4A: inputs, exit, combat recovery, door | Partial | Foyer door diagnostic passed; clean vanilla comparison and combat-stop integration remain unverified. |
 | 4B: skill, inventory, timer, dialogue | Partial | Lockpick and loot diagnostics passed from patched states; timed-use protocol passed but its outcome did not, and a dialogue action proof is open. |
 | 4C: graph-composed executable spec | Not started | Depends on accepted 4A/4B verbs, build-aware outcomes, and profile graph evidence. |
-| 4D: continuous earned opening | Not started | Unmodified New Game through Temple challenges into Arroyo in one bounded run; requires 4A–4C review. |
+| 4D: continuous earned opening | Not started | Complete Temple challenges by player-legal actions; the starting equipment/progression gate makes a forced exit invalid. Reach Arroyo in one bounded unmodified New Game run after 4A–4C review. |
 
 Phase 5 can start after shared action/evidence tools are accepted; it does not depend on Phase 4D story-route success. Keep the second quest and wider gate inference after the opening proof.
 
