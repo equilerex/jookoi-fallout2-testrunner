@@ -113,7 +113,7 @@ test('named exit navigation resolves a semantic destination, centers it, and ref
     if (request.command === 'observe') {
       observationReads++;
       res.end(JSON.stringify({ ok: true, result: { type: 'observe', map: 'fixture.map', objects: [
-        { to: 'Temple: Foyer', kind: 'exit', tile: 15887, ...(observationReads > 1 ? { at: [320, 240] } : {}) },
+        { id: 99, toMap: 3, toElevation: 0, to: 'Temple: Foyer', kind: 'exit', tile: 15887, ...(observationReads > 1 ? { at: [320, 240] } : {}) },
       ] }, feed: [] }));
       return;
     }
@@ -137,7 +137,7 @@ test('named exit navigation resolves a semantic destination, centers it, and ref
         targetsComplete: true, targetCount: 2, targetLimit: 64,
         targets: [
           { id: 100, kind: 'exit', name: 'Scroll Blocker', tile: 15887, pid: 83886092, steps: 4 },
-          { id: 99, kind: 'exit', name: 'Exit Grid', tile: 15887, pid: 83886103, steps: 4, ...(actionReads > 1 ? { at: [320, 240] } : {}) },
+          { id: 99, toMap: 3, toElevation: 0, kind: 'exit', name: 'Exit Grid', tile: 15887, pid: 83886103, steps: 4, ...(actionReads > 1 ? { at: [320, 240] } : {}) },
         ],
       }, feed: [] }));
       return;
@@ -155,6 +155,10 @@ test('named exit navigation resolves a semantic destination, centers it, and ref
     const attached = await attachRunnerSession({ sessionId, workspaceRoot: root });
     try {
       const initial = await attached.inspect();
+      const mismatched = structuredClone(initial);
+      mismatched.observation.objects[0].toElevation = 1;
+      await assert.rejects(attached.clickTarget('exit:Temple: Foyer', mismatched), /absent/);
+      assert.equal(commands.some((entry) => entry.command === 'click'), false);
       const result = await attached.clickTarget('exit:Temple: Foyer', initial);
       assert.deepEqual(result.target, { id: 99, pid: 83886103, sid: undefined, name: 'Exit Grid', kind: 'exit', tile: 15887 });
       assert.deepEqual(commands.find((entry) => entry.command === 'center')?.arguments, ['15887']);

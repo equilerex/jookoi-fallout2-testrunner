@@ -194,7 +194,7 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
   const clickTarget = async (selector: string, knownInspection?: { observation: any; actions: any }) => {
     const resolveTarget = (inspection: { observation: any; actions: any }) => {
       const resolved = resolveLiveActionTarget({ targetSelector: selector }, inspection.actions);
-      if (resolved.target) return { target: resolved.target as any, observedTarget: undefined, reason: undefined };
+      if (resolved.target && !selector.toLowerCase().startsWith('exit:')) return { target: resolved.target as any, observedTarget: undefined, reason: undefined };
       if (inspection.actions.targetsComplete !== true) {
         return { reason: `target "${selector}" cannot be safely resolved from an incomplete live target list (${inspection.actions.targets?.length ?? 0}/${inspection.actions.targetCount ?? 'unknown'}; limit ${inspection.actions.targetLimit ?? 'unknown'}); use id:N from a current complete inspection` };
       }
@@ -210,9 +210,12 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
         ? `target "${selector}" is ambiguous (${observed.length} nearby objects)`
         : resolved.reason ?? `target "${selector}" could not be resolved` };
       let matches = inspection.actions.targets.filter((item: any) => item.tile === observed[0].tile && item.kind === observed[0].kind);
-      if (destination !== undefined && matches.length > 1) {
-        const exitGrids = matches.filter((item: any) => String(item.name ?? '').toLowerCase() === 'exit grid');
-        if (exitGrids.length) matches = exitGrids;
+      if (destination !== undefined) {
+        const grid = observed[0];
+        if (![grid.id, grid.toMap, grid.toElevation].every(Number.isInteger)) {
+          return { reason: 'exit identity unavailable, update the CE test agent' };
+        }
+        matches = matches.filter((item: any) => item.id === grid.id && item.toMap === grid.toMap && item.toElevation === grid.toElevation);
       }
       if (matches.length !== 1) return { reason: matches.length > 1
         ? `observed target "${selector}" at tile ${observed[0].tile} maps to ${matches.length} live identities; target is ambiguous`

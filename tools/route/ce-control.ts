@@ -193,6 +193,8 @@ export interface LiveActionTarget {
   name: string;
   tile: number;
   pid?: number;
+  toMap?: number;
+  toElevation?: number;
   sid?: number;
   steps: number;
   at?: [number, number];

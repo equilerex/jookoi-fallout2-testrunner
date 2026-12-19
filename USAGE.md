@@ -70,7 +70,7 @@ Run `node tools/f2.ts help` or add `--help`/`-h` to any command to print the com
 
 | Command | Does |
 |---|---|
-| `observe [--radius N]` | player status and nearby objects |
+| `observe [--radius N]` | player status and nearby objects. Reachable exit grids include object `id`, destination `toMap` and `toElevation`. Named route exits require a matching identity in the CE action list. |
 | `click X Y [--right]` | left click, or right click to switch the cursor. Returns the engine's action result (`reason`, start tile and end tile) |
 | `drag X1 Y1 X2 Y2` | hold the left button from one point to another: inventory, loot and steal screens. Read the points from a `screenshot` |
 | `key K` | one character, or `space`, `enter`, `esc`, `up`, `down`, `left`, `right` |
