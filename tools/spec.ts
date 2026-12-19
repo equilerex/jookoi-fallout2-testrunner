@@ -9,6 +9,7 @@ export type Step = {
   do: 'talk' | 'leave' | 'choose' | 'use' | 'walk' | 'exit' | 'travel' | 'goto' | 'key' | 'wait' | 'fight' | 'save' | 'load' | 'skill' | 'takeAll' | 'equip' | 'useItem' | 'throwItem' | 'switchHand' | 'switchAttackMode';
   // Skilldex skill for a "skill" step.
   skill?: Skill;
+  attempts?: number;
   pid?: number;
   slot?: 'left' | 'right' | 'armor';
   to?: string;
@@ -29,7 +30,7 @@ export type Step = {
   // `event` matches what the engine did: every given field must be equal.
   reachable?: boolean;
   beforeOpen?: boolean;
-  expect?: { mapIndex?: number; elevation?: number; dialog?: string; heard?: string; screen?: string; map?: string; tile?: number; open?: boolean; event?: Record<string, string | number> };
+  expect?: { locked?: boolean; mapIndex?: number; elevation?: number; dialog?: string; heard?: string; screen?: string; map?: string; tile?: number; open?: boolean; event?: Record<string, string | number> };
 };
 
 export type LevelProof = {
@@ -69,6 +70,10 @@ export type Spec = {
 type Context = { file?: string; index: number };
 
 async function runStep(player: Player, step: Step, context: Context, settleCombat: () => Promise<void>) {
+  const unlocking = step.do === 'skill' && step.skill === 'lockpick' && step.kind === 'door' && step.expect?.locked === false;
+  if (!unlocking && (step.expect?.locked !== undefined || step.attempts !== undefined)) {
+    throw new StepFailed('lock proof requires door lockpick with expect.locked false');
+  }
   const before = player.screen;
   player.clearSaid();
   let acted: any;
@@ -83,7 +88,7 @@ async function runStep(player: Player, step: Step, context: Context, settleComba
       await player.leave();
       break;
     case 'use': {
-      const selector = { reachable: step.reachable, name: step.name ?? step.who, tile: step.tile, kind: step.kind, pid: step.pid };
+      const selector = { script: step.script, reachable: step.reachable, name: step.name ?? step.who, tile: step.tile, kind: step.kind, pid: step.pid };
       if (step.beforeOpen !== undefined) {
         const door = await player.find({ ...selector, unique: true });
         if (door.kind !== 'door' || !Number.isInteger(door.id) || door.open !== step.beforeOpen) {
@@ -96,6 +101,10 @@ async function runStep(player: Player, step: Step, context: Context, settleComba
       break;
     }
     case 'skill': {
+      if (unlocking) {
+        proof = await player.unlockDoor({ script: step.script, pid: step.pid, name: step.name, tile: step.tile }, step.attempts);
+        break;
+      }
       const object = await player.find({ name: step.name, tile: step.tile, kind: step.kind });
       await player.skill(step.skill!, { tile: object.tile, kind: object.kind });
       await player.send('wait', [2]);

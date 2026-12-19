@@ -3,6 +3,29 @@ import test from 'node:test';
 import { Player } from './play.ts';
 import { runSpec } from './spec.ts';
 
+test('lockpick retries only a confirmed failure on the same unjammed door', async () => {
+  for (const mode of ['retry', 'jam', 'missing', 'replacement', 'already', 'exhausted']) {
+    let clicks = 0;
+    const player = new Player(async (command, args) => {
+      if (command === 'click') clicks++;
+      const door = {
+        kind: 'door', pid: 44, sid: 79, tile: 90, id: clicks && mode === 'replacement' ? 8 : 7,
+        locked: mode !== 'already' && !(mode === 'retry' && clicks === 2),
+        jammed: mode === 'jam' && clicks > 0, steps: 1, at: [120, 120],
+      };
+      return {
+        ok: true, screen: command === 'key' && args?.[0] === 's' ? 'skilldex' : 'field',
+        result: { mapIndex: 50, player: { elevation: 1, cursor: 0 }, objects: [door, { ...door, id: 15, sid: 81 }] },
+        feed: command === 'click' ? [{ type: 'event', name: 'script', proc: 'use_skill_on_p_proc', instance: mode === 'missing' ? 15 : 7 }] : [],
+      };
+    });
+    const action = player.unlockDoor({ script: 79 }, 2);
+    if (mode === 'retry') assert.equal((await action).attempts, 2);
+    else await assert.rejects(action, /jammed|dispatch|identity|already unlocked|still locked/);
+    assert.equal(clicks, mode === 'already' ? 0 : ['retry', 'exhausted'].includes(mode) ? 2 : 1);
+  }
+});
+
 test('door proof requires a reachable closed door and rejects a replacement on the same tile', async () => {
   for (const replace of [false, true]) {
     let clicked = false;

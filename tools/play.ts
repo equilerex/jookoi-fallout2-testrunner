@@ -88,11 +88,13 @@ export class Player {
   }
 
   async find(target: { reachable?: boolean; id?: number; pid?: number; who?: string; name?: string; tile?: number; kind?: string; script?: number; unique?: boolean }) {
-    const tiles = target.script === undefined ? undefined : await this.scriptTiles(target.script);
+    const doorScript = target.kind === 'door' ? target.script : undefined;
+    const tiles = doorScript !== undefined || target.script === undefined ? undefined : await this.scriptTiles(target.script);
     if (tiles && !tiles.length) throw new StepFailed(`nobody on this map runs script ${target.script}`);
     const view = await this.observe();
     const matches = view.objects.filter(
       (object: any) =>
+        (doorScript === undefined || object.sid === doorScript) &&
         (!target.reachable || object.steps >= 0) &&
         (target.id === undefined || object.id === target.id) &&
         (target.pid === undefined || object.pid === target.pid) &&
@@ -170,7 +172,7 @@ export class Player {
     return point.tile;
   }
 
-  async act(target: { id?: number; pid?: number; who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
+  async act(target: { reachable?: boolean; id?: number; pid?: number; who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
     let object = await this.find(target);
     if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
     if (object.steps > 1) {
@@ -405,14 +407,50 @@ export class Player {
   async switchHand() { return this.send('key', ['b']); }
   async switchAttackMode() { return this.send('key', ['n']); }
 
+  async unlockDoor(target: { script?: number; pid?: number; name?: string; tile?: number }, attempts = 1) {
+    if (!Number.isInteger(attempts) || attempts < 1 || attempts > 10) throw new StepFailed('lockpick attempts must be 1–10');
+    const selector = { ...target, kind: 'door', unique: true, reachable: true };
+    const door = await this.find(selector);
+    const source = await this.observe(1);
+    if (!Number.isInteger(door.id) || !Number.isInteger(source.mapIndex) || !Number.isInteger(source.player.elevation)) {
+      throw new StepFailed('missing door or map identity');
+    }
+    const identity = { id: door.id, pid: door.pid, sid: door.sid, mapIndex: source.mapIndex, elevation: source.player.elevation };
+    const readDoor = async () => {
+      const view = await this.observe();
+      const matches = view.objects.filter((o: any) => o.kind === 'door' && o.id === door.id && o.pid === door.pid &&
+        o.sid === door.sid && o.tile === door.tile);
+      if (this.screen !== 'field' || view.mapIndex !== identity.mapIndex || view.player.elevation !== identity.elevation || matches.length !== 1) {
+        throw new StepFailed('lost door identity during lockpick');
+      }
+      const current = matches[0];
+      if (current.jammed === true) throw new StepFailed('door lock is jammed');
+      if (current.jammed !== false || typeof current.locked !== 'boolean') throw new StepFailed('unknown door lock state');
+      return current;
+    };
+    if (!(await readDoor()).locked) throw new StepFailed('door was already unlocked');
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      await this.skill('lockpick', { id: door.id, tile: door.tile, kind: door.kind });
+      await this.send('wait', [2]);
+      const current = await readDoor();
+      const dispatched = this.said.some(m => m.type === 'event' && m.name === 'script' &&
+        m.proc === 'use_skill_on_p_proc' && m.instance === door.id);
+      if (this.said.some(m => m.type === 'event' && m.name === 'script_error')) throw new StepFailed('script error during lockpick');
+      if (door.sid !== undefined && !dispatched) throw new StepFailed('no confirmed skill dispatch on scripted door');
+      if (!current.locked) return { ...identity, beforeLocked: true, afterLocked: false, attempts: attempt, dispatched };
+      if (!dispatched) throw new StepFailed('door still locked without confirmed skill dispatch, refusing retry');
+    }
+    throw new StepFailed('door still locked after ' + attempts + ' lockpick attempts');
+  }
+
   // Opens the skilldex, picks the skill, then clicks the target like a player. Sneak has no target.
   // What it opens next (a loot window for steal, a message for lockpick) is left for the caller.
-  async skill(name: Skill, target?: { tile: number; kind: string }) {
+  async skill(name: Skill, target?: { id?: number; tile: number; kind: string }) {
     if (this.screen !== 'field') throw new StepFailed(`cannot use a skill now, screen is ${this.screen}`);
     // Target on screen first, then the skilldex, so nothing between picking and clicking can fail.
     let at: [number, number] | undefined;
     if (target) {
-      const object = await this.find({ tile: target.tile, kind: target.kind });
+      const object = await this.find(target);
       if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
       at = await this.reveal(object);
     }
