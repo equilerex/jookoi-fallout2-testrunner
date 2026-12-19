@@ -28,6 +28,7 @@ from urllib.request import Request, urlopen
 VIEWER_IPC_PORT = 43821
 MANUAL_SESSION = "manual"
 SUITE_TEST = "test:ce (fork probe suite)"
+MATRIX_TEST = "test:matrix (universal combat matrix)"
 STAGE_MARK = " / "
 LAUNCH_LAST = "Last run (folder and map)"
 HOOK_NAMES = {
@@ -1198,6 +1199,7 @@ class F2Viewer:
         # label -> (mod, what to run), grouped by mod
         self.tests = {f"vanilla · {SUITE_TEST}": ("vanilla", SUITE_TEST)}
         self.tests.update({f"vanilla · suite stage: {stage}": ("vanilla", f"{SUITE_TEST}{STAGE_MARK}{stage}") for stage in self._suite_stages(folder.parent)})
+        self.tests[f"vanilla · {MATRIX_TEST}"] = ("vanilla", MATRIX_TEST)
         self.tests.update({f"{mod} · {name}": (mod, name) for mod, name in sorted(specs)})
         self.test_box.configure(values=list(self.tests))
         if self.test_choice.get() not in self.tests:
@@ -1223,14 +1225,21 @@ class F2Viewer:
         suite, _, stage = test.partition(STAGE_MARK)
         if suite == SUITE_TEST:
             command = ["node", "tools/run-fork-probes.ts", "--no-build", *(["--only", stage] if stage else [])]
+        elif test == MATRIX_TEST:
+            command = ["node", "tools/probe-combat-matrix.ts", "--session", MANUAL_SESSION, "--profile", mod]
         else:
             game = ["--profile", mod]  # not the last run's folder: it may be another mod
             command = ["node", "tools/f2.ts", "run", test, "--session", MANUAL_SESSION, "--keep", "yes", *game]
         self._test_run += 1
         this_run = self._test_run
-        replaced = self._sessions_to_replace()
-        self._replacing_records = {str(Path(s["record"]).resolve()) for s in replaced if s.get("record")}
-        self._log_runner("run test", f"{test}; replacing {len(replaced)} running session(s)")
+        sessions = self._sessions_to_replace()
+        reusable = next((s for s in sessions if s.get("sessionId") == MANUAL_SESSION and self._session_matches_profile(s, mod)), None)
+        if reusable and suite == SUITE_TEST:
+            command.append("--reuse")
+        if reusable and test == MATRIX_TEST:
+            command.append("--reuse")
+        self._replacing_records = set()
+        self._log_runner("run test", f"{test}; reusing {reusable.get('sessionId')}" if reusable else f"{test}; starting its profile session")
         previous = self._test_process
         self.session = None
         self._show_mode("observe")
@@ -1240,23 +1249,24 @@ class F2Viewer:
 
         def work() -> None:
             try:
-                for session in replaced:
-                    self._post_if_running(session, "interrupt")
                 if previous and previous.poll() is None:  # let it clean up its files before the next one installs
+                    for session in sessions:
+                        if session.get("sessionId") == MANUAL_SESSION:
+                            self._post_if_running(session, "interrupt")
                     try:
                         previous.wait(timeout=60)
                     except subprocess.TimeoutExpired:
                         self._kill_tree(previous)
-                for session in replaced:
-                    self._post_if_running(session, "stop")
-                    for _attempt in range(50):
-                        if not self._is_reachable(session):
-                            break
-                        time.sleep(0.1)
                 if this_run != self._test_run:
                     return
+                run_env = os.environ.copy()
+                run_env["F2_SESSION"] = MANUAL_SESSION
+                run_env["F2_PROFILE"] = mod
+                run_env.pop("F2_GAME_DIR", None)
+                if reusable and reusable.get("gameDir"):
+                    run_env["F2_GAME_DIR"] = str(reusable["gameDir"])
                 process = subprocess.Popen(command, cwd=workspace, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                           errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                           errors="replace", env=run_env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 self._test_process = process
                 output = process.communicate()[0].strip()
                 if this_run != self._test_run:
@@ -1265,7 +1275,7 @@ class F2Viewer:
                     self.worker_results.put((True, f"{test}: interrupted, you have the game.", "test-manual"))
                 else:
                     lines = output.splitlines()
-                    verdict = next((line for line in lines if re.match(r"(PASSED|FAILED) |Fork flows summary", line)), None)
+                    verdict = next((line for line in lines if re.match(r"(PASSED|FAILED) |Fork flows summary|Summary:", line)), None)
                     if verdict is None:  # no verdict means it could not run: say why, not just that
                         verdict = "did not run: " + next((line for line in reversed(lines) if line.startswith("error:")), lines[-1] if lines else "no output")
                     self.worker_results.put((process.returncode == 0, f"FINISHED {test}: {verdict}\n{output[-4000:]}", "test"))
@@ -1303,6 +1313,22 @@ class F2Viewer:
             if entry["session"].get("sessionId") == MANUAL_SESSION or label.startswith(("spec:", "test:ce")):
                 found.append(dict(entry["session"]))
         return found
+
+    def _session_matches_profile(self, session: dict, profile_name: str) -> bool:
+        """Allow a selected test to reuse only the game copy for its profile."""
+        try:
+            root = Path(self.workspace.get()).expanduser()
+            config = json.loads((root / "f2.local.json").read_text(encoding="utf-8"))
+            profile = config.get("profiles", {}).get(profile_name, {})
+            configured = Path(profile.get("gameDir") or config.get("gameDir", ""))
+            expected = (root / configured).resolve() if not configured.is_absolute() else configured.resolve()
+            actual = Path(session.get("gameDir", "")).resolve()
+            if actual == expected:
+                return True
+            # Profile sessions are private copies under ../_runs/f2-instances/<profile>/<session>.
+            return actual.parent.name.casefold() == expected.name.casefold() and actual.parent.parent.name.casefold() == "f2-instances"
+        except (OSError, ValueError, TypeError, AttributeError):
+            return False
 
     def _load_spawnable(self) -> None:
         catalog_file = Path(self.workspace.get()).expanduser() / "tools" / "f2-vanilla-catalog.json"

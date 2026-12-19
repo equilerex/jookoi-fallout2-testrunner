@@ -80,7 +80,7 @@ The helper needs Python 3 and Tkinter. It browses records on Linux, macOS and Wi
 | `toward TILE` | farthest on-screen hex on the way, for places the view cannot scroll to |
 | `setup FILE.json` | change the character or world, see below |
 | `raw --json '<cmd>' [--expect TYPE]` | send a raw test-agent protocol JSON command (v2/v3 direct state/action/branch/path) and wait for reply `TYPE` |
-| `run SPEC.json [--keep yes]` | run a test spec, `--keep` leaves the game up afterwards |
+| `run SPEC.json` | run a test spec and leave the game session running for follow-up tests |
 | `sweep [--minutes N] [--targets N] [--fight no]` | try everything reachable on this map |
 | `wait SECONDS` | collect what the game says |
 | `status` | current screen, heartbeat age, last action and latest meaningful engine event |
@@ -344,6 +344,12 @@ Outcomes: `pass`, `fail` (assertions), `aborted` (started, engine error stopped 
 
 Engine labels `ce` and `ce-aligned` both refer to CE fork builds. The recorded builds are historical and named in `parity/RESULTS.md`. Pin a run folder with `engineExe` in `<run folder>/f2-defaults.json`, or pass a CE fork executable with `--engine`.
 
+## Universal combat matrix
+
+`node tools/probe-combat-matrix.ts` runs the universal Fallout 2 weapon × critter probe set. Narrow it with `--weapons 11,12`, `--critters 10,75`, `--accuracy low|high|both`, or `--limit N`. The matrix uses existing runner setup and in-game action interfaces; it does not require new CE protocol commands.
+
+The matrix leaves its game session running. To run another selected batch on that same game, use `node tools/probe-combat-matrix.ts --session matrix --reuse --weapons 11 --accuracy low`. `--reuse` attaches to the named live session and refuses to start another game. Matrix reports carry `universal: true`, leaving mod-specific specs scoped to their own profile. The test viewer offers this matrix as a universal test choice; mod-specific specs remain grouped under their profile.
+
 ## Engine probes
 
 `node tools/probe-messages.ts` shows how the engine reads broken or oddly encoded `.msg` files. It writes synthetic files into the run folder and removes them. Text in monitor lines loses non-ASCII bytes, so check rendering on the screenshot it takes.
@@ -408,7 +414,7 @@ The first line of `session.jsonl` names the run: `start --label TEXT`, else `F2_
 
 ## Stopping a running test
 
-`node tools/f2.ts interrupt` makes the `run`, `crawl`, `sweep` or probe driving the session quit (exit 75). The viewer's **Run test** uses it before it starts the picked test.
+`node tools/f2.ts interrupt` makes the `run`, `crawl`, `sweep` or probe driving the session quit (exit 75). The viewer's **Run test** uses it before it starts the picked test. Automated runs leave the game window open for another test. Use `node tools/f2.ts stop` when you want to close it.
 
 A `fight` step picks the torso when an aimed hit mode opens the body part window (screen `combat-called-shot`, engine key codes 0-7 pick a part).
 

@@ -1,21 +1,32 @@
-import type { Ask } from './play.ts';
+import type { Answer, Ask } from './play.ts';
 
 export type Accuracy = 'low' | 'high';
+type TimedAsk = (command: string, values: (string | number)[], options: Record<string, string>, timeoutMs: number) => Promise<Answer>;
 export class Fixture {
   private readonly ask: Ask;
+  private readonly timedAsk?: TimedAsk;
   private readonly isolated: boolean;
-  constructor(ask: Ask, isolated: boolean) {
+  constructor(ask: Ask, isolated: boolean, timedAsk?: TimedAsk) {
     this.ask = ask;
     this.isolated = isolated;
+    this.timedAsk = timedAsk;
   }
   private requireIsolated() {
     if (!this.isolated) throw new Error('fixture operations require isolated: true');
   }
-  private async ssl(lines: string[]) {
+  private async ssl(lines: string[], timeoutMs?: number) {
     this.requireIsolated();
-    const answer = await this.ask('setup', [], { json: JSON.stringify({ script: lines }) });
+    const options = { json: JSON.stringify({ script: lines }) };
+    const answer = timeoutMs && this.timedAsk
+      ? await this.timedAsk('setup', [], options, timeoutMs)
+      : await this.ask('setup', [], options);
     if (!answer.ok) throw new Error(`fixture setup failed: ${answer.error ?? 'runner rejected setup'}`);
     return answer;
+  }
+  /** Run an isolated SSL setup block for probes that need engine-specific fixture state. */
+  async runScript(lines: string[], timeoutMs?: number) {
+    if (!Array.isArray(lines) || lines.some((line) => typeof line !== 'string')) throw new Error('runScript expects an array of SSL lines');
+    return this.ssl(lines, timeoutMs);
   }
   async spawnItem(pid: number, count = 1) {
     if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(count) || count < 1) throw new Error('spawnItem expects a positive PID and count');

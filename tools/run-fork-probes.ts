@@ -3,7 +3,7 @@
 //   Default: runs probe-fork-suite.ts (single-session flow covering all stages).
 //   --only s1,s2:  run only the selected stage(s) without re-running the whole suite.
 //   --list:        list available stages and exit.
-//   --keep:        leave the game window open for fast follow-up --reuse runs.
+//   --close:       explicitly close the game session after the suite.
 //   --reuse:       attach to an already-running session (no restart).
 //   --with-parity: also runs tools/parity.ts --label ce-fork (upstream CE sfall_testing/ batch in 1 start).
 // Exit code 1 when a check fails. Runs the "vanilla" profile unless F2_PROFILE says otherwise, with the fork build via F2_ENGINE_EXE.
@@ -57,7 +57,7 @@ if (!argv.includes('--no-build')) {
 }
 
 const env = { F2_PROFILE: 'vanilla', F2_RUN_LABEL: 'test:ce', ...process.env, F2_ENGINE_EXE: engineExe };
-const keepOpen = argv.includes('--keep');
+const keepOpen = !argv.includes('--close');
 const reuseSession = argv.includes('--reuse');
 
 const stopSession = () => {
@@ -75,7 +75,7 @@ const runProbe = (file: string, extraArgs: string[] = [], manageLifecycle = true
     env,
     timeout: 1_200_000,
   });
-  if (manageLifecycle && !keepOpen && !reuseSession) stopSession();
+  if (manageLifecycle && !keepOpen) stopSession();
   const sec = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`[${file}] finished in ${sec}s (exit ${probe.status}${probe.signal ? `, signal ${probe.signal}` : ''})`);
   const output = `${probe.stdout ?? ''}${probe.stderr ?? ''}`;

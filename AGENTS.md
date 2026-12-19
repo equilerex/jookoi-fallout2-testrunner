@@ -38,6 +38,8 @@ node tools/f2.ts stop --session quick-demo
 
 ## Project rules
 
+- This is the author's public repository: use `_architecture/items.yaml` and its plans for shared project work by default. Keep `_jookoi-architecture/` only for private user or machine notes; do not put ordinary project decisions there.
+- Paper-trail rehydrate is a machine-level session-start hook. Check whether it is already wired before changing hook configuration; do not add a repo hook that duplicates a global one.
 - Flaws the runner cannot detect go in `FINDINGS.md`.
 - Keep `USAGE.md` current with changes to `tools/f2.ts` or the engine agent.
 - Never edit clean upstream clones `../fallout2-ce/`, `../sfall/` or `../mutantsrising/`.

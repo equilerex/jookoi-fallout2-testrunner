@@ -73,9 +73,10 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 ## F004 Script Error: scripts\ZSWsign.int: op_set_obj_visibility: obj is NULL
 
 - status: confirmed
-- sessions: 2026-12-16T23-19-53-974Z, 2026-12-16T23-27-08-465Z, 2026-12-16T23-27-44-169Z, 2026-12-16T23-27-57-888Z, 2026-12-16T23-28-31-282Z, 2026-12-16T23-34-06-004Z, 2026-12-16T23-34-54-758Z, 2026-12-16T23-35-43-876Z, 2026-12-17T02-02-42-204Z, 2026-12-17T02-03-03-201Z, 2026-12-17T02-04-52-282Z, 2026-12-17T02-05-16-742Z, 2026-12-17T02-06-03-417Z, 2026-12-17T02-07-18-724Z, 2026-12-17T05-15-28-576Z, 2026-12-17T05-19-21-160Z, 2026-12-17T07-19-25-098Z
+- sessions: 2026-12-16T23-19-53-974Z, 2026-12-16T23-27-08-465Z, 2026-12-16T23-27-44-169Z, 2026-12-16T23-27-57-888Z, 2026-12-16T23-28-31-282Z, 2026-12-16T23-34-06-004Z, 2026-12-16T23-34-54-758Z, 2026-12-16T23-35-43-876Z, 2026-12-17T02-02-42-204Z, 2026-12-17T02-03-03-201Z, 2026-12-17T02-04-52-282Z, 2026-12-17T02-05-16-742Z, 2026-12-17T02-06-03-417Z, 2026-12-17T02-07-18-724Z, 2026-12-17T05-15-28-576Z, 2026-12-17T05-19-21-160Z, 2026-12-17T07-19-25-098Z, 2026-12-18T22-11-27-171Z
 - first: 2026-12-16
-- last: 2026-12-17
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
 - map: start
 - steps:
   - jump to CEDbase.map
@@ -84,9 +85,10 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 ## F005 Script Error: scripts\Animfrvr.int: op_reg_anim_animate_forever: obj is NULL
 
 - status: confirmed
-- sessions: 2026-12-16T23-19-53-974Z, 2026-12-16T23-27-08-465Z, 2026-12-16T23-27-44-169Z, 2026-12-16T23-27-57-888Z, 2026-12-16T23-28-31-282Z, 2026-12-16T23-34-06-004Z, 2026-12-16T23-34-54-758Z, 2026-12-16T23-35-43-876Z, 2026-12-17T02-02-42-204Z, 2026-12-17T02-03-03-201Z, 2026-12-17T02-04-52-282Z, 2026-12-17T02-05-16-742Z, 2026-12-17T02-06-03-417Z, 2026-12-17T02-07-18-724Z, 2026-12-17T05-15-28-576Z, 2026-12-17T05-19-21-160Z, 2026-12-17T07-19-25-098Z
+- sessions: 2026-12-16T23-19-53-974Z, 2026-12-16T23-27-08-465Z, 2026-12-16T23-27-44-169Z, 2026-12-16T23-27-57-888Z, 2026-12-16T23-28-31-282Z, 2026-12-16T23-34-06-004Z, 2026-12-16T23-34-54-758Z, 2026-12-16T23-35-43-876Z, 2026-12-17T02-02-42-204Z, 2026-12-17T02-03-03-201Z, 2026-12-17T02-04-52-282Z, 2026-12-17T02-05-16-742Z, 2026-12-17T02-06-03-417Z, 2026-12-17T02-07-18-724Z, 2026-12-17T05-15-28-576Z, 2026-12-17T05-19-21-160Z, 2026-12-17T07-19-25-098Z, 2026-12-18T22-11-27-171Z
 - first: 2026-12-16
-- last: 2026-12-17
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
 - map: start
 - steps:
   - jump to CEDbase.map
@@ -95,9 +97,10 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 ## F006 Script Error: scripts\ziGenGrv.int: op_obj_pid: obj is NULL
 
 - status: confirmed
-- sessions: 2026-12-16T23-19-53-974Z, 2026-12-16T23-27-08-465Z, 2026-12-16T23-27-44-169Z, 2026-12-16T23-27-57-888Z, 2026-12-16T23-28-31-282Z, 2026-12-16T23-34-06-004Z, 2026-12-16T23-34-54-758Z, 2026-12-16T23-35-43-876Z, 2026-12-17T02-02-42-204Z, 2026-12-17T02-03-03-201Z, 2026-12-17T02-04-52-282Z, 2026-12-17T02-05-16-742Z, 2026-12-17T02-06-03-417Z, 2026-12-17T02-07-18-724Z, 2026-12-17T05-15-28-576Z, 2026-12-17T05-19-21-160Z, 2026-12-17T07-19-25-098Z
+- sessions: 2026-12-16T23-19-53-974Z, 2026-12-16T23-27-08-465Z, 2026-12-16T23-27-44-169Z, 2026-12-16T23-27-57-888Z, 2026-12-16T23-28-31-282Z, 2026-12-16T23-34-06-004Z, 2026-12-16T23-34-54-758Z, 2026-12-16T23-35-43-876Z, 2026-12-17T02-02-42-204Z, 2026-12-17T02-03-03-201Z, 2026-12-17T02-04-52-282Z, 2026-12-17T02-05-16-742Z, 2026-12-17T02-06-03-417Z, 2026-12-17T02-07-18-724Z, 2026-12-17T05-15-28-576Z, 2026-12-17T05-19-21-160Z, 2026-12-17T07-19-25-098Z, 2026-12-18T22-11-27-171Z
 - first: 2026-12-16
-- last: 2026-12-17
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
 - map: start
 - steps:
   - jump to CEDbase.map
@@ -841,3 +844,80 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 - source: matrix-smoke | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\vanilla\matrix-smoke | profile:vanilla
 - map: start
 - steps:
+
+## F066 op_set_obj_visibility: obj is NULL [scripts\ZSWsign.int.map_enter_p_proc+0x60 (bytecode 0x462, opcode 32995)]
+
+- status: seen
+- sessions: 2026-12-18T22-11-27-171Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- map: start
+- steps:
+  - jump to CEDbase.map
+
+## F067 op_reg_anim_animate_forever: obj is NULL [scripts\Animfrvr.int.map_enter_p_proc+0x18 (bytecode 0x8e0, opcode 33062)]
+
+- status: seen
+- sessions: 2026-12-18T22-11-27-171Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- map: start
+- steps:
+  - jump to CEDbase.map
+
+## F068 op_obj_pid: obj is NULL [scripts\ziGenGrv.int.map_enter_p_proc+0x28 (bytecode 0xd18, opcode 33024)]
+
+- status: seen
+- sessions: 2026-12-18T22-11-27-171Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- map: start
+- steps:
+  - jump to CEDbase.map
+
+## F069 op_obj_pid: obj is NULL [scripts\ziGenGrv.int.map_enter_p_proc+0x2e (bytecode 0xd1e, opcode 33024)]
+
+- status: seen
+- sessions: 2026-12-18T22-11-27-171Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- map: start
+- steps:
+  - jump to CEDbase.map
+
+## F070 op_obj_pid: obj is NULL [scripts\ziGenGrv.int.map_enter_p_proc+0x42 (bytecode 0xd32, opcode 33024)]
+
+- status: seen
+- sessions: 2026-12-18T22-11-27-171Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- map: start
+- steps:
+  - jump to CEDbase.map
+
+## F071 op_obj_pid: obj is NULL [scripts\ziGenGrv.int.map_enter_p_proc+0x48 (bytecode 0xd38, opcode 33024)]
+
+- status: seen
+- sessions: 2026-12-18T22-11-27-171Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- map: start
+- steps:
+  - jump to CEDbase.map
+
+## F072 op_reg_anim_animate_forever: obj is NULL [scripts\Animfrvr.int.map_update_p_proc+0x2a (bytecode 0x932, opcode 33062)]
+
+- status: seen
+- sessions: 2026-12-18T22-11-27-171Z
+- first: 2026-12-18
+- last: 2026-12-18
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- map: start
+- steps:
+  - jump to CEDbase.map

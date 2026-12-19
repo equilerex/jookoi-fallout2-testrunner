@@ -45,7 +45,7 @@ export class TestContext {
     this.isolated = options.isolated === true;
     this.engineAnnounce = options.engineAnnounce === true;
     this.expectedErrors = [...(options.expectedErrors ?? [])];
-    this.fixture = new Fixture(this.driver.ask, this.isolated);
+    this.fixture = new Fixture(this.driver.ask, this.isolated, this.driver.askWithTimeout.bind(this.driver));
     this.expect = new Expectations(() => this.driver.sliceSince(this.activeOffset));
     this.stepTimeoutMs = options.stepTimeoutMs ?? 120_000;
   }

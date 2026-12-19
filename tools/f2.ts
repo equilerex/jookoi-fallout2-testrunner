@@ -32,9 +32,9 @@ const help = `node tools/f2.ts <command>
   wait SECONDS         collect what the game says
   point TILE [--beside yes]  screen point of a hex
   setup FILE.json      items, variables, experience for the character (see USAGE.md)
-  run SPEC.json [--keep yes]   run a test spec, starting the game if needed
+  run SPEC.json              run a test spec, starting the game if needed; leaves the session open
   sweep [--minutes N] [--targets N] [--fight no]  try everything on this map
-  crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--seed N] [--keep yes]
+  crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--seed N]
                        [--stay yes] keep exploring this map until the time limit, without repeating interactions
   status              current CE heartbeat, screen, action and latest telemetry
   sessions [--prune yes] list all active/stale CE sessions (with sessionId, pid, port, gameDir)
@@ -1141,34 +1141,31 @@ async function runSpecFile(request: Request) {
     const gameDir = readSession()?.gameDir;
     if (modDir && gameDir && !isGameOf(gameDir, modDir)) throw new Error(`this spec is for "${spec.profile}" (${modDir}), the running game is ${gameDir}. Stop it or pass another --session.`);
   };
-  try {
-    if (!startedHere) wrongMod();
-    if (startedHere) {
-      const mod = spec.profile && !request.options.profile && !request.options['game-dir'] ? ['--profile', spec.profile] : [];
-      const options = ['map', 'tile', 'elevation', 'character', 'checkpoint'] as const;
-      const passed = ['speed', 'window', 'session', 'profile', 'game-dir', 'engine'].flatMap((name) =>
-        request.options[name] ? [`--${name}`, request.options[name]] : [],
-      );
-      await start(['start', '--label', `spec: ${path.basename(file, '.json')}`, ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...mod, ...passed], true);
-      wrongMod();
-    } else if (spec.start.checkpoint) {
-      await must(command('load', [spec.start.checkpoint]));
-    } else if (spec.start.map) {
-      await must(command('goto', [], { map: spec.start.map, ...(spec.start.tile === undefined ? {} : { tile: String(spec.start.tile) }) }));
-    }
-    if (spec.start.setup) await must(command('setup', [], { json: JSON.stringify(spec.start.setup) }));
-
-    const driver = new GameDriver({ ask: command, recordFile: readSession()?.record, timeoutMs: 120_000 });
-    const report = await runSpec(driver.ask, spec, async (name) => (await driver.ask('evidence', [name])).result.file, path.basename(file, '.json'), file);
-    const written = await command('report', [`${path.basename(file, '.json')}.report.json`], { json: JSON.stringify(report, null, 1) });
-    await command('note', [], { json: JSON.stringify({ result: { test: path.basename(file, '.json'), outcome: report.passed ? 'PASSED' : 'FAILED', ran: report.ran, of: report.of } }) });
-    runnerLog(`test ${report.passed ? 'PASSED' : 'FAILED'}`, `${path.basename(file, '.json')}: ${report.ran} of ${report.of} steps`);
-    console.log(`${report.passed ? 'PASSED' : 'FAILED'} ${spec.name}: ${report.ran} of ${report.of} steps run. Report: ${written.result.file}`);
-    console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
-    if (!report.passed) process.exitCode = 1;
-  } finally {
-    if (startedHere && !request.options.keep) await command('stop', [], { auto: 'yes' }).catch(() => {});
+  if (!startedHere) wrongMod();
+  if (startedHere) {
+    const mod = spec.profile && !request.options.profile && !request.options['game-dir'] ? ['--profile', spec.profile] : [];
+    const options = ['map', 'tile', 'elevation', 'character', 'checkpoint'] as const;
+    const passed = ['speed', 'window', 'session', 'profile', 'game-dir', 'engine'].flatMap((name) =>
+      request.options[name] ? [`--${name}`, request.options[name]] : [],
+    );
+    await start(['start', '--label', `spec: ${path.basename(file, '.json')}`, ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...mod, ...passed], true);
+    wrongMod();
+  } else if (spec.start.checkpoint) {
+    await must(command('load', [spec.start.checkpoint]));
+  } else if (spec.start.map) {
+    await must(command('goto', [], { map: spec.start.map, ...(spec.start.tile === undefined ? {} : { tile: String(spec.start.tile) }) }));
   }
+  if (spec.start.setup) await must(command('setup', [], { json: JSON.stringify(spec.start.setup) }));
+
+  const driver = new GameDriver({ ask: command, recordFile: readSession()?.record, timeoutMs: 120_000 });
+  const report = await runSpec(driver.ask, spec, async (name) => (await driver.ask('evidence', [name])).result.file, path.basename(file, '.json'), file);
+  const written = await command('report', [`${path.basename(file, '.json')}.report.json`], { json: JSON.stringify(report, null, 1) });
+  await command('note', [], { json: JSON.stringify({ result: { test: path.basename(file, '.json'), outcome: report.passed ? 'PASSED' : 'FAILED', ran: report.ran, of: report.of } }) });
+  runnerLog(`test ${report.passed ? 'PASSED' : 'FAILED'}`, `${path.basename(file, '.json')}: ${report.ran} of ${report.of} steps`);
+  console.log(`${report.passed ? 'PASSED' : 'FAILED'} ${spec.name}: ${report.ran} of ${report.of} steps run. Report: ${written.result.file}`);
+  console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
+  console.log(`Game session left running for follow-up tests. Stop it explicitly with: node tools/f2.ts stop${activeSessionId ? ` --session ${activeSessionId}` : ''}`);
+  if (!report.passed) process.exitCode = 1;
 }
 
 async function runSweep(request: Request) {
@@ -1193,17 +1190,11 @@ async function runCrawl(request: Request) {
   for (const name of ['seed', 'minutes', 'maps', 'targets', 'walks']) request.options[name] ??= config[name] === undefined ? undefined : String(config[name]);
   const seed = Number(request.options.seed ?? Date.now() % 100000);
   console.log(`crawl seed ${seed}, modes ${[...modes].join(',')}`);
-  try {
-    const report = await crawl(driver.ask, { minutes: Number(request.options.minutes ?? 10), maps: Number(request.options.maps ?? 3), modes, seed, targets: Number(request.options.targets ?? 30), walks: Number(request.options.walks ?? 8), stay: request.options.stay === 'yes' });
-    const written = await command('report', ['crawl.report.json'], { json: JSON.stringify(report, null, 1) });
-    console.log(`CRAWL ${report.maps.length} map(s), ${report.findings.length} finding(s), ${report.actions.length} actions, ${report.durationSeconds}s, ${report.idleWaits} idle waits${report.stayedToDeadline ? ', stayed to deadline' : ''}. Report: ${written.result.file}`);
-    if (request.options.keep === 'yes') console.log('game left running by request (--keep yes)');
-    console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
-  } finally {
-    if (request.options.keep !== 'yes') {
-      await command('stop', [], { auto: 'yes' }).catch((error) => console.error(`could not stop CE session: ${(error as Error).message}`));
-    }
-  }
+  const report = await crawl(driver.ask, { minutes: Number(request.options.minutes ?? 10), maps: Number(request.options.maps ?? 3), modes, seed, targets: Number(request.options.targets ?? 30), walks: Number(request.options.walks ?? 8), stay: request.options.stay === 'yes' });
+  const written = await command('report', ['crawl.report.json'], { json: JSON.stringify(report, null, 1) });
+  console.log(`CRAWL ${report.maps.length} map(s), ${report.findings.length} finding(s), ${report.actions.length} actions, ${report.durationSeconds}s, ${report.idleWaits} idle waits${report.stayedToDeadline ? ', stayed to deadline' : ''}. Report: ${written.result.file}`);
+  console.log('Game session left running for follow-up tests. Stop it explicitly with node tools/f2.ts stop.');
+  console.log(`\n${render(writeDigest(path.dirname(written.result.file)))}`);
 }
 
 const argv = process.argv.slice(2);

@@ -10,8 +10,9 @@
 // Usage: node tools/probe-fork-suite.ts [--only s1,s2] [--list] [--keep] [--reuse]
 //   --only <stages>  Run only the named comma-separated stages (default: all)
 //   --list           Print available stages and exit
-//   --keep           Keep the game session running afterwards (for fast --reuse iterations)
+//   --keep           Keep the game session running afterwards (default; --close opts out)
 //   --reuse          Attach to an already-running session instead of starting/stopping the game
+//   --close          Explicitly close the game session after the suite
 
 import './profile.ts';
 import fs from 'node:fs';
@@ -49,7 +50,7 @@ if (unknownStages.length > 0) {
   console.error(`Unknown stage(s): ${unknownStages.join(', ')}. Use --list to see valid stages.`);
   process.exit(1);
 }
-const keepOpen = argv.includes('--keep');
+const keepOpen = !argv.includes('--close');
 const reuseSession = argv.includes('--reuse');
 const hasStage = (name: StageName) => selectedStages.has(name);
 
@@ -1061,15 +1062,22 @@ try {
     if (restScreen === 'pipboy') {
       f2('key', '510');
       f2('wait', '2');
-      if (observeNow()?.screen === 'pipboy') f2('key', 'esc');
+      for (let closeTry = 0; closeTry < 3 && observeNow()?.screen === 'pipboy'; closeTry++) {
+        f2('key', 'esc');
+        f2('wait', '1');
+      }
     }
 
     // 1c. Arm Dynamite (PID 51) in active hand via active-hand HUD button -> timer dialog -> 'enter' -> HOOK_EXPLOSIVETIMER (33)
+    // Dynamite is ITEM_TYPE_MISC, so place it in right hand via OBJECT_IN_RIGHT_HAND instead of wield_obj_critter (which checks weapon animations).
     banner('World: HOOK_EXPLOSIVETIMER (33) - arm Dynamite in active hand');
     run(
       'variable dyn;',
       'display_msg("WI screen_wh=" + get_screen_width + "x" + get_screen_height);',
-      'dyn := create_object_sid(51, 0, 0, -1); add_obj_to_inven(dude_obj, dyn); wield_obj_critter(dude_obj, dyn);',
+      'sfall_func2("unwield_slot", dude_obj, 1);',
+      'dyn := create_object_sid(51, 0, 0, -1); add_obj_to_inven(dude_obj, dyn);',
+      'sfall_func2("set_flags", dyn, sfall_func1("get_flags", dyn) bwor 33554432);',
+      'sfall_func0("intface_redraw");',
       'if (critter_inven_obj(dude_obj, 2 - active_hand) != dyn) then toggle_active_hand;',
     );
     const screenWhMatch = readRecord().filter((m) => m?.type === 'monitor').map((m) => String(m.text ?? '')).join('\n').match(/WI screen_wh=(\d+)x(\d+)/);
@@ -1080,15 +1088,15 @@ try {
     f2('click', String(activeHandX), String(activeHandY));
     f2('wait', '1');
     f2('key', 'enter');
+    // Armed dynamite drops to the player's tile (USE_ITEM_RESULT_DROP) or stays in inventory;
+    // move the player 8 tiles away (and drop any in-inventory copy first) so it detonates harmlessly.
+    run(
+      'variable d;',
+      'd := obj_carrying_pid_obj(dude_obj, 206);',
+      'if (d) then begin rm_obj_from_inven(dude_obj, d); move_to(d, tile_num(dude_obj), elevation(dude_obj)); end',
+      'move_to(dude_obj, tile_num_in_direction(tile_num(dude_obj), 0, 8), elevation(dude_obj));',
+    );
     f2('wait', '1');
-    // Step away 3 tiles after arming, then clean up armed/unarmed dynamite before leaving
-    const dynPt = jsonLines(f2('point', String(playerTile + 3))).find((l) => typeof l.x === 'number');
-    if (dynPt) {
-      if ((observeNow()?.player?.cursor ?? 0) !== 0) f2('key', 'm');
-      f2('click', String(dynPt.x), String(dynPt.y));
-      f2('wait', '1');
-    }
-    run('variable d; d := obj_carrying_pid_obj(dude_obj, 51); if (d) then destroy_object(d); d := obj_carrying_pid_obj(dude_obj, 206); if (d) then destroy_object(d);');
 
     // 2. Skilldex First Aid on self -> triggers HOOK_USESKILL (21), HOOK_USESKILLON (35), HOOK_ROLLCHECK skill event
     banner('World: HOOK_USESKILL/ON & ROLLCHECK - Skilldex First Aid');
@@ -1295,7 +1303,7 @@ try {
   console.error(err?.message ?? String(err));
   process.exitCode = 1;
 } finally {
-  if (!keepOpen && !reuseSession) {
+  if (!keepOpen) {
     stop();
     for (const file of tempFiles) fs.rmSync(file, { force: true });
     if (hadDdraw && originalDdraw) fs.writeFileSync(ddrawPath, originalDdraw);

@@ -11,12 +11,14 @@
  *   node tools/probe-combat-matrix.ts --full              # all catalog weapons x all catalog critters
  *   node tools/probe-combat-matrix.ts --weapons 11,12 --critters 10,75 --accuracy low
  *   node tools/probe-combat-matrix.ts --accuracy high --timeout 8 --viewer yes
+ *   node tools/probe-combat-matrix.ts --session matrix --reuse --weapons 11
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GameDriver, ManualTakeoverError } from './driver.ts';
+import { ManualTakeoverError } from './driver.ts';
+import { createContext, type TestContext } from './harness.ts';
 import type { Answer } from './play.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -70,6 +72,7 @@ const viewer = opts.viewer ?? 'no';
 const accuracyMode = (opts.accuracy ?? 'both') as 'low' | 'high' | 'both';
 const timeoutSec = Math.max(3, Number(opts.timeout ?? '8'));
 const isFull = flags.has('full');
+const reuseSession = flags.has('reuse') || opts.reuse === 'yes';
 const limit = opts.limit ? Math.max(1, Number(opts.limit)) : Infinity;
 
 const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8')) as {
@@ -97,7 +100,7 @@ const accuracyPasses: Array<'low' | 'high'> = accuracyMode === 'both' ? ['high',
 
 const sessionFile = path.join(root, `.f2-session-id-${sessionId}.json`);
 let session: { port: number; token: string; record: string; gameDir: string } | null = null;
-let driver: GameDriver;
+let context: TestContext;
 
 function f2Cli(...args: string[]) {
   return execFileSync(process.execPath, [path.join(root, 'tools/f2.ts'), ...args], {
@@ -110,7 +113,7 @@ function f2Cli(...args: string[]) {
 
 function loadSession() {
   session = JSON.parse(fs.readFileSync(sessionFile, 'utf8'));
-  driver = new GameDriver({ ask: matrixAsk, askWithTimeout: matrixRequest, recordFile: session!.record, timeoutMs: timeoutSec * 1000 });
+  context = createContext({ ask: matrixAsk, askWithTimeout: matrixRequest, recordFile: session!.record, timeoutMs: timeoutSec * 1000, stepTimeoutMs: timeoutSec * 1000, isolated: true });
   return session!;
 }
 
@@ -132,13 +135,13 @@ const matrixAsk = (command: string, args: (string | number)[] = [], options: Rec
 
 async function rpc(command: string, args: string[] = [], options: Record<string, string> = {}, timeoutMs = timeoutSec * 1000) {
   if (!session) throw new Error('no active session');
-  const answer = await driver.askWithTimeout(command, args, options, timeoutMs);
+  const answer = await context.driver.askWithTimeout(command, args, options, timeoutMs);
   if (!answer.ok) throw new Error(answer.error ?? `command ${command} failed`);
   return answer.result;
 }
 
 async function runSsl(scriptLines: string[], timeoutMs = timeoutSec * 1000) {
-  return rpc('setup', [], { json: JSON.stringify({ script: scriptLines }) }, timeoutMs);
+  return context.fixture.runScript(scriptLines, timeoutMs);
 }
 
 function readRecordLines(): any[] {
@@ -152,13 +155,7 @@ function readRecordLines(): any[] {
     .filter(Boolean);
 }
 
-function stopSession() {
-  try { f2Cli('stop', '--session', sessionId, '--force', 'yes'); } catch { /* already stopped */ }
-  session = null;
-}
-
 async function startFreshSession() {
-  stopSession();
   f2Cli('start', '--profile', profile, '--session', sessionId, '--speed', '1000', '--map', 'DESERT2.MAP', '--viewer', viewer, '--label', `matrix:${sessionId}`);
   loadSession();
   // Equip Power Armor (PID 3) so every weapon class has valid FRMs, and place a blocking scenery backstop behind target tile.
@@ -175,34 +172,6 @@ async function startFreshSession() {
   ], 15_000);
 }
 
-async function setAccuracyProfile(mode: 'low' | 'high') {
-  if (mode === 'high') {
-    await runSsl([
-      'set_critter_stat(dude_obj, 1, 10);', // PE
-      'set_critter_stat(dude_obj, 5, 10);', // AG
-      'set_critter_stat(dude_obj, 6, 10);', // LK
-      'critter_mod_skill(dude_obj, 0, 200);', // Small Guns
-      'critter_mod_skill(dude_obj, 1, 200);', // Big Guns
-      'critter_mod_skill(dude_obj, 2, 200);', // Energy
-      'critter_mod_skill(dude_obj, 3, 200);', // Unarmed
-      'critter_mod_skill(dude_obj, 4, 200);', // Melee
-      'critter_mod_skill(dude_obj, 5, 200);', // Throwing
-    ], 10_000);
-  } else {
-    await runSsl([
-      'set_critter_stat(dude_obj, 1, 1);',
-      'set_critter_stat(dude_obj, 5, 10);',
-      'set_critter_stat(dude_obj, 6, 1);',
-      'critter_mod_skill(dude_obj, 0, -300);',
-      'critter_mod_skill(dude_obj, 1, -300);',
-      'critter_mod_skill(dude_obj, 2, -300);',
-      'critter_mod_skill(dude_obj, 3, -300);',
-      'critter_mod_skill(dude_obj, 4, -300);',
-      'critter_mod_skill(dude_obj, 5, -300);',
-    ], 10_000);
-  }
-}
-
 async function querySecondaryModes(weapons: CatalogItem[]): Promise<Map<number, number>> {
   const before = readRecordLines().length;
   await runSsl(weapons.map((w) => `display_msg("MX_MODE ${w.pid} " + ((get_proto_data(${w.pid}, 24) bwand 240) / 16));`), 15_000);
@@ -217,7 +186,14 @@ async function querySecondaryModes(weapons: CatalogItem[]): Promise<Map<number, 
 
 async function main() {
   console.log(`Combat matrix: ${chosenWeapons.length} weapons x ${chosenCritters.length} critters x [${accuracyPasses.join(', ')}] (watchdog=${timeoutSec}s)`);
-  await startFreshSession();
+  if (reuseSession) {
+    if (!fs.existsSync(sessionFile)) throw new Error(`cannot reuse session ${sessionId}: ${path.basename(sessionFile)} was not found`);
+    loadSession();
+    await rpc('status');
+    console.log(`Reusing active game session ${sessionId}; no new game instance will be started.`);
+  } else {
+    await startFreshSession();
+  }
   const mode2ByPid = await querySecondaryModes(chosenWeapons);
 
   const pairs: Array<{ weapon: CatalogItem; mode: 'primary' | 'secondary'; critter: CatalogCritter; accuracy: 'low' | 'high' }> = [];
@@ -238,30 +214,26 @@ async function main() {
   const results: ShotResult[] = [];
   let activeAccuracy: 'low' | 'high' | null = null;
   let lastWeaponPid = -1;
-  let needsRestart = false;
 
   for (let i = 0; i < plan.length; i++) {
     const { weapon, mode, critter, accuracy } = plan[i];
     const started = Date.now();
     const label = `[${i + 1}/${plan.length}] ${weapon.name} (${weapon.pid}, ${mode}) vs ${critter.name} (proto ${critter.proto}) [${accuracy}]`;
     try {
-      if (needsRestart) {
-        await startFreshSession();
-        activeAccuracy = null;
-        lastWeaponPid = -1;
-        needsRestart = false;
-      }
+      await context.step(label, async (ctx) => {
       if (activeAccuracy !== accuracy) {
-        await setAccuracyProfile(accuracy);
+        const target = accuracy === 'high' ? 200 : 1;
+        const perception = accuracy === 'high' ? 10 : 1;
+        const statDelta = (stat: number, value: number) => `set_critter_stat(dude_obj, ${stat}, ${value} - get_critter_stat(dude_obj, ${stat}));`;
+        const skills = [0, 1, 2, 3, 4, 5].map((id) => `critter_mod_skill(dude_obj, ${id}, ${target} - has_skill(dude_obj, ${id}));`);
+        await ctx.fixture.runScript([statDelta(1, perception), statDelta(5, 10), statDelta(6, perception), ...skills], 10_000);
         activeAccuracy = accuracy;
       }
 
       const isMelee = (weapon.tags ?? []).includes('melee') && !(weapon.tags ?? []).includes('throwing');
       const dist = isMelee ? 1 : 4;
       const critterPid = 16777216 + critter.proto;
-      const before = readRecordLines().length;
-
-      await runSsl([
+      await ctx.fixture.runScript([
         'variable gun; variable foe; variable tgtTile;',
         `gun := obj_carrying_pid_obj(dude_obj, ${weapon.pid});`,
         `if (gun == 0) then begin gun := create_object_sid(${weapon.pid}, 0, 0, -1); add_obj_to_inven(dude_obj, gun); end`,
@@ -287,53 +259,43 @@ async function main() {
 
       // Switch to secondary mode if needed (wielding a new weapon resets to primary).
       if (mode === 'secondary' && lastWeaponPid === weapon.pid) {
-        await rpc('key', ['n']);
+        await ctx.player.send('key', ['n']);
       }
       lastWeaponPid = weapon.pid;
 
       // Ensure attack cursor (cursor === 2) and click target.
-      let view = await rpc('observe');
+      let view = await ctx.player.observe();
       for (let k = 0; k < 4 && view?.player?.cursor !== 2; k++) {
-        await rpc('key', ['m']);
-        view = await rpc('observe');
+        await ctx.player.send('key', ['m']);
+        view = await ctx.player.observe();
       }
       const target = (view?.objects ?? []).find((o: any) => o.kind === 'critter' && o.pid === critterPid)
         ?? (view?.objects ?? []).find((o: any) => o.kind === 'critter');
-      if (!target?.at) {
-        results.push({ weaponPid: weapon.pid, weaponName: weapon.name, mode, critterProto: critter.proto, critterName: critter.name, accuracy, status: 'error', ms: Date.now() - started, detail: 'target not visible on screen' });
-        console.log(`ERR  ${label} — target not visible`);
-        continue;
-      }
+      if (!target?.at) throw new Error('target not visible on screen');
 
-      await rpc('click', [String(target.at[0]), String(target.at[1])]);
+      await ctx.player.send('click', [String(target.at[0]), String(target.at[1])]);
 
       // Despawn this target so corpses/critters don't pile up on the tile.
-      await runSsl([
+      await ctx.fixture.runScript([
         'variable c;',
         `c := tile_contains_pid_obj(${target.tile}, elevation(dude_obj), ${critterPid});`,
         'if (c != 0) then destroy_object(c);',
         'set_critter_current_ap(dude_obj, 99);',
       ]);
-
-      const shotLogs = readRecordLines().slice(before);
-      const animFail = shotLogs.some((r) => String(r?.received?.text ?? '').includes('Something went wrong with a ranged attack sequence'));
+      ctx.expect.noAnimFailures();
+      });
       const ms = Date.now() - started;
-      if (animFail) {
-        results.push({ weaponPid: weapon.pid, weaponName: weapon.name, mode, critterProto: critter.proto, critterName: critter.name, accuracy, status: 'anim_fail', ms, detail: 'ranged attack sequence failed' });
-        console.log(`FAIL ${label} (${ms}ms) — ranged attack sequence failed`);
-      } else {
-        results.push({ weaponPid: weapon.pid, weaponName: weapon.name, mode, critterProto: critter.proto, critterName: critter.name, accuracy, status: 'pass', ms });
-        console.log(`PASS ${label} (${ms}ms)`);
-      }
+      results.push({ weaponPid: weapon.pid, weaponName: weapon.name, mode, critterProto: critter.proto, critterName: critter.name, accuracy, status: 'pass', ms });
+      console.log(`PASS ${label} (${ms}ms)`);
     } catch (err: any) {
       if (err instanceof ManualTakeoverError) throw err;
       const ms = Date.now() - started;
       const msg = String(err?.message ?? err);
-      const isHang = err?.name === 'AbortError' || /watchdog|timeout|timed out|abort/i.test(msg);
-      const status = isHang ? 'hang' : /ECONNREFUSED|fetch failed|socket/i.test(msg) ? 'crash' : 'error';
+      const isHang = err?.status === 'hang' || err?.name === 'AbortError' || /watchdog|timeout|timed out|abort/i.test(msg);
+      const status = err?.status ?? (isHang ? 'hang' : /crash|ECONNREFUSED|fetch failed|socket/i.test(msg) ? 'crash' : /ranged attack animation failure/i.test(msg) ? 'anim_fail' : 'error');
       results.push({ weaponPid: weapon.pid, weaponName: weapon.name, mode, critterProto: critter.proto, critterName: critter.name, accuracy, status, ms, detail: msg });
       console.log(`${status.toUpperCase().padEnd(4)} ${label} (${ms}ms) — ${msg}`);
-      needsRestart = true;
+      if (status === 'crash' || status === 'hang') break;
     }
   }
 
@@ -347,16 +309,16 @@ async function main() {
     crash: results.filter((r) => r.status === 'crash').length,
     error: results.filter((r) => r.status === 'error').length,
   };
-  fs.writeFileSync(reportFile, `${JSON.stringify({ counts, results }, null, 2)}\n`);
-  stopSession();
+  fs.writeFileSync(reportFile, `${JSON.stringify({ suite: { id: 'combat-matrix', universal: true, profile, sessionId }, counts, results }, null, 2)}\n`);
 
   console.log(`\nSummary: ${counts.pass}/${counts.total} passed (hang=${counts.hang}, anim_fail=${counts.anim_fail}, crash=${counts.crash}, error=${counts.error})`);
   console.log(`Report: ${reportFile}`);
-  if (counts.hang + counts.anim_fail + counts.crash > 0) process.exit(1);
+  console.log(`Game session ${sessionId} left running. Continue with --session ${sessionId} --reuse, or stop it explicitly with node tools/f2.ts stop --session ${sessionId}.`);
+  if (counts.total !== counts.pass) process.exit(1);
 }
 
 main().catch((err) => {
   console.error(err);
   if (err instanceof ManualTakeoverError) process.exitCode = err.exitCode;
-  else { stopSession(); process.exitCode = 1; }
+  else process.exitCode = 1;
 });
