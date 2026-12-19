@@ -6,15 +6,17 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { adaptGraph } from './route/adapter.ts';
 import { recordIndexAndRunFindings, runAutoRegression } from './route/auto.ts';
-import { launchLiveCeSession, type TcpCeSession } from './route/ce-control.ts';
+import type { TcpCeSession } from './route/ce-control.ts';
 import { renderExplanation } from './route/explain.ts';
 import { indexObjectives } from './route/objectives.ts';
 import { formatPredicate } from './route/predicate.ts';
 import { exportReplaySpec } from './route/proof.ts';
 import { searchRoutes } from './route/search.ts';
+import { attachRunnerSession, type AttachedRunnerSession } from './route/session-adapter.ts';
 import {
   validateRequest,
   validateWorkspaceIndex,
@@ -206,12 +208,16 @@ export async function cmdAuto(args: string[]): Promise<void> {
   const graphPath = getOption(args, '--graph');
   const workDir = getOption(args, '--work');
   if (!graphPath || !workDir) {
-    throw new Error('usage: node tools/route.ts auto --graph <graph.json> [--mod <mod-dir>] [--profile <name>] --work <work-dir> [--request <request.json>] [--tokens <n>] [--json]');
+    throw new Error('usage: node tools/route.ts auto --graph <graph.json> [--mod <mod-dir>] --work <work-dir> [--request <request.json>] [--tokens <n>] [--live --session <id> [--profile <name>]] [--json]');
   }
   const modPath = getOption(args, '--mod');
-  const gameDir = getOption(args, '--game-dir') ?? modPath;
   const live = args.includes('--live');
-  const profile = getOption(args, '--profile') ?? (live ? 'live' : 'offline');
+  const requestedProfile = getOption(args, '--profile');
+  const sessionId = getOption(args, '--session');
+  if (live && !sessionId) throw new Error('--live requires --session <id>; attach never starts a game. Use f2.ts start explicitly before route auto.');
+  if (!live && sessionId) throw new Error('--session is only valid with --live');
+  if (live && getOption(args, '--game-dir')) throw new Error('--game-dir cannot select a live route session; use its named --session descriptor');
+  const profile = requestedProfile ?? (live ? 'attached-session' : 'offline');
   const requestPath = getOption(args, '--request');
   const findingsFile = getOption(args, '--findings');
   const tokensRaw = getOption(args, '--tokens');
@@ -220,45 +226,121 @@ export async function cmdAuto(args: string[]): Promise<void> {
   let request: RouteRequest | undefined;
   if (requestPath) {
     request = JSON.parse(fs.readFileSync(path.resolve(requestPath), 'utf8')) as RouteRequest;
+    const issues = validateRequest(request);
+    if (issues.length) throw new Error(`invalid request: ${issues.map((issue) => `${issue.path}: ${issue.message}`).join('; ')}`);
   }
 
+  let attached: AttachedRunnerSession | undefined;
   let liveCe: TcpCeSession | undefined;
   if (live) {
-    if (!gameDir) throw new Error('--live requires --game-dir <dir> or --mod <dir>');
-    liveCe = await launchLiveCeSession({ gameDir });
+    attached = await attachRunnerSession({ sessionId: sessionId!, profile: requestedProfile });
+    liveCe = attached.session;
   }
 
+  const startedAt = Date.now();
+  const attemptId = live ? `att_${new Date().toISOString().replaceAll(/[-:.TZ]/g, '')}_${randomUUID().slice(0, 8)}` : undefined;
+  const resolvedWork = path.resolve(workDir);
+  let report: Awaited<ReturnType<typeof runAutoRegression>>['report'] | undefined;
+  let autoResult: Awaited<ReturnType<typeof runAutoRegression>> | undefined;
+  let failure: unknown;
   try {
-    const { report } = await runAutoRegression({
+    autoResult = await runAutoRegression({
       graphPath,
       modPath,
       workDir,
-      profile,
+      profile: attached?.descriptor.profile ?? profile,
       request,
       tokenBudget,
       ...(liveCe ? { ce: liveCe } : {}),
+      ...(live ? { skipReplay: true } : {}),
       ...(findingsFile ? { findingsFile: path.resolve(findingsFile) } : {}),
     });
-
-    if (args.includes('--json')) {
-      console.log(JSON.stringify(report, null, 2));
-    } else {
-      const m = report.metrics;
-      console.log(
-        `auto ${report.status} (profile=${report.profile}, goal=${report.goalId}): time=${m.elapsedMs}ms expansions=${m.expansions} probes=${m.probes} repairs=${m.repairs} checkpointReused=${m.checkpointReused} replaySuccess=${m.replaySuccess} dossier=~${m.dossierTokens}/${m.dossierBudget} tokens`,
-      );
-    }
+    report = autoResult.report;
+  } catch (error) {
+    failure = error;
   } finally {
-    await liveCe?.close();
+    attached?.detach();
+  }
+
+  let records: any[] = [];
+  let recordOffsetEnd: number | undefined;
+  if (attached) {
+    const read = attached.readRecordsSince(attached.recordOffset);
+    records = read.records;
+    recordOffsetEnd = read.nextOffset;
+  }
+  if (attemptId && attached) {
+    const dir = path.join(resolvedWork, 'attempts');
+    fs.mkdirSync(dir, { recursive: true });
+    const liveResult = autoResult?.liveResult;
+    const actionIds = [...new Set((liveResult?.proofs ?? []).map((proof) => proof.actionId))];
+    const actionDetails = actionIds.map((id) => autoResult!.index.actions.find((action) => action.id === id)).filter(Boolean);
+    const targetIds = [...new Set(actionDetails.map((action) => action!.targetSelector))];
+    const detailData = {
+      actions: actionDetails.map((action) => ({
+        action,
+        proofs: liveResult?.proofs.filter((proof) => proof.actionId === action!.id) ?? [],
+      })),
+      targets: targetIds.map((id) => ({ id, owner: autoResult!.index.owners[id], actions: actionDetails.filter((action) => action!.targetSelector === id) })),
+      goal: autoResult?.index.goals.find((goal) => goal.id === report?.goalId),
+    };
+    const attemptEvidence = records.filter((row) => row.received?.type === 'event' || row.received?.type === 'action-done' || row.received?.type === 'dialog')
+      .map((row, index) => ({ evidenceId: `${attemptId}:evidence:${index + 1}`, record: row }));
+    const attempt = {
+      id: attemptId,
+      sessionId: attached.descriptor.sessionId,
+      profile: attached.descriptor.profile ?? 'unlabeled',
+      purpose: 'ai-investigation',
+      stateOrigin: 'continuous-session',
+      startedAt: new Date(startedAt).toISOString(),
+      elapsedMs: Date.now() - startedAt,
+      recordOffsetStart: attached.recordOffset,
+      recordOffsetEnd,
+      status: report?.status ?? (attached.takenOver ? 'interrupted' : 'failed'),
+      goalId: report?.goalId,
+      goalPredicate: report?.goalPredicate,
+      stopReason: report?.stopReason ?? (failure instanceof Error ? failure.message : String(failure ?? 'unknown')),
+      details: { graph: `${attemptId}.details.json`, evidence: `${attemptId}.evidence.json` },
+      evidence: attemptEvidence.map(({ evidenceId, record }) => ({
+        evidenceId,
+        type: record.received.type,
+        name: record.received.name,
+        summary: String(record.received.text ?? record.received.reason ?? '').slice(0, 100),
+      })),
+      relaunches: 0,
+    };
+    const attemptFile = path.join(dir, `${attemptId}.json`);
+    fs.writeFileSync(attemptFile, `${JSON.stringify(attempt, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, `${attemptId}.evidence.json`), `${JSON.stringify(attemptEvidence, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, `${attemptId}.details.json`), `${JSON.stringify(detailData, null, 2)}\n`);
+    if (attached.takenOver) {
+      console.error(`interrupted: manual takeover; session left running. Attempt: ${attemptId}`);
+      process.exitCode = 75;
+      return;
+    }
+    if (failure) throw failure;
+    if (args.includes('--json')) console.log(JSON.stringify({ ...report, attemptId, attemptPath: attemptFile }, null, 2));
+    else {
+      const m = report!.metrics;
+      console.log(`auto ${report!.status} (session=${attached.descriptor.sessionId}, goal=${report!.goalId}): time=${m.elapsedMs}ms expansions=${m.expansions} probes=${m.probes} repairs=${m.repairs} relaunches=0 attempt=${attemptId}`);
+    }
+    return;
+  }
+
+  if (failure) throw failure;
+  if (args.includes('--json')) console.log(JSON.stringify(report, null, 2));
+  else {
+    const m = report!.metrics;
+    console.log(`auto ${report!.status} (profile=${report!.profile}, goal=${report!.goalId}): time=${m.elapsedMs}ms expansions=${m.expansions} probes=${m.probes} repairs=${m.repairs} checkpointReused=${m.checkpointReused} replaySuccess=${m.replaySuccess} dossier=~${m.dossierTokens}/${m.dossierBudget} tokens`);
   }
 }
 
-export function cmdReplay(args: string[]): void {
+export function cmdExport(args: string[]): void {
   const workDir = getOption(args, '--work');
   const candidateId = getOption(args, '--candidate') ?? 'cand:1';
   const profile = getOption(args, '--profile') ?? 'offline';
   if (!workDir) {
-    throw new Error('usage: node tools/route.ts replay --work <work-dir> [--candidate <id>] [--profile <name>] [--out <spec.json>]');
+    throw new Error('usage: node tools/route.ts export --work <work-dir> [--candidate <id>] [--profile <name>] [--out <spec.json>]');
   }
 
   const resolvedWork = path.resolve(workDir);
@@ -267,7 +349,7 @@ export function cmdReplay(args: string[]): void {
 
   if (fs.existsSync(existingReplay) && !getOption(args, '--candidate')) {
     const spec = JSON.parse(fs.readFileSync(existingReplay, 'utf8'));
-    console.log(`replay spec ready (${spec.steps.length} steps, profile=${profile}): ${existingReplay}`);
+    console.log(`route spec ready (${spec.steps.length} steps, profile=${profile}): ${existingReplay}`);
     return;
   }
   if (!fs.existsSync(searchPath)) {
@@ -291,7 +373,141 @@ export function cmdReplay(args: string[]): void {
   const spec = exportReplaySpec(`replay-${cand.id}`, exportable);
   const outPath = getOption(args, '--out') ?? path.join(resolvedWork, 'replay-spec.json');
   fs.writeFileSync(path.resolve(outPath), `${JSON.stringify(spec, null, 2)}\n`);
-  console.log(`exported replay spec (${spec.steps.length} steps, profile=${profile}) -> ${path.resolve(outPath)}`);
+  console.log(`exported route spec (${spec.steps.length} steps, profile=${profile}) -> ${path.resolve(outPath)}`);
+}
+
+export function cmdAttempt(args: string[]): void {
+  const workDir = getOption(args, '--work');
+  const attemptId = getOption(args, '--id');
+  if (!workDir || !attemptId || !/^att_[\w-]+$/.test(attemptId)) throw new Error('usage: node tools/route.ts attempt --work <work-dir> --id <attempt-id>');
+  const file = path.join(path.resolve(workDir), 'attempts', `${attemptId}.json`);
+  if (!fs.existsSync(file)) throw new Error(`attempt not found: ${attemptId}`);
+  const attempt = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const actionId = getOption(args, '--action');
+  const targetId = getOption(args, '--target');
+  const goalId = getOption(args, '--goal');
+  const evidenceId = getOption(args, '--evidence');
+  if ([actionId, targetId, goalId, evidenceId].filter(Boolean).length > 1) throw new Error('choose one of --action, --target, --goal or --evidence');
+  if (actionId || targetId || goalId || evidenceId) {
+    const detailsPath = path.join(path.dirname(file), attempt.details?.graph ?? `${attemptId}.details.json`);
+    const graphDetails = fs.existsSync(detailsPath) ? JSON.parse(fs.readFileSync(detailsPath, 'utf8')) : {};
+    let detail: any;
+    if (actionId) {
+      if (attempt.action?.id === actionId) {
+        console.log(JSON.stringify({ attemptId, detail: attempt.action }, null, 2));
+        return;
+      }
+      detail = graphDetails.actions?.find((row: any) => row.action.id === actionId);
+    } else if (targetId) {
+      detail = graphDetails.targets?.find((row: any) => row.id === targetId);
+    } else if (goalId) {
+      detail = graphDetails.goal?.id === goalId ? graphDetails.goal : undefined;
+    } else {
+      const evidencePath = path.join(path.dirname(file), attempt.details?.evidence ?? `${attemptId}.evidence.json`);
+      const evidence = fs.existsSync(evidencePath) ? JSON.parse(fs.readFileSync(evidencePath, 'utf8')) : [];
+      detail = evidence.find((row: any) => row.evidenceId === evidenceId || row.record?.received?.id === evidenceId);
+    }
+    if (!detail) throw new Error(`no attempt detail found for the requested ID`);
+    console.log(JSON.stringify({ attemptId, detail }, null, 2));
+    return;
+  }
+  process.stdout.write(JSON.stringify(attempt, null, 2) + '\n');
+}
+
+export async function cmdInspect(args: string[]): Promise<void> {
+  const sessionId = getOption(args, '--session');
+  if (!sessionId) throw new Error('usage: node tools/route.ts inspect --session <id> [--profile <name>] [--json]');
+  const attached = await attachRunnerSession({ sessionId, profile: getOption(args, '--profile') });
+  try {
+    const data = await attached.inspect();
+    const result = {
+      sessionId: attached.descriptor.sessionId,
+      profile: attached.descriptor.profile ?? 'unlabeled',
+      pid: attached.descriptor.pid,
+      status: data.status.status,
+      screen: data.status.screen,
+      heartbeatAgeMs: data.status.heartbeatAgeMs,
+      map: data.observation.map,
+      player: data.observation.player,
+      targets: (data.actions.targets ?? []).slice(0, 40).map((target: any) => ({
+        id: target.id, name: target.name, kind: target.kind, tile: target.tile, sid: target.sid,
+      })),
+      targetCount: data.actions.targets?.length ?? 0,
+    };
+    if (args.includes('--json')) console.log(JSON.stringify(result, null, 2));
+    else console.log(`session ${result.sessionId} (${result.profile}) ${result.status}, screen=${result.screen}, map=${result.map ?? 'unknown'}, targets=${result.targetCount}`);
+  } finally { attached.detach(); }
+}
+
+export async function cmdAct(args: string[]): Promise<void> {
+  const sessionId = getOption(args, '--session');
+  const workDir = getOption(args, '--work');
+  const verb = getOption(args, '--verb');
+  const profile = getOption(args, '--profile');
+  if (!sessionId || !workDir || !verb) throw new Error('usage: node tools/route.ts act --session <id> --verb <verb> --work <work-dir> [--profile <name>] [--option N|--code N]');
+  if (getOption(args, '--option') && getOption(args, '--code')) throw new Error('choose either --option or --code');
+  const option = getOption(args, '--option');
+  const code = getOption(args, '--code');
+  if ([option, code].some((value) => value !== undefined && !Number.isInteger(Number(value)))) throw new Error('--option and --code must be integers');
+  const attached = await attachRunnerSession({ sessionId, profile });
+  const startedAt = Date.now();
+  const attemptId = `att_${new Date().toISOString().replaceAll(/[-:.TZ]/g, '')}_${randomUUID().slice(0, 8)}`;
+  const initialOffset = attached.recordOffset;
+  let actionResult: any;
+  let readback: any;
+  let failure: unknown;
+  try {
+    const before = await attached.session.listActions(200);
+    if (!before.ok) throw new Error(`cannot inspect named session before action (screen=${before.screen})`);
+    actionResult = await attached.session.performAction({
+      verb,
+      ...(option === undefined ? {} : { option: Number(option) }),
+      ...(code === undefined ? {} : { code: Number(code) }),
+      expectedRevision: before.revision,
+    });
+    readback = await attached.inspect();
+  } catch (error) { failure = error; }
+  const records = attached.readRecordsSince(initialOffset);
+  const attemptEvidence = records.records.filter((row: any) => row.received?.type === 'event' || row.received?.type === 'action-done' || row.received?.type === 'dialog')
+    .map((row: any, index: number) => ({ evidenceId: `${attemptId}:evidence:${index + 1}`, record: row }));
+  const attempt = {
+    id: attemptId,
+    sessionId: attached.descriptor.sessionId,
+    profile: attached.descriptor.profile ?? 'unlabeled',
+    purpose: 'ai-investigation',
+    stateOrigin: 'continuous-session',
+    startedAt: new Date(startedAt).toISOString(),
+    elapsedMs: Date.now() - startedAt,
+    recordOffsetStart: initialOffset,
+    recordOffsetEnd: records.nextOffset,
+    action: { id: `${attemptId}:action:1`, verb, option: option === undefined ? undefined : Number(option), code: code === undefined ? undefined : Number(code), result: actionResult },
+    readback: readback ? {
+      status: readback.status.status, screen: readback.status.screen,
+      map: readback.observation.map, player: readback.observation.player,
+    } : undefined,
+    status: attached.takenOver ? 'interrupted' : failure ? 'failed' : actionResult?.ok && actionResult?.accepted !== false ? 'observed' : 'refused',
+    stopReason: failure instanceof Error ? failure.message : undefined,
+    details: { evidence: `${attemptId}.evidence.json` },
+    evidence: attemptEvidence.map(({ evidenceId, record }) => ({
+      evidenceId,
+      type: record.received.type,
+      name: record.received.name,
+      summary: String(record.received.text ?? record.received.reason ?? '').slice(0, 100),
+    })),
+    relaunches: 0,
+  };
+  attached.detach();
+  const dir = path.join(path.resolve(workDir), 'attempts');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${attemptId}.json`), `${JSON.stringify(attempt, null, 2)}\n`);
+  fs.writeFileSync(path.join(dir, `${attemptId}.evidence.json`), `${JSON.stringify(attemptEvidence, null, 2)}\n`);
+  if (attached.takenOver) {
+    console.error(`interrupted: manual takeover; session left running. Attempt: ${attemptId}`);
+    process.exitCode = 75;
+    return;
+  }
+  if (failure) throw failure;
+  console.log(JSON.stringify(attempt, null, 2));
 }
 
 export async function runCli(argv: string[]): Promise<void> {
@@ -304,7 +520,11 @@ export async function runCli(argv: string[]): Promise<void> {
       '  search  --work <work-dir> [--request <request.json>] [--goal <id>] [--top <n>] [--json]',
       '  explain --work <work-dir> [--goal <id>] [--candidate <id>] [--expand <id>] [--tokens <n>]',
       '  auto    --graph <graph.json> [--mod <mod-dir>] [--profile <name>] --work <work-dir> [--request <request.json>] [--json]',
-      '  replay  --work <work-dir> [--candidate <id>] [--profile <name>] [--out <spec.json>]',
+      '  auto    ... --live --session <id> [--profile <name>]  attach and run one attempt; never launches or resets',
+      '  inspect --session <id> [--profile <name>] [--json]  read current status, map and targets',
+      '  act     --session <id> --verb <verb> --work <work-dir> [--option N|--code N]  act and read back',
+      '  export  --work <work-dir> [--candidate <id>] [--profile <name>] [--out <spec.json>]',
+      '  attempt --work <work-dir> --id <attempt-id> [--action <id>|--target <id>|--goal <id>|--evidence <id>]',
     ].join('\n'));
     return;
   }
@@ -313,7 +533,11 @@ export async function runCli(argv: string[]): Promise<void> {
   else if (command === 'search') cmdSearch(rest);
   else if (command === 'explain') cmdExplain(rest);
   else if (command === 'auto') await cmdAuto(rest);
-  else if (command === 'replay') cmdReplay(rest);
+  else if (command === 'export') cmdExport(rest);
+  else if (command === 'attempt') cmdAttempt(rest);
+  else if (command === 'inspect') await cmdInspect(rest);
+  else if (command === 'act') await cmdAct(rest);
+  else if (command === 'replay') throw new Error('"replay" was a route-spec export alias; use "export". Live route execution is "auto --live --session <id>".');
   else throw new Error(`unknown command "${command}" (expected: index, goals, search, explain, auto, replay)`);
 }
 

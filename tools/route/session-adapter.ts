@@ -1,0 +1,189 @@
+// Named-session adapter: routes protocol commands through the existing f2 runner endpoint.
+import fs from 'node:fs';
+import path from 'node:path';
+import { TcpCeSession, type CeTransportSocket } from './ce-control.ts';
+
+export interface RunnerSessionDescriptor {
+  sessionId: string;
+  pid: number;
+  port: number;
+  token: string;
+  status: string;
+  gameDir: string;
+  record: string;
+  profile?: string;
+}
+
+const responseTypes: Record<string, string> = {
+  hello: 'hello', get_gvar: 'gvar', get_mvar: 'mvar', get_stat: 'stat', get_skill: 'skill', get_perk: 'perk',
+  read_state: 'state', state_delta: 'state_delta', trace_branch: 'trace_branch', list_actions: 'actions',
+  path_query: 'path', perform_action: 'action_result', center: 'center', click: 'action-done',
+};
+
+class RunnerControlSocket implements CeTransportSocket {
+  private readonly listeners = new Map<string, Array<(...args: any[]) => void>>();
+  private queue = Promise.resolve();
+  private closed = false;
+  takenOver = false;
+  failureError?: string;
+  private readonly descriptor: RunnerSessionDescriptor;
+
+  constructor(descriptor: RunnerSessionDescriptor) { this.descriptor = descriptor; }
+
+  on(event: 'data' | 'close' | 'error', listener: (...args: any[]) => void): this {
+    this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
+    return this;
+  }
+
+  private emit(event: string, value?: any) {
+    for (const listener of this.listeners.get(event) ?? []) listener(value);
+  }
+
+  write(data: string): boolean {
+    for (const line of data.split('\n').filter(Boolean)) {
+      let payload: any;
+      try { payload = JSON.parse(line); } catch { continue; }
+      this.queue = this.queue.then(() => this.forward(payload)).catch((error) => {
+        this.failureError = error?.message ?? String(error);
+        this.emit('data', Buffer.from(`${JSON.stringify({ type: 'error', message: error?.message ?? String(error) })}\n`));
+      });
+    }
+    return true;
+  }
+
+  private async forward(payload: any) {
+    if (this.closed) return;
+    const expect = responseTypes[payload.cmd];
+    const response = await fetch(`http://127.0.0.1:${this.descriptor.port}/`, {
+      method: 'POST',
+      headers: { 'x-f2-token': this.descriptor.token, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        command: 'raw',
+        arguments: [],
+        options: { json: JSON.stringify(payload), ...(expect ? { expect } : {}), client: String(process.pid) },
+      }),
+    });
+    if (!response.ok) throw new Error(`named session control returned HTTP ${response.status}`);
+    const answer = await response.json() as any;
+    if (answer.takeover) {
+      this.takenOver = true;
+      this.emit('data', Buffer.from(`${JSON.stringify({ type: 'error', message: answer.error ?? 'interrupted: manual takeover' })}\n`));
+      return;
+    }
+    if (!answer.ok) throw new Error(answer.error ?? 'named session command failed');
+    for (const event of answer.feed ?? []) {
+      if (event && typeof event.type === 'string') this.emit('data', Buffer.from(`${JSON.stringify(event)}\n`));
+    }
+    if (answer.result && typeof answer.result === 'object' && typeof answer.result.type === 'string') {
+      this.emit('data', Buffer.from(`${JSON.stringify(answer.result)}\n`));
+    } else if (!expect) {
+      this.emit('data', Buffer.from(`${JSON.stringify({ type: 'sent', ok: true })}\n`));
+    }
+  }
+
+  destroy(): this {
+    this.closed = true;
+    this.emit('close');
+    return this;
+  }
+}
+
+export interface AttachSessionOptions {
+  sessionId: string;
+  workspaceRoot?: string;
+  profile?: string;
+}
+
+export interface AttachedRunnerSession {
+  descriptor: RunnerSessionDescriptor;
+  recordOffset: number;
+  readonly takenOver: boolean;
+  session: TcpCeSession;
+  inspect(): Promise<{ status: any; observation: any; actions: any }>;
+  detach(): void;
+  readRecordsSince(offset?: number): { nextOffset: number; records: any[] };
+}
+
+export async function attachRunnerSession(options: AttachSessionOptions): Promise<AttachedRunnerSession> {
+  if (!/^[\w.-]+$/.test(options.sessionId)) throw new Error(`invalid session id "${options.sessionId}"`);
+  const root = path.resolve(options.workspaceRoot ?? path.resolve(import.meta.dirname, '../..'));
+  const descriptorPath = path.join(root, `.f2-session-id-${options.sessionId}.json`);
+  if (!fs.existsSync(descriptorPath)) throw new Error(`named session "${options.sessionId}" has no runner descriptor (${descriptorPath})`);
+  let descriptor: RunnerSessionDescriptor;
+  try { descriptor = JSON.parse(fs.readFileSync(descriptorPath, 'utf8')); }
+  catch { throw new Error(`named session "${options.sessionId}" has an unreadable runner descriptor`); }
+  if (descriptor.sessionId !== options.sessionId) throw new Error(`session descriptor mismatch: requested ${options.sessionId}, found ${descriptor.sessionId}`);
+  if (!Number.isInteger(descriptor.pid) || !Number.isInteger(descriptor.port) || !descriptor.token || !descriptor.gameDir || !descriptor.record) {
+    throw new Error(`session "${options.sessionId}" descriptor is missing pid, endpoint, game folder or record path`);
+  }
+  if (descriptor.status !== 'ready') throw new Error(`session "${options.sessionId}" is ${descriptor.status}; attach requires ready`);
+  try { process.kill(descriptor.pid, 0); } catch { throw new Error(`session "${options.sessionId}" process ${descriptor.pid} is stale`); }
+  if (options.profile && descriptor.profile !== options.profile) {
+    throw new Error(`session profile mismatch: requested "${options.profile}", session "${options.sessionId}" uses "${descriptor.profile ?? '(unlabeled)'}"`);
+  }
+  const statusResponse = await fetch(`http://127.0.0.1:${descriptor.port}/status?token=${encodeURIComponent(descriptor.token)}`, { signal: AbortSignal.timeout(2000) }).catch(() => undefined);
+  if (!statusResponse?.ok) throw new Error(`session "${options.sessionId}" control endpoint is stale or unresponsive`);
+  const status = await statusResponse.json() as any;
+  if (status.status !== 'running' || status.heartbeatAgeMs > 5000) {
+    throw new Error(`session "${options.sessionId}" is not responsive (status=${status.status}, heartbeatAgeMs=${status.heartbeatAgeMs})`);
+  }
+  if (status.manual) throw new Error(`session "${options.sessionId}" is in manual control; attach refused without changing game state`);
+  if (!fs.existsSync(descriptor.record)) throw new Error(`session "${options.sessionId}" record file is missing: ${descriptor.record}`);
+  const socket = new RunnerControlSocket(descriptor);
+  const rawSession = new TcpCeSession(socket);
+  await rawSession.hello();
+  if (socket.failureError) throw new Error(`session "${options.sessionId}" protocol handshake failed: ${socket.failureError}`);
+  const recordOffset = fs.statSync(descriptor.record).size;
+  const session = new Proxy(rawSession, {
+    get(target, property) {
+      const value = Reflect.get(target, property, target);
+      if (typeof value !== 'function') return value;
+      return async (...args: any[]) => {
+        if (socket.takenOver) throw new Error('interrupted: manual takeover');
+        if (socket.failureError) throw new Error(`named session transport failed: ${socket.failureError}`);
+        const result = await value.apply(target, args);
+        if (socket.takenOver) throw new Error('interrupted: manual takeover');
+        if (socket.failureError) throw new Error(`named session transport failed: ${socket.failureError}`);
+        return result;
+      };
+    },
+  }) as TcpCeSession;
+  const inspect = async () => {
+    const [statusRes, observeRes] = await Promise.all([
+      fetch(`http://127.0.0.1:${descriptor.port}/status?token=${encodeURIComponent(descriptor.token)}`, { signal: AbortSignal.timeout(2000) }),
+      fetch(`http://127.0.0.1:${descriptor.port}/`, {
+        method: 'POST',
+        headers: { 'x-f2-token': descriptor.token, 'content-type': 'application/json' },
+        body: JSON.stringify({ command: 'observe', arguments: [], options: { client: String(process.pid) } }),
+        signal: AbortSignal.timeout(10000),
+      }),
+    ]);
+    if (!statusRes.ok || !observeRes.ok) throw new Error('named session inspect endpoint failed');
+    const status = await statusRes.json() as any;
+    const answer = await observeRes.json() as any;
+    if (answer.takeover) socket.takenOver = true;
+    if (!answer.ok) throw new Error(answer.error ?? 'named session observe failed');
+    const actions = await session.listActions(200);
+    return { status, observation: answer.result, actions };
+  };
+  return {
+    descriptor,
+    recordOffset,
+    session,
+    inspect,
+    get takenOver() { return socket.takenOver; },
+    detach: () => rawSession.close(),
+    readRecordsSince(offset = recordOffset) {
+      const current = fs.statSync(descriptor.record).size;
+      const handle = fs.openSync(descriptor.record, 'r');
+      try {
+        const bytes = Buffer.alloc(Math.max(0, current - offset));
+        fs.readSync(handle, bytes, 0, bytes.length, offset);
+        const text = bytes.toString('utf8');
+        const complete = text.split('\n');
+        const nextOffset = offset + Buffer.byteLength(complete.slice(0, -1).join('\n') + (complete.length > 1 ? '\n' : ''));
+        return { nextOffset, records: complete.slice(0, -1).filter(Boolean).map((line) => JSON.parse(line)) };
+      } finally { fs.closeSync(handle); }
+    },
+  };
+}

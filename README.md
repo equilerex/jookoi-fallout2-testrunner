@@ -164,11 +164,16 @@ npm run route:goals -- --work ..\work --limit 15
 npm run route:search -- --work ..\work --goal <goal-id> --top 3
 npm run route:explain -- --work ..\work --tokens 1200 --json
 
-# Unattended discovery (add --live --game-dir to verify in CE) and replay
+# Offline discovery, named-session inspection and live execution
 npm run route:auto -- --graph ..\work\graph.json --mod ..\my-mod-runtime --profile my-mod --work ..\work --findings ..\my-mod-runtime\FINDINGS.md --json
-npm run route:auto -- --live --graph ..\work\graph.json --game-dir ..\my-mod-runtime --profile my-mod --work ..\work --json
-npm run route:replay -- --work ..\work --candidate cand:1 --profile my-mod
+node tools/route.ts inspect --session my-live-session --profile my-mod --json
+node tools/route.ts act --session my-live-session --verb wait --work ..\work --profile my-mod
+npm run route:auto -- --live --session my-live-session --graph ..\work\graph.json --mod ..\my-mod-runtime --profile my-mod --work ..\work --json
+npm run route:export -- --work ..\work --candidate cand:1 --profile my-mod
+node tools/route.ts attempt --work ..\work --id <attempt-id>
 ```
+
+Start the game explicitly with `node tools/f2.ts start --profile my-mod --session my-live-session` before inspecting or running a route. Live route auto attaches to the exact session descriptor, records an attempt window, and detaches without starting, stopping, resetting, or loading a checkpoint. `export` creates a route spec only; use `f2.ts load` explicitly when a checkpoint is needed before a later attached attempt.
 
 </details>
 
@@ -180,7 +185,8 @@ npm run route:replay -- --work ..\work --candidate cand:1 --profile my-mod
 | `index.json`, `goals.json` | `route.ts index` | Owners, facts, actions, ranked goals, gaps and evidence IDs |
 | `search-result.json`, `candidates/*.json` | `route.ts search` | Backward slice, ranked candidates and pruning stats |
 | `dossier.json` | `route.ts auto` / `explain --json` | Token-bounded summary keeping critical caveats |
-| `report.json`, `replay-spec.json` | `route.ts auto` | Run metrics and clean replay spec |
+| `report.json`, `replay-spec.json` | `route.ts auto` | Route outcome, metrics and exported route spec |
+| `attempts/<id>.json`, `attempts/<id>.evidence.json` | `route.ts auto --live --session` or `act` | Stable attempt summary and evidence from that record window |
 | `digest.json` | `tools/digest.ts` | Session flags, script error call sites, maps and milestones |
 | `FINDINGS.md` | `tools/findings.ts` | Per-mod deduplicated defects with source provenance |
 

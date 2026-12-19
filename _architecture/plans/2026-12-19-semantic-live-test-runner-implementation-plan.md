@@ -1,6 +1,6 @@
 # Semantic live test runner roadmap
 
-Date: 2026-12-19. Status: proposed; Phase 1 not started.
+Date: 2026-12-19. Status: in progress; Phase 1 is in progress pending its live acceptance gate.
 
 Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. Do not treat this as approval to start every phase.
 

@@ -195,11 +195,19 @@ export interface TcpCeSessionHooks {
   onRestart?: () => Promise<{ ok: boolean; revision: number }>;
 }
 
+export interface CeTransportSocket {
+  on(event: 'data', listener: (chunk: { toString(encoding?: string): string }) => void): this;
+  on(event: 'close', listener: () => void): this;
+  on(event: 'error', listener: (error: Error) => void): this;
+  write(data: string): boolean;
+  destroy(): this;
+}
+
 const sleepMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Real TCP wire client for a connected fallout2-ce --test-agent socket.
 export class TcpCeSession implements CeSession {
-  private readonly socket: net.Socket;
+  private readonly socket: CeTransportSocket;
   private readonly hooks: TcpCeSessionHooks;
   private buffer = '';
   private revision = 0;
@@ -211,7 +219,7 @@ export class TcpCeSession implements CeSession {
   private nextCheckpointSlot = 0;
   private waiters: Array<{ match: (msg: any) => boolean; resolve: (msg: any) => void; reject: (err: Error) => void }> = [];
 
-  constructor(socket: net.Socket, hooks: TcpCeSessionHooks = {}) {
+  constructor(socket: CeTransportSocket, hooks: TcpCeSessionHooks = {}) {
     this.socket = socket;
     this.hooks = hooks;
     socket.on('data', (chunk) => this.onData(chunk.toString('utf8')));

@@ -49,6 +49,7 @@ export interface AutoRunOptions {
   checkpointReused?: boolean;
   tokenBudget?: number;
   findingsFile?: string;
+  skipReplay?: boolean;
 }
 
 export function recordIndexAndRunFindings(
@@ -180,6 +181,7 @@ export async function runAutoRegression(options: AutoRunOptions): Promise<{
   // Live unattended loop: discover finish -> execute -> verify -> repair -> replay from clean start.
   const liveResult = await runLiveLoop(adapted.index, options.ce, {
     request: options.request,
+    skipReplay: options.skipReplay,
   });
 
   fs.writeFileSync(path.join(workDir, 'run-result.json'), `${JSON.stringify(liveResult, null, 2)}\n`);

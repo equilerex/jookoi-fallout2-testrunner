@@ -2,7 +2,7 @@
   "private": true,
   "scripts": {
     "start": "python tools/f2-viewer.py",
-    "test:route": "node --test tools/route/phase1.test.ts tools/route/phase2.test.ts tools/route/phase3.test.ts tools/route/phase4.test.ts tools/route/phase5.test.ts tools/route/phase6.test.ts tools/route/phase7.test.ts tools/route/phase8.test.ts tools/route/campaign-e2e.test.ts",
+    "test:route": "node --test tools/route/phase1.test.ts tools/route/phase1-session.test.ts tools/route/phase2.test.ts tools/route/phase3.test.ts tools/route/phase4.test.ts tools/route/phase5.test.ts tools/route/phase6.test.ts tools/route/phase7.test.ts tools/route/phase8.test.ts tools/route/campaign-e2e.test.ts",
     "test:ce": "node tools/run-fork-probes.ts --no-build",
     "test:ce:build": "node tools/run-fork-probes.ts",
     "test:ce:all": "node tools/run-fork-probes.ts --no-build --with-parity",
@@ -32,7 +32,7 @@
     "route:search": "node tools/route.ts search",
     "route:explain": "node tools/route.ts explain",
     "route:auto": "node tools/route.ts auto",
-    "route:replay": "node tools/route.ts replay",
+    "route:export": "node tools/route.ts export",
     "f2": "node tools/f2.ts",
     "digest": "node tools/digest.ts"
   }

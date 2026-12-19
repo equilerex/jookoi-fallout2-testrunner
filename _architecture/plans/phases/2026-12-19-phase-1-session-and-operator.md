@@ -6,16 +6,24 @@ Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-
 
 ## Current footing
 
-`f2.ts` owns named sessions and shares a driver with specs, sweeps, and crawls. The live route CLI currently has its own start/stop path. Some probe checks search the whole accumulated session record, which can allow an earlier event to satisfy a later attempt and becomes slower as the record grows. `route replay` currently exports a spec, while other live/replay paths can start or restart CE; these operations need distinct, explicit names and lifecycle contracts.
+`f2.ts` owns named sessions and shares a driver with specs, sweeps, and crawls. The route CLI previously launched and closed its own CE session. `route replay` exported a spec despite its execution-sounding name, and the automatic live loop replayed by resetting or loading after its first pass.
+
+## Implementation status
+
+- [x] Add a descriptor-based named-session adapter and read-only `inspect`; stale, unresponsive, and profile-mismatched sessions fail before route execution.
+- [x] Make `auto --live --session` attach to that descriptor and skip automatic reset/replay; detach only closes its local transport.
+- [x] Rename spec export to `export`; add direct non-dialogue `act` with same-session observation and stable attempt/evidence IDs.
+- [x] Scope captured evidence to each attach's record byte offset. Add ID-based attempt, action, target, goal, and evidence lookup.
+- [ ] Run acceptance against a disposable live session, including two same-process attempts, a negative evidence control, and manual takeover.
 
 ## Work
 
-- Add a live route mode such as `auto --live --session <id>` that attaches through the existing runner endpoint. The named session descriptor is authoritative for process, profile, port, and record file; do not select a session or log by newest-file timestamp.
+- Add a live route mode such as `auto --live --session <id>` that attaches through the existing runner endpoint. The named session descriptor is authoritative for process, profile, port, and record file; do not select a session or log by newest-file timestamp. **Implemented** in `tools/route/session-adapter.ts`.
 - Attaching must not start/close the game, change its map/state, load a checkpoint, or silently reset it. Refuse stale, unresponsive, or profile-mismatched sessions with a clear result.
-- Distinguish route-plan/spec export from actual execution and explicit checkpoint replay. A route export must not be described as a live replay.
-- Scope each attempt's assertions/evidence to the selected session's record offset or attempt ID. A recent event from another session or an earlier attempt must not satisfy the current assertion. Return a compact attempt summary with a stable ID; provide ID-based lookup for action, target, goal, and evidence details.
-- Manual takeover must not trigger retry, restart, stop, or game cleanup; preserve the takeover exit behavior.
-- Complete one focused AI investigation from `status`/`observe` through action or intentional setup, state readback, and concise evidence without a formal spec.
+- Distinguish route-plan/spec export from actual execution and explicit checkpoint replay. A route export must not be described as a live replay. **Implemented:** `export` creates a spec; `auto --live --session` and `act` execute; checkpoint loading remains an explicit `f2.ts load` before attach.
+- Scope each attempt's assertions/evidence to the selected session's record offset or attempt ID. A recent event from another session or an earlier attempt must not satisfy the current assertion. Return a compact attempt summary with a stable ID; provide ID-based lookup for action, target, goal, and evidence details. **Implemented; negative control remains to be demonstrated in acceptance.**
+- Manual takeover must not trigger retry, restart, stop, or game cleanup; preserve the takeover exit behavior. **Implemented in the adapter; live acceptance remains.**
+- Complete one focused AI investigation from `status`/`observe` through action or intentional setup, state readback, and concise evidence without a formal spec. **Operator commands are implemented; live acceptance remains.**
 - Prefer short commands that fetch a specific detail over outputting a full graph, route model, or raw session log.
 - Measure elapsed time and relaunch count for the selected repeated check.
 

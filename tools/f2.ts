@@ -37,7 +37,7 @@ const help = `node tools/f2.ts <command>
   crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--seed N]
                        [--stay yes] keep exploring this map until the time limit, without repeating interactions
   status              current CE heartbeat, screen, action and latest telemetry
-  sessions [--prune yes] list all active/stale CE sessions (with sessionId, pid, port, gameDir)
+  sessions [--prune yes] list all active/stale CE sessions (with sessionId, profile, pid, port, gameDir)
   monitor [--seconds N] poll status during a run; print only progress changes and heartbeat checks
                        chaos monkey over several maps. Verbs: talk use items heal walk maps fight, skills sneak lockpick
                        steal traps firstaid doctor science repair. Default talk use items walk maps. Report: crawl.report.json
@@ -760,6 +760,7 @@ async function serve(request: Request) {
           heartbeatAgeMs: Date.now() - lastHeartbeatAt,
           heartbeatCount,
           held,
+          manual,
           progressAgeMs: Date.now() - lastProgressAt,
           screenChangedAt: new Date(lastScreenChangeAt).toISOString(),
           lastIntent,
@@ -826,6 +827,7 @@ async function serve(request: Request) {
       sessionFile,
       JSON.stringify({
         sessionId: activeSessionId ?? (process.env.F2_GAME_DIR ? path.basename(process.env.F2_GAME_DIR) : 'default'),
+        profile: process.env.F2_PROFILE,
         pid: process.pid,
         port,
         token,
@@ -1057,6 +1059,7 @@ function listSessions(prune = false) {
       }
       results.push({
         sessionId: data.sessionId ?? (name.replace(/^\.f2-session-?|\.json$/g, '') || 'default'),
+        profile: data.profile,
         file: name,
         pid: data.pid,
         alive,
@@ -1079,7 +1082,7 @@ async function ask(request: Request): Promise<Answer> {
     method: 'POST',
     headers: { 'x-f2-token': session.token },
     // Who is driving: a long run is this process, a one-off command belongs to the script that called it.
-    body: JSON.stringify({ ...request, options: { ...request.options, client: String(['run', 'crawl', 'sweep'].includes(process.argv[2]) ? process.pid : process.ppid) } }),
+      body: JSON.stringify({ ...request, options: { ...request.options, client: String(['run', 'crawl', 'sweep', 'auto'].includes(process.argv[2]) ? process.pid : process.ppid) } }),
   });
   const answer = (await response.json()) as Answer & { takeover?: boolean };
   // A person took over: whatever was driving the game ends here.
