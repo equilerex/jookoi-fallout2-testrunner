@@ -216,6 +216,24 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
     const props = node.props ?? {};
     const num = typeof props.number === 'number' ? props.number : undefined;
     const initial = typeof props.initial === 'number' ? props.initial : undefined;
+    const procedures = props.procedures && typeof props.procedures === 'object'
+      ? props.procedures as Record<string, any>
+      : undefined;
+    const safeNeutralExitOptions = procedures
+      ? Object.values(procedures).flatMap((sourceProc: any) => (sourceProc.options ?? []).flatMap((option: any) => {
+        const handler = typeof option.to === 'string' ? procedures[option.to] : undefined;
+        if (
+          option.reaction !== 'neutral'
+          || typeof option.messageListId !== 'number'
+          || typeof option.msg !== 'number'
+          || !handler
+          || (handler.effects?.length ?? 0) > 0
+          || (handler.calls?.length ?? 0) > 0
+          || (handler.options?.length ?? 0) > 0
+        ) return [];
+        return [{ handler: option.to, messageListId: option.messageListId, messageId: option.msg }];
+      }))
+      : [];
 
     owners[node.id] = {
       id: node.id,
@@ -227,6 +245,7 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
       number: num,
       initial,
       hasProcedures: Boolean(props.procedures && typeof props.procedures === 'object' && Object.keys(props.procedures).length > 0),
+      ...(safeNeutralExitOptions.length ? { safeNeutralExitOptions } : {}),
       ...(Array.isArray(props.scriptListIndices) && props.scriptListIndices.length === 1
         ? { scriptListIndex: props.scriptListIndices[0] }
         : typeof props.scriptListIndex === 'number' ? { scriptListIndex: props.scriptListIndex } : {}),

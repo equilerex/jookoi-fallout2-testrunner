@@ -579,7 +579,8 @@ export class TcpCeSession implements CeSession {
     }
 
     // Dialogue requires pointer mode; a field click in walk mode only moves.
-    if (action.dialogueChoices?.length && actions.screen === 'field' && actions.cursor === 0) {
+    const pointerDialogueAction = action.verb === 'talk' || Boolean(action.dialogueChoices?.length);
+    if (pointerDialogueAction && actions.screen === 'field' && actions.cursor === 0) {
       const cursorRes = await this.performAction({ verb: 'key', code: 'm'.charCodeAt(0), expectedRevision: actions.revision });
       if (!cursorRes.ok || cursorRes.refused) {
         return { accepted: false, refused: true, reason: cursorRes.reason ?? 'could not switch to pointer cursor for dialogue', revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
@@ -597,7 +598,7 @@ export class TcpCeSession implements CeSession {
         return { accepted: false, refused: true, reason: `target \"${action.targetSelector}\" disappeared while switching to pointer cursor`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
       }
       target = refreshedTarget;
-    } else if (action.dialogueChoices?.length && actions.screen === 'field' && actions.cursor !== 1) {
+    } else if (pointerDialogueAction && actions.screen === 'field' && actions.cursor !== 1) {
       return { accepted: false, refused: true, reason: `dialogue requires pointer cursor; live cursor is ${actions.cursor ?? 'unknown'}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
     }
 

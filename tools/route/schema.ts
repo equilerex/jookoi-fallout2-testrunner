@@ -205,6 +205,7 @@ export interface NormalizedOwner {
   scriptListIndex?: number;
   msgFile?: string;
   hasProcedures: boolean;
+  safeNeutralExitOptions?: Array<{ handler: string; messageListId: number; messageId: number }>;
   evidenceId: string;
 }
 

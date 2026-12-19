@@ -121,6 +121,93 @@ test('live goal proof survives changed menu wording and order with stable handle
   assert.deepEqual(result.proofs[0].confirmedDialogueHandlers, selected[0]);
 });
 
+test('live route composes a numeric prerequisite, verified neutral exit, and a second conversation', async () => {
+  const adapted = adaptGraph({
+    project: 'two-conversation-route', engine: 'ce', edges: [],
+    nodes: [
+      { id: 'variable:1', kind: 'variable', label: 'GVAR_TWO_CHAT', props: { number: 1, initial: 0 } },
+      { id: 'script:dialog', kind: 'script', label: 'dialog', props: { scriptListIndex: 10, procedures: {
+        talk_p_proc: { options: [
+          { to: 'NodeStart', msg: 1, messageListId: 7, reaction: 'neutral' },
+          { to: 'NodeGoal', msg: 4, messageListId: 7, reaction: 'neutral' },
+        ] },
+        NodeStart: { options: [{ to: 'NodeSetTwo', msg: 2, messageListId: 7, reaction: 'neutral' }] },
+        NodeSetTwo: {
+          effects: [{ do: 'set_global_var', args: ['GVAR_TWO_CHAT', '2'] }],
+          options: [{ to: 'NodeExit', msg: 3, messageListId: 7, reaction: 'neutral' }],
+        },
+        NodeExit: { blocks: [99] },
+        NodeGoal: { effects: [{ do: 'set_global_var', args: ['GVAR_TWO_CHAT', '3'] }] },
+      } } },
+    ],
+  } as RawGraph, { graphPath: 'two-conversation-route.json' });
+  indexObjectives(adapted, { request: { version: 1, goal: { gte: ['global:1', 3] } } });
+
+  let value = 0;
+  let screen = 'dialog';
+  let menu = [{ id: 1, text: 'Start', procedureName: 'NodeStart', procedureIndex: 1, messageListId: 7, messageId: 1 }];
+  const invoked: string[][] = [];
+  const ce = {
+    hello: async () => ({ version: 2, capabilities: ['list_actions', 'perform_action', 'read_state'] }),
+    readFact: async (factKey: string) => ({ factKey, status: 'ok', value, revision: value }),
+    listActions: async () => ({
+      ok: true, revision: value, screen, menuGeneration: screen === 'dialog' ? value + 1 : undefined,
+      scriptName: screen === 'dialog' ? 'scripts\\dialog.int' : undefined,
+      dialogOptions: menu,
+      targets: screen === 'field' ? [{ id: 1, sid: 10, name: 'Broker', tile: 100, at: [10, 10] }] : [],
+    }),
+    executeAction: async (action: any) => {
+      const handlers = action.dialogueChoices?.map((choice: any) => choice.handler) ?? [];
+      invoked.push(handlers);
+      if (handlers.includes('NodeExit')) screen = 'field';
+      if (handlers.includes('NodeSetTwo')) {
+        value = 2;
+        menu = [{ id: 1, text: 'Goodbye', procedureName: 'NodeExit', procedureIndex: 4, messageListId: 7, messageId: 3 }];
+      }
+      if (handlers.includes('NodeGoal')) value = 3;
+      if (action.targetSelector === 'script-index:10' && !handlers.includes('NodeExit')) {
+        screen = 'dialog';
+        if (handlers.length === 0) menu = [{ id: 1, text: 'Goal', procedureName: 'NodeGoal', procedureIndex: 5, messageListId: 7, messageId: 4 }];
+      }
+      const postTransitionReads: Record<string, any> = {};
+      for (const factKey of action.expectedFactKeys) postTransitionReads[factKey] = { factKey, status: 'ok', value, revision: value };
+      return { accepted: true, revisionBefore: value, revisionAfter: value, events: [], confirmedDialogueHandlers: handlers, postTransitionReads };
+    },
+  } as any;
+
+  const result = await runLiveLoop(adapted.index, ce, {
+    request: { version: 1, start: { state: { 'global:1': 0 } }, goal: { gte: ['global:1', 3] } },
+    skipReplay: true,
+  });
+
+  assert.equal(result.status, 'verified-once');
+  assert.equal(result.stopReason, 'verified-once-skip-replay');
+  assert.deepEqual(invoked, [['NodeStart', 'NodeSetTwo'], ['NodeExit'], [], ['NodeGoal']]);
+  assert.equal(result.proofs.at(-1)?.postTransitionValues['global:1'], 3);
+});
+
+test('only neutral options to empty handlers are eligible as automatic exits', () => {
+  const adapted = adaptGraph({
+    project: 'safe-neutral-exit-classification', engine: 'ce', edges: [],
+    nodes: [{ id: 'script:dialog', kind: 'script', label: 'dialog', props: { procedures: {
+      talk_p_proc: { options: [
+        { to: 'NodeExit', msg: 1, messageListId: 7, reaction: 'neutral' },
+        { to: 'NodeBad', msg: 2, messageListId: 7, reaction: 'bad' },
+        { to: 'NodeUnknown', msg: 3, messageListId: 7 },
+        { to: 'NodeEffect', msg: 4, messageListId: 7, reaction: 'neutral' },
+      ] },
+      NodeExit: { blocks: [1] },
+      NodeBad: { blocks: [2] },
+      NodeUnknown: { blocks: [3] },
+      NodeEffect: { effects: [{ do: 'set_global_var', args: ['1', '1'] }] },
+    } } }],
+  } as RawGraph, { graphPath: 'safe-neutral-exit-classification.json' });
+
+  assert.deepEqual(adapted.index.owners['script:dialog'].safeNeutralExitOptions, [
+    { handler: 'NodeExit', messageListId: 7, messageId: 1 },
+  ]);
+});
+
 test('live dialogue binding accepts unique handlers without message IDs and rejects procedure zero', () => {
   const live = [
     { id: 1, key: 49, text: 'Changed wording', procedureName: 'NodeNext', procedureIndex: 4 },

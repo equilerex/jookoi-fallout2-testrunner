@@ -94,6 +94,75 @@ function scriptIndexForAction(index: WorkspaceIndex, action?: ActionRecord): num
   return index.owners[action.targetSelector]?.scriptListIndex;
 }
 
+function safeNeutralExitForMenu(
+  index: WorkspaceIndex,
+  menu: Awaited<ReturnType<NonNullable<CeSession['listActions']>>> | undefined,
+): { ownerId: string; scriptListIndex?: number; option: NonNullable<typeof menu>['dialogOptions'][number] } | undefined {
+  if (!menu || menu.screen !== 'dialog' || !menu.scriptName) return undefined;
+  const liveScript = normalizedScriptName(menu.scriptName);
+  const owner = Object.values(index.owners).find((candidate) =>
+    candidate.kind === 'script' && normalizedScriptName(candidate.label) === liveScript,
+  );
+  if (!owner?.safeNeutralExitOptions?.length) return undefined;
+  for (const option of menu.dialogOptions ?? []) {
+    const matches = owner.safeNeutralExitOptions.filter((safe) =>
+      safe.handler === option.procedureName
+      && safe.messageListId === option.messageListId
+      && safe.messageId === option.messageId,
+    );
+    if (matches.length === 1) return { ownerId: owner.id, scriptListIndex: owner.scriptListIndex, option };
+  }
+  return undefined;
+}
+
+function progressiveThresholdRequest(
+  request: RouteRequest | undefined,
+  state: Record<string, number | string | boolean>,
+): RouteRequest | undefined {
+  const goal = request?.goal;
+  if (!goal || typeof goal !== 'object') return undefined;
+  const threshold = 'gte' in goal
+    ? Number(goal.gte[1])
+    : 'gt' in goal ? Number(goal.gt[1]) + 1 : Number.NaN;
+  const factKey = 'gte' in goal ? goal.gte[0] : 'gt' in goal ? goal.gt[0] : undefined;
+  const current = factKey ? state[factKey] : undefined;
+  const nextThreshold = threshold - 1;
+  if (!factKey || !Number.isFinite(threshold) || typeof current !== 'number' || current >= nextThreshold) return undefined;
+  return {
+    ...(request ?? { version: ROUTE_SCHEMA_VERSION }),
+    goal: { gte: [factKey, nextThreshold] },
+  };
+}
+
+function goalProducerOwners(index: WorkspaceIndex, factKeys: string[]): Set<string> {
+  const owners = new Set<string>();
+  for (const action of index.actions) {
+    if (!action.outcomes.some((outcome) => outcome.changes.some((change) => factKeys.includes(change.factKey)))) continue;
+    for (const dependency of action.dependencies) {
+      if (index.owners[dependency]?.kind === 'script') owners.add(dependency);
+    }
+  }
+  return owners;
+}
+
+function visibleGoalProducerTarget(
+  index: WorkspaceIndex,
+  factKeys: string[],
+  menu: Awaited<ReturnType<NonNullable<CeSession['listActions']>>>,
+): { action: ActionRecord; target: NonNullable<typeof menu.targets>[number] } | undefined {
+  if (menu.screen !== 'field') return undefined;
+  const producerOwners = goalProducerOwners(index, factKeys);
+  const matches = index.actions.flatMap((action) => {
+    if (action.verb !== 'talk') return [];
+    const ownerId = action.dependencies.find((id) => producerOwners.has(id));
+    if (!ownerId) return [];
+    const scriptIndex = scriptIndexForAction(index, action);
+    const targets = menu.targets.filter((target) => scriptIndex !== undefined && target.sid === scriptIndex);
+    return targets.map((target) => ({ action, target }));
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 function normalizedScriptName(value: string): string {
   return value.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '').toLowerCase() ?? '';
 }
@@ -232,14 +301,172 @@ export async function runLiveLoop(
     };
 
     const liveMenu = ce.listActions ? await ce.listActions(200) : undefined;
-    const searchRes = searchRoutes(workingIndex(liveMenu), {
+    const visibleProducer = liveMenu ? visibleGoalProducerTarget(index, goalFactKeys, liveMenu) : undefined;
+    if (visibleProducer && ce.listActions) {
+      const ownerId = visibleProducer.action.dependencies.find((id) => index.owners[id]?.kind === 'script')!;
+      const signature = JSON.stringify({ state: liveState, producer: ownerId, target: visibleProducer.target.id });
+      if (seenLiveMenuStates.has(signature)) {
+        stopReason = 'no-progress-live-dialogue-cycle';
+        return {
+          version: ROUTE_SCHEMA_VERSION, status: 'failed', goalId, goalPredicate, capabilities,
+          probes, proofs, divergences, repairs, replayProofs: [],
+          stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+        };
+      }
+      if (++liveReplans > maxLiveReplans) {
+        stopReason = 'live-replan-budget-exhausted';
+        return {
+          version: ROUTE_SCHEMA_VERSION, status: 'budget-exhausted', goalId, goalPredicate, capabilities,
+          probes, proofs, divergences, repairs, replayProofs: [],
+          stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+        };
+      }
+      seenLiveMenuStates.add(signature);
+      const step: PlannedActionStep = {
+        actionId: `act:${ownerId}:open-goal-dialogue`,
+        outcomeId: `out:${ownerId}:open-goal-dialogue:${visibleProducer.target.id}`,
+        verb: 'talk',
+        targetSelector: `script-index:${visibleProducer.target.sid}`,
+        trigger: 'talk_p_proc',
+        expectedChanges: [],
+        assumedGuards: [],
+        cost: 1,
+        evidenceIds: [index.owners[ownerId]?.evidenceId].filter((id): id is string => Boolean(id)),
+      };
+      const preState = { ...liveState };
+      const execRes = await ce.executeAction({
+        actionId: step.actionId,
+        outcomeId: step.outcomeId,
+        verb: step.verb,
+        targetSelector: step.targetSelector,
+        scriptListIndex: visibleProducer.target.sid,
+        expectedFactKeys: goalFactKeys,
+      });
+      const proof = verifyExecutionProof(`proof:${++proofSeq}`, 'explore', proofs.length, step, preState, execRes);
+      proofs.push(proof);
+      for (const [key, read] of Object.entries(execRes.postTransitionReads)) {
+        if (read.status === 'ok' && read.value !== undefined) liveState[key] = read.value;
+      }
+      const afterTalk = await ce.listActions(200);
+      if (!proof.verified || afterTalk.screen !== 'dialog') {
+        stopReason = proof.divergence?.kind ?? 'goal-producer-dialogue-not-opened';
+        if (proof.divergence) divergences.push(proof.divergence);
+        return {
+          version: ROUTE_SCHEMA_VERSION, status: proof.verified ? 'blocked' : 'failed', goalId, goalPredicate, capabilities,
+          probes, proofs, divergences, repairs, replayProofs: [],
+          stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+        };
+      }
+      verifiedSteps.push({ step, scriptListIndex: visibleProducer.target.sid });
+      continue;
+    }
+    let searchRes = searchRoutes(workingIndex(liveMenu), {
       request: searchReq,
       goalId: options.request?.goal ? undefined : goalId,
       topK: 3,
     });
-    totalExpansions += searchRes.stats.expansions;
+    const primaryExpansions = searchRes.stats.expansions;
+    let extraExpansions = 0;
+    if (searchRes.candidates.length === 0) {
+      const progressRequest = progressiveThresholdRequest(options.request, liveState);
+      if (progressRequest) {
+        const progressSearch = searchRoutes(workingIndex(liveMenu), {
+          request: { ...searchReq, goal: progressRequest.goal },
+          topK: 1,
+        });
+        extraExpansions = progressSearch.stats.expansions;
+        if (progressSearch.candidates.length > 0) searchRes = progressSearch;
+      }
+    }
+    if (searchRes.candidates.length === 0) {
+      const producerOwners = goalProducerOwners(index, goalFactKeys);
+      const liveIndex = workingIndex(liveMenu);
+      const focusedIndex = {
+        ...liveIndex,
+        actions: liveIndex.actions.filter((action) => action.dependencies.some((dependency) => producerOwners.has(dependency))),
+      };
+      if (focusedIndex.actions.length > 0 && focusedIndex.actions.length < liveIndex.actions.length) {
+        const focusedSearch = searchRoutes(focusedIndex, {
+          request: searchReq,
+          goalId: options.request?.goal ? undefined : goalId,
+          topK: 1,
+        });
+        extraExpansions += focusedSearch.stats.expansions;
+        if (focusedSearch.candidates.length > 0) searchRes = focusedSearch;
+      }
+    }
+    totalExpansions += primaryExpansions + extraExpansions;
 
     if (searchRes.candidates.length === 0) {
+      const safeExit = safeNeutralExitForMenu(index, liveMenu);
+      if (safeExit && ce.listActions) {
+        const exitKey = JSON.stringify({
+          state: liveState,
+          script: normalizedScriptName(liveMenu!.scriptName!),
+          handlers: (liveMenu!.dialogOptions ?? []).map((option) => option.procedureName ?? `#${option.id}`).sort(),
+        });
+        if (seenLiveMenuStates.has(exitKey)) {
+          stopReason = 'no-progress-live-dialogue-cycle';
+        } else if (++liveReplans > maxLiveReplans) {
+          stopReason = 'live-replan-budget-exhausted';
+        } else {
+          seenLiveMenuStates.add(exitKey);
+          const choice: DialogueChoiceMeta = {
+            sourceScriptId: safeExit.ownerId,
+            handler: safeExit.option.procedureName,
+            to: safeExit.option.procedureName,
+            msg: safeExit.option.messageId,
+            messageListId: safeExit.option.messageListId,
+            text: safeExit.option.text,
+            reaction: 'neutral',
+          };
+          const step: PlannedActionStep = {
+            actionId: `act:${safeExit.ownerId}:safe-neutral-exit`,
+            outcomeId: `out:${safeExit.ownerId}:safe-neutral-exit:${safeExit.option.messageId}`,
+            verb: 'talk',
+            targetSelector: safeExit.scriptListIndex === undefined ? safeExit.ownerId : `script-index:${safeExit.scriptListIndex}`,
+            trigger: 'dialogue-exit',
+            expectedChanges: [],
+            assumedGuards: [],
+            cost: 1,
+            evidenceIds: [index.owners[safeExit.ownerId]?.evidenceId].filter((id): id is string => Boolean(id)),
+          };
+          const preState = { ...liveState };
+          const execRes = await ce.executeAction({
+            actionId: step.actionId,
+            outcomeId: step.outcomeId,
+            verb: step.verb,
+            targetSelector: step.targetSelector,
+            scriptListIndex: safeExit.scriptListIndex,
+            dialogueChoices: [choice],
+            expectedFactKeys: goalFactKeys,
+          });
+          const proof = verifyExecutionProof(`proof:${++proofSeq}`, 'explore', proofs.length, step, preState, execRes);
+          proofs.push(proof);
+          for (const [key, read] of Object.entries(execRes.postTransitionReads)) {
+            if (read.status === 'ok' && read.value !== undefined) liveState[key] = read.value;
+          }
+          if (!proof.verified) {
+            stopReason = proof.divergence?.kind ?? 'safe-exit-not-verified';
+            if (proof.divergence) divergences.push(proof.divergence);
+            return {
+              version: ROUTE_SCHEMA_VERSION, status: 'failed', goalId, goalPredicate, capabilities,
+              probes, proofs, divergences, repairs, replayProofs: [],
+              stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+            };
+          }
+          verifiedSteps.push({ step, scriptListIndex: safeExit.scriptListIndex, dialogueChoices: [choice] });
+          continue;
+        }
+        if (stopReason === 'no-progress-live-dialogue-cycle' || stopReason === 'live-replan-budget-exhausted') {
+          return {
+            version: ROUTE_SCHEMA_VERSION,
+            status: stopReason === 'live-replan-budget-exhausted' ? 'budget-exhausted' : 'failed',
+            goalId, goalPredicate, capabilities, probes, proofs, divergences, repairs, replayProofs: [],
+            stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+          };
+        }
+      }
       stopReason = searchRes.stopReason;
       return {
         version: ROUTE_SCHEMA_VERSION,
