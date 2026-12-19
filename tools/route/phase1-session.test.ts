@@ -134,8 +134,11 @@ test('named exit navigation resolves a semantic destination, centers it, and ref
       actionReads++;
       res.end(JSON.stringify({ ok: true, result: {
         type: 'actions', ok: true, revision: actionReads, screen: 'field', map: 'fixture.map',
-        targetsComplete: true, targetCount: 1, targetLimit: 64,
-        targets: [{ id: 99, kind: 'exit', name: 'Exit Grid', tile: 15887, pid: 83886103, steps: 4, ...(actionReads > 1 ? { at: [320, 240] } : {}) }],
+        targetsComplete: true, targetCount: 2, targetLimit: 64,
+        targets: [
+          { id: 100, kind: 'exit', name: 'Scroll Blocker', tile: 15887, pid: 83886092, steps: 4 },
+          { id: 99, kind: 'exit', name: 'Exit Grid', tile: 15887, pid: 83886103, steps: 4, ...(actionReads > 1 ? { at: [320, 240] } : {}) },
+        ],
       }, feed: [] }));
       return;
     }

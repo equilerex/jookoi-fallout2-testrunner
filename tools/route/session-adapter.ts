@@ -209,7 +209,11 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
       if (observed.length !== 1) return { reason: observed.length > 1
         ? `target "${selector}" is ambiguous (${observed.length} nearby objects)`
         : resolved.reason ?? `target "${selector}" could not be resolved` };
-      const matches = inspection.actions.targets.filter((item: any) => item.tile === observed[0].tile && item.kind === observed[0].kind);
+      let matches = inspection.actions.targets.filter((item: any) => item.tile === observed[0].tile && item.kind === observed[0].kind);
+      if (destination !== undefined && matches.length > 1) {
+        const exitGrids = matches.filter((item: any) => String(item.name ?? '').toLowerCase() === 'exit grid');
+        if (exitGrids.length) matches = exitGrids;
+      }
       if (matches.length !== 1) return { reason: matches.length > 1
         ? `observed target "${selector}" at tile ${observed[0].tile} maps to ${matches.length} live identities; target is ambiguous`
         : `observed target "${selector}" at tile ${observed[0].tile} is absent from the live target list` };
