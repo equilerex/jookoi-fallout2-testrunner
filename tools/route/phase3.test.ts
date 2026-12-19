@@ -207,6 +207,20 @@ test('live route reconciles declared start facts with CE before searching', asyn
   assert.equal(result.proofs[0]?.preState['global:41'], 0);
 });
 
+test('live route stops with a report when its wall-clock budget is exhausted', async () => {
+  const adapted = adaptGraph(makePhase3DialogGraph(), { graphPath: 'broker.json' });
+  indexObjectives(adapted);
+  const result = await runLiveLoop(adapted.index, new SimulatedBrokerCe(), {
+    request: { version: 1, goal: { gte: ['global:41', 3] } },
+    maxElapsedMs: 0,
+    skipReplay: true,
+  });
+
+  assert.equal(result.status, 'budget-exhausted');
+  assert.equal(result.stopReason, 'elapsed-time-budget-exhausted');
+  assert.equal(result.proofs.length, 0);
+});
+
 test('proof evaluates local write expressions and rejects a missing live increment', () => {
   const proof = verifyExecutionProof('local-write-negative-control', 'explore', 0, {
     actionId: 'act:script:acmynoc:talk_p_proc', outcomeId: 'out:local-increment', verb: 'talk',

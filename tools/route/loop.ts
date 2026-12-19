@@ -61,6 +61,8 @@ export interface LiveLoopOptions {
   goalId?: string;
   maxRepairs?: number;
   maxProbes?: number;
+  maxLiveReplans?: number;
+  maxElapsedMs?: number;
   skipReplay?: boolean;
 }
 
@@ -145,6 +147,8 @@ export async function runLiveLoop(
   const startMs = Date.now();
   const maxRepairs = options.maxRepairs ?? 5;
   const maxProbes = options.maxProbes ?? 16;
+  const maxLiveReplans = options.maxLiveReplans ?? 12;
+  const maxElapsedMs = options.maxElapsedMs ?? 10 * 60 * 1000;
 
   const capabilities = await ce.hello();
 
@@ -179,6 +183,8 @@ export async function runLiveLoop(
   let proofSeq = 0;
   let stopReason = 'in-progress';
   let verifiedOnce = false;
+  let liveReplans = 0;
+  const seenLiveMenuStates = new Set<string>();
 
   // A live request's start facts are constraints to verify, not observations. Reconcile
   // them with CE before search so stale setup values cannot license the wrong branch.
@@ -202,6 +208,10 @@ export async function runLiveLoop(
   };
 
   while (repairs <= maxRepairs) {
+    if (Date.now() - startMs >= maxElapsedMs) {
+      stopReason = 'elapsed-time-budget-exhausted';
+      break;
+    }
     // Check if goal is already satisfied in live observed state.
     if (evaluatePredicate(goalPredicate, (k) => liveState[k]) === 'true') {
       verifiedOnce = true;
@@ -373,6 +383,29 @@ export async function runLiveLoop(
       if (!outcome?.dialogueChoices?.length && ce.listActions) {
         const afterAction = await ce.listActions(200);
         if (afterAction.screen === 'dialog' && afterAction.scriptName) {
+          liveReplans++;
+          const menuState = JSON.stringify({
+            state: liveState,
+            script: normalizedScriptName(afterAction.scriptName),
+            handlers: (afterAction.dialogOptions ?? []).map((option) => option.procedureName ?? `#${option.id}`).sort(),
+          });
+          if (seenLiveMenuStates.has(menuState)) {
+            stopReason = 'no-progress-live-dialogue-cycle';
+            return {
+              version: ROUTE_SCHEMA_VERSION, status: 'failed', goalId, goalPredicate, capabilities,
+              probes, proofs, divergences, repairs, replayProofs: [],
+              stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+            };
+          }
+          if (liveReplans > maxLiveReplans) {
+            stopReason = 'live-replan-budget-exhausted';
+            return {
+              version: ROUTE_SCHEMA_VERSION, status: 'budget-exhausted', goalId, goalPredicate, capabilities,
+              probes, proofs, divergences, repairs, replayProofs: [],
+              stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+            };
+          }
+          seenLiveMenuStates.add(menuState);
           replanForLiveMenu = true;
           break;
         }
@@ -394,7 +427,7 @@ export async function runLiveLoop(
   if (!verifiedOnce) {
     return {
       version: ROUTE_SCHEMA_VERSION,
-      status: repairs > maxRepairs ? 'budget-exhausted' : 'failed',
+      status: repairs > maxRepairs || stopReason === 'elapsed-time-budget-exhausted' ? 'budget-exhausted' : 'failed',
       goalId,
       goalPredicate,
       capabilities,

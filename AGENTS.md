@@ -24,7 +24,7 @@ Available game controls include `node tools/f2.ts observe` (structured map, near
 
 ## Fast demo workflow
 
-Prefer one isolated session and batch related setup into one call. Use `vanilla` for standard Fallout 2; profile sessions get a private run folder under `../_runs/f2-instances/`.
+Prefer one session and batch related setup into one call. Use `vanilla` for standard Fallout 2; sessions use the configured game folder directly by default.
 
 ```powershell
 node tools/f2.ts start --profile vanilla --session quick-demo --speed 1000 --map desert1.map
@@ -44,8 +44,10 @@ node tools/f2.ts stop --session quick-demo
 - Keep `USAGE.md` current with changes to `tools/f2.ts` or the engine agent.
 - Never edit clean upstream clones `../fallout2-ce/`, `../sfall/` or `../mutantsrising/`.
 - Do not copy sfall code into CE; read behavior and write new code.
-- Keep game files and saves out of this repository. Use a disposable run-folder copy.
+- Keep game files and saves out of this repository. The fork engine is bundled under `engine/` and runs with the configured game folder as its working directory. The runner uses that game folder directly; it never creates copies unless `--instance yes` is explicitly supplied for a parallel run.
+- After a probe that used `--instance yes`, stop its session and remove that named `_runs/f2-instances/<profile>/<session>` folder unless the user asks to preserve it for follow-up.
+- Unattended route runs must have finite time, probe, repair, and live-replan budgets. Stop on repeated observed state/menu combinations, save the run report and evidence, and resume from that checkpoint instead of retrying an unchanged frontier. A long run without a new verified fact is not progress.
 - `.claude/skills` is a symlink to `.agents/skills`; edit skills under `.agents/` only. On Windows, clone with `git clone -c core.symlinks=true` (needs Developer Mode), otherwise the link checks out as a text file.
-- `.agents/skills/jookoi-fallout2-modder/` is a copy; update its source in `../jookoi-fallout2-modder` and recopy.
+- `.agents/skills/jookoi-fallout2-modder/` is a copy; update its source in `../jookoi-fallout2-modder-ce-fork/.agents/skills/jookoi-fallout2-modder` and recopy. Do not use the legacy `../jookoi-fallout2-modder` workspace for this CE-fork project.
 
 Sibling workspaces: `../jookoi-fallout2-ce-forked` (test-agent branch), `../forked-mutantsrising` (private mod work), and `../fo2-mutantsrising/` (test install; copy it before use).
