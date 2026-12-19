@@ -9,7 +9,7 @@
  *   --add <dir>         another folder of the same project, such as a translation
  *   --game-dir <dir>    Fallout 2 install; only root .dat archives are read, read only
  *   --exclude <text>    skip files whose path contains this text
- *   --language <name>   dialogue resource language (default english)
+ *   --language <name>   alias --lang, dialogue resource language (default english)
  *   --manifest-only     emit the same selected input manifest with SHA-256 hashes, without scanning
  * Issue lists leave out scripts nothing was found to use; --include-unused keeps them.
  * Options: --engine ce|sfall   --include-base
@@ -129,7 +129,7 @@ async function main() {
   const args = process.argv.slice(2);
   const option = (name) => { const at = args.indexOf(name); return at < 0 ? undefined : args.splice(at, 2)[1]; };
   const out = option("--out"), engine = option("--engine") || "ce";
-  const language = option("--language") || "english";
+  const language = option("--language") || option("--lang") || "english";
   const manifestOnly = args.includes("--manifest-only") && args.splice(args.indexOf("--manifest-only"), 1);
   const all = args.includes("--include-unused") && args.splice(args.indexOf("--include-unused"), 1);
   const exportTo = option("--export"), treeOf = option("--tree"), depth = Number(option("--depth") || 3);
@@ -139,18 +139,19 @@ async function main() {
   const examples = listed ? JSON.parse(fs.readFileSync(listed, "utf8")) : null;
   const every = (name) => { const found = []; for (let value; (value = option(name)) !== undefined; ) found.push(value); return found; };
   const compiled = every("--compiled"), added = every("--add"), gameDirs = every("--game-dir");
-  const excluded = ["f2-sessions/", "f2-checkpoints/", "f2-timeouts/", "savegame/", ...every("--exclude")]
+  const userExclusions = every("--exclude");
+  const excluded = ["f2-sessions/", "f2-checkpoints/", "f2-timeouts/", "savegame/", ...userExclusions]
     .map((text) => text.replace(/\\/g, "/").toLowerCase());
   const project = args.find((arg) => !arg.startsWith("--"));
   if (engine !== "ce" && engine !== "sfall") throw new Error("--engine is ce or sfall, not " + engine);
   if (args.includes("--install-hooks")) {
     if (!project || !out) throw new Error("--install-hooks needs <repository> and --out <file.html>");
+    if (compiled.length || added.length || gameDirs.length || userExclusions.length) throw new Error("--install-hooks does not keep --compiled, --add, --game-dir or --exclude");
     installHooks(project, out, engine, args.includes("--pre-commit"), includeBase);
   }
-  const apiTsv = read(assets, "api-index.tsv");
+  const apiTsv = read(assets, "api-index.tsv").replace(/\r\n/g, "\n");
 
   let snapshot = null;
-  if ((compiled.length || added.length || gameDirs.length || excluded.length) && args.includes("--install-hooks")) throw new Error("--install-hooks does not keep --compiled, --add, --game-dir or --exclude");
   if (project) {
     if (!manifestOnly && !out && !exportTo) throw new Error("give --out <file.html> or --export <file.md|.csv|.json> with a project folder");
     const files = [project, ...added].flatMap((folder, i) => listFiles(folder, "", [], excluded, i ? "add:" + i : "project"));
@@ -169,7 +170,7 @@ async function main() {
       sourceManifest.sort((a, b) => `${a.source}\0${a.path}`.localeCompare(`${b.source}\0${b.path}`));
       console.log(JSON.stringify({
         graph_schema_version: 2,
-        builder_version: "2026-12-19.4",
+        builder_version: "2026-12-19.5",
         project: path.basename(path.resolve(project)),
         engine,
         language,

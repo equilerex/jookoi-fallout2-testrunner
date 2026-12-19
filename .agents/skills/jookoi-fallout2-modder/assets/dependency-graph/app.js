@@ -26,8 +26,10 @@ const BASE_SIZE = { "message-file": 2.5, quest: 6, town: 8, map: 5, variable: 4 
 const VIEWS = {
   all: { kinds: null, relations: [] },
   story: { kinds: ["script", "variable", "quest", "town", "map"], relations: ["uses message file", "registers hook"] },
-  text: { kinds: ["script", "message-file", "message-id"], relations: ["reads", "sets"] },
+  /* dialog lines stay in the Flow text and in Everything, not on this canvas */
+  text: { kinds: ["script", "message-file"], relations: ["reads", "sets"] },
   code: { kinds: ["script", "api", "hook", "header"], relations: [] },
+  quest: { kinds: ["script", "variable", "quest"], relations: [] },
 };
 const STATUS_COLOR = { error: "#ff5468", warning: "#f6bd60" };
 const SEVERITY = ["error", "warning", "not-checked"];
@@ -42,6 +44,9 @@ const hiddenKinds = new Set(), hiddenRelations = new Set();
 /* Dialog option filters: scripts whose options need these IQ values, or whose conditions mention a text. */
 const dialogIq = new Set();
 let dialogInfo = new Map();
+let view = "all";
+/* Optional derived classes from the route tools, and the quest the Quest view is narrowed to. */
+let mapping = null, questPick = null;
 /* Too many to draw at once; shown for the selected node, or all via the toggle. */
 const ON_DEMAND = new Set(["calls", "reads", "sets", "has script"]);
 /* What actually moves a story along. Places are only used when no such route exists. */
@@ -101,6 +106,9 @@ function load(result, keepCard, isExample) {
   selected = focus = pathStart = chain = null;
   location_ = "";
   history = [];
+  view = "all";
+  mapping = questPick = null;
+  byId("mapping-state").hidden = true;
   byId("trace").hidden = byId("leave-focus").hidden = true;
   markView("all");
   /* a saved page holds its own graph, there is nothing to forget */
@@ -162,10 +170,21 @@ function load(result, keepCard, isExample) {
 const otherEnd = (link, id) => (link.from === id ? link.to : link.from);
 const linksOf = (id, ...relations) => links.get(id).filter((l) => relations.includes(l.relation)).length;
 
+const cellOf = (node) => mapping?.cells["global:" + node.props.number];
+const METER_CLASSES = ["boolean-group-member", "shared-meter", "high-fanout-unclassified"];
+
+/* A variable the story views neither follow nor draw: the route mapping's slice stops, or without a mapping anything heavily shared. */
+function isMeter(id) {
+  const node = nodes.get(id);
+  if (node.kind !== "variable") return false;
+  return mapping ? METER_CLASSES.includes(cellOf(node)?.class) : linksOf(id, "reads", "sets") > 20;
+}
+
 /* Things half the game touches: following them connects everything to everything. */
 function isHub(id) {
   const kind = nodes.get(id).kind;
-  if (kind === "variable") return linksOf(id, "reads", "sets") > 20;
+  /* Everything draws and walks the full graph */
+  if (kind === "variable") return view !== "all" && isMeter(id);
   if (kind === "message-file") return linksOf(id, "uses message file") > HUB;
   if (kind === "script") return linksOf(id, "has script") > 10 || linksOf(id, "reads", "sets") > 60;
   return kind === "hook" || kind === "api";
@@ -174,17 +193,22 @@ function isHub(id) {
 /* Breadth first from the start, not continuing through hubs. With `only`, follows just those
  * relations. Returns id -> [steps, previous, link]. */
 function walk(start, depth, stopAt, only) {
+  // Everything keeps full paths. Its selection overlay stops at busy variables
+  // so a shared reputation write cannot highlight most of the canvas.
+  const highlight = view === "all" && only === LINKED;
+  const hub = (id) => highlight && nodes.get(id).kind === "variable"
+    ? linksOf(id, "reads", "sets") > 20 : isHub(id);
   const found = new Map([[start, [0]]]);
   let frontier = [start];
   for (let step = 1; step <= depth && frontier.length && !found.has(stopAt); step++) {
     const next = [];
     for (const at of frontier) {
-      if (at !== start && isHub(at)) continue;
+      if (at !== start && hub(at)) continue;
       for (const link of links.get(at)) {
         if (only ? !only.has(link.relation) : link.relation === "calls" ? at !== start || depth > 1 : hiddenRelations.has(link.relation) && !ON_DEMAND.has(link.relation)) continue;
         const other = otherEnd(link, at);
         /* karma and the like would swamp a longer chain */
-        if (only && step > 1 && other !== stopAt && nodes.get(other).kind === "variable" && isHub(other)) continue;
+        if ((!highlight || step > 1) && other !== stopAt && nodes.get(other).kind === "variable" && hub(other)) continue;
         if (!found.has(other)) { found.set(other, [step, at, link]); next.push(other); }
       }
     }
@@ -198,14 +222,42 @@ const neighborhood = (id, depth) => new Set(walk(id, depth).keys());
 function around(id) {
   const found = new Set([id]);
   const take = (from, test) => {
-    for (const at of [...found]) if (nodes.get(at).kind === from) for (const link of links.get(at)) if (test(link, at)) found.add(otherEnd(link, at));
+    for (const at of [...found]) if (nodes.get(at).kind === from) for (const link of links.get(at)) {
+      const other = otherEnd(link, at);
+      if (test(link, at) && !(nodes.get(other).kind === "variable" && isHub(other))) found.add(other);
+    }
   };
   take("town", (l) => l.relation === "in town");
   take("quest", (l) => l.relation === "tracked by");
   take("map", (l) => l.relation === "has script");
   for (const at of [...found]) if (nodes.get(at).kind === "script" && isHub(at)) found.delete(at);
   take("script", (l) => ["uses message file", "references", "reads", "sets", "registers hook"].includes(l.relation));
-  for (const at of [...found]) if (nodes.get(at).kind === "variable" && isHub(at)) found.delete(at);
+  return found;
+}
+
+/* The picked quest (or every quest), its tracked variable, the scripts that set or read it, and
+ * quests whose variable one of its writing procedures also reads or writes. */
+function questScope() {
+  const found = new Set();
+  const quests = questPick ? [questPick] : data.nodes.filter((n) => n.kind === "quest").map((n) => n.id);
+  for (const quest of quests) {
+    found.add(quest);
+    for (const tracked of links.get(quest)) {
+      if (tracked.relation !== "tracked by" || isMeter(tracked.to)) continue;
+      found.add(tracked.to);
+      for (const link of links.get(tracked.to)) {
+        if (link.relation !== "sets" && link.relation !== "reads") continue;
+        found.add(link.from);
+        if (link.relation !== "sets") continue;
+        const writing = new Set(link.evidence.map((e) => e.procedure));
+        for (const other of links.get(link.from)) {
+          if ((other.relation !== "sets" && other.relation !== "reads") || other.to === tracked.to || isMeter(other.to)) continue;
+          if (!other.evidence.some((e) => writing.has(e.procedure))) continue;
+          for (const neighbor of links.get(other.to)) if (neighbor.relation === "tracked by") found.add(neighbor.from).add(other.to);
+        }
+      }
+    }
+  }
   return found;
 }
 
@@ -227,6 +279,7 @@ function drawLinks(visible, web) {
     graph.addEdgeWithKey(key, link.from, link.to, { lit, hidden: false });
   };
   if (chain) return chain.links.forEach(add);
+  if (view === "quest" && !focus) return data.edges.filter((l) => l.relation === "tracked by" || l.relation === "sets" || l.relation === "reads").forEach(add);
   if (selected) links.get(selected).forEach(add);
   if (web) for (const link of data.edges) if (LINKED.has(link.relation) && web.has(link.from) && web.has(link.to)) add(link);
   if (selected && !focus) return;
@@ -243,13 +296,14 @@ function apply() {
   const steps = focus ? walk(focus.id, focus.depth, undefined, focus.depth > 1 ? STORY : undefined) : null;
   const scope = chain ? new Set(chain.ids) : steps ? new Set(steps.keys()) : null;
   const dialogScope = !scope ? dialogMatches() : null;
+  const quest_ = view === "quest" && !scope ? questScope() : null;
   const near = !scope && selected ? (byId("linked").checked ? new Set(walk(selected, Number(chosen("reach")), undefined, LINKED).keys()) : neighborhood(selected, 1)) : null;
   const place_ = location_ && !scope ? around(location_) : null;
   const visible = new Set(data.nodes.filter((node) => (scope ? scope.has(node.id)
-    : (!place_ || place_.has(node.id)) && !hiddenKinds.has(node.kind) && !(problems && !statusColor(node)) && !(isolated && links.get(node.id).length > 0) && (!dialogScope || dialogScope.has(node.id)))).map((n) => n.id));
+    : (!place_ || place_.has(node.id)) && (!quest_ || quest_.has(node.id)) && !(view === "story" && isMeter(node.id)) && !hiddenKinds.has(node.kind) && !(problems && !statusColor(node)) && !(isolated && links.get(node.id).length > 0) && (!dialogScope || dialogScope.has(node.id)))).map((n) => n.id));
 
   /* a different set of nodes gets its own layout, so filtering shows structure instead of holes */
-  const next = chain ? "chain " + chain.ids.join() : focus ? "focus " + focus.id + " " + focus.depth : [...hiddenKinds, problems, isolated, location_, dialogScope && dialogScope.size, ...dialogIq, byId("dialog-text").value, byId("dialog-conditional").checked].join();
+  const next = chain ? "chain " + chain.ids.join() : focus ? "focus " + focus.id + " " + focus.depth : [view, questPick, mapping?.graphHash, ...hiddenKinds, problems, isolated, location_, dialogScope && dialogScope.size, ...dialogIq, byId("dialog-text").value, byId("dialog-conditional").checked].join();
   const moved = next !== shape && !(shape === "" && !scope && visible.size === data.nodes.length);
   const shown = () => data.nodes.filter((n) => visible.has(n.id));
   if (moved) {
@@ -325,13 +379,15 @@ function markView(name) {
 
 function setView(name) {
   if (!data) return;
-  const view = VIEWS[name];
+  const shape_ = VIEWS[name];
+  questPick = name === "quest" && selected && nodes.get(selected).kind === "quest" ? selected : null;
+  view = name;
   hiddenKinds.clear();
   hiddenRelations.clear();
   clearDialogFilters();
   ON_DEMAND.forEach((r) => hiddenRelations.add(r));
-  if (view.kinds) for (const node of data.nodes) if (!view.kinds.includes(node.kind)) hiddenKinds.add(node.kind);
-  view.relations.forEach((r) => hiddenRelations.add(r));
+  if (shape_.kinds) for (const node of data.nodes) if (!shape_.kinds.includes(node.kind)) hiddenKinds.add(node.kind);
+  shape_.relations.forEach((r) => hiddenRelations.add(r));
   chain = focus = selected = null;
   byId("trace").hidden = byId("leave-focus").hidden = true;
   markView(name);
@@ -404,12 +460,14 @@ function fit() {
 function select(id, remember = true) {
   if (remember && selected && selected !== id) history.push(selected);
   selected = id;
+  if (view === "quest" && (!id || nodes.get(id).kind === "quest")) questPick = id;
   showDetails();
   apply();
 }
 
 function reveal(id) {
   const node = nodes.get(id);
+  if (view === "story" && isMeter(id)) setView("all");
   hiddenKinds.delete(node.kind);
   buildFilters();
   if (focus) focus.id = id;
@@ -610,8 +668,29 @@ function showDialog(box, node) {
   }
 }
 
+const CLASS_NAMES = { "quest-variable": "quest variable", "boolean-group-member": "boolean-group member", "shared-meter": "shared meter", "high-fanout-unclassified": "high-fanout unclassified", ungrouped: "ungrouped" };
+
+/* Identity and class of a variable. Presentation only, every edge stays listed below. */
+function showCell(box, variable) {
+  const cell = cellOf(variable), number = variable.props.number;
+  const prop = (name, value) => {
+    const p = make("p", "prop");
+    p.append(make("b", "", name + " "), value);
+    box.append(p);
+  };
+  prop("cell", "global:" + number + " · " + variable.id);
+  prop("spelled", [...new Set([variable.label, "global:" + number, ...(cell?.surfaces || [])])].join(", "));
+  prop("class", cell ? CLASS_NAMES[cell.class] + (cell.wide ? " (quest-variable-wide)" : "") : "unknown, no route mapping loaded");
+  if (cell?.class !== "boolean-group-member") return;
+  box.append(make("p", "dim", "Written together with these. A read of one member is not a read of another."));
+  for (const member of mapping.groups[cell.groupIndex].members) if (member.cellId !== cell.cellId) {
+    box.append(nodeButton(mapping.cells[member.cellId].nodeId, "0 ×" + member.zeroWrites + " · 1 ×" + member.oneWrites));
+  }
+}
+
 /* Who moves a variable, and who reacts to it. */
 function showVariableUse(box, variable) {
+  showCell(box, variable);
   for (const [relation, title] of [["sets", "Changed by"], ["reads", "Checked by"]]) {
     const list = links.get(variable.id).filter((l) => l.relation === relation);
     section(box, title, list, (link) => {
@@ -704,29 +783,63 @@ function showProcedures(box, node, procedures) {
     return item;
   };
 
+  // Keep the full effect list in List. Flow attaches quest and meter changes
+  // to each incoming choice, including links back to a previously shown block.
+  const variables = new Map();
+  for (const n of data.nodes) if (n.kind === "variable") {
+    variables.set(n.label, n);
+    variables.set(String(n.props.number), n);
+  }
+  const effectsFor = (entry) => {
+    const quest = [], shared = [], other = [];
+    for (const e of entry.effects || []) {
+      if (e.do === "set_script_var" || e.do === "set_frame_var") continue;
+      const target = e.do === "set_global_var" && variables.get(String(e.args[0]));
+      if (target && links.get(target.id).some((l) => l.relation === "tracked by")) quest.push(e);
+      else if (target && isMeter(target.id)) shared.push(e);
+      else other.push(e);
+    }
+    return { quest, shared, other };
+  };
+  const appendChanges = (parent, { quest, shared }) => {
+    for (const e of quest) parent.append(row("effects", e));
+    if (shared.length) {
+      const line = make("div", "proc-row effects", "reputation changes");
+      line.title = shared.map((e) => e.args.join(", ") + (e.when?.length ? " if " + e.when.join(" and ") : "")).join("\n");
+      parent.append(line);
+    }
+  };
+
   /* Conversation as a tree: an option opens the procedure it jumps to; a procedure already shown links back. */
   const flow = () => {
     const shownAt = new Map();
     const hasDialog = (n) => procedures[n] && (procedures[n].replies || procedures[n].options);
-    const jump = (name) => {
+    const jump = (name, fromChoice = false) => {
       if (shownAt.has(name)) {
         const back = make("button", "link proc-back", "↩ " + name + " (shown above)");
         back.onclick = () => { for (let up = shownAt.get(name); up && up !== list; up = up.parentElement) if (up.tagName === "DETAILS") up.open = true; shownAt.get(name).scrollIntoView({ block: "center" }); };
         return back;
       }
       const wrap = make("div", "proc-nest");
-      wrap.append(block(name));
+      wrap.append(block(name, fromChoice));
       return wrap;
     };
-    const block = (name) => {
+    const block = (name, fromChoice = false) => {
       const entry = procedures[name], card = make("details", "proc");
       card.open = true;
       shownAt.set(name, card);
       card.append(make("summary", "", name));
-      for (const part of ["replies", "effects"]) for (const e of entry[part] || []) card.append(row(part, e));
+      for (const e of entry.replies || []) card.append(row("replies", e));
+      const changes = effectsFor(entry);
+      if (!fromChoice) appendChanges(card, changes);
+      for (const e of changes.other) card.append(row("effects", e));
       for (const e of entry.options || []) {
-        card.append(row("options", e));
-        if (e.to && procedures[e.to]) card.append(jump(e.to));
+        const option = row("options", e);
+        card.append(option);
+        if (e.to && procedures[e.to]) {
+          appendChanges(option, effectsFor(procedures[e.to]));
+          card.append(jump(e.to, true));
+        }
       }
       for (const e of entry.calls || []) {
         card.append(row("calls", e));
@@ -1141,6 +1254,25 @@ byId("fit").onclick = fit;
 byId("linked").onchange = byId("reach").onchange = apply;
 byId("leave-focus").onclick = () => setFocus(null);
 byId("location").onchange = (event) => { location_ = event.target.value; chain = focus = selected = null; F2Ui.closeMenu(); showDetails(); apply(); };
+byId("mapping").onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file || !data) return;
+  const state = byId("mapping-state");
+  state.hidden = false;
+  try {
+    const loaded = JSON.parse(await file.text());
+    if (loaded.mappingSchema !== 1 || !loaded.cells) throw new Error("not a schema 1 route mapping");
+    const stale = Object.values(loaded.cells).filter((cell) => nodes.get(cell.nodeId)?.label !== cell.label).length;
+    if (stale) throw new Error(stale + " variables do not match this graph");
+    mapping = loaded;
+    state.textContent = "Route mapping " + loaded.graphHash + " loaded.";
+    showDetails();
+    apply();
+  } catch (error) {
+    state.textContent = "Mapping not loaded: " + error.message;
+  }
+};
 for (const button of document.querySelectorAll(".views [data-view]")) button.onclick = () => setView(button.dataset.view);
 /* back to the plain view: whatever was selected, focused or searched is dropped */
 byId("reset").onclick = () => {

@@ -722,7 +722,7 @@
       sourceManifest.push({ source: file.source || "project", path: file.path, size: file.size, modified: file.modified, ...(file.sha256 ? { sha256: await file.sha256() } : {}) });
     }
     sourceManifest.sort((a, b) => a.source.localeCompare(b.source) || a.path.localeCompare(b.path));
-    return { graph_schema_version: 2, builder_version: "2026-12-19.4", project: options.project || "project", engine, language: options.language || "english", include_base: Boolean(options.includeBase), source_manifest: sourceManifest, coverage, unused_variables: story.unused, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
+    return { graph_schema_version: 2, builder_version: "2026-12-19.5", project: options.project || "project", engine, language: options.language || "english", include_base: Boolean(options.includeBase), source_manifest: sourceManifest, coverage, unused_variables: story.unused, unscanned_scripts: unscanned, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
   }
 
   const api = { scanProject, parseApiIndex, parseInt2 };

@@ -22,6 +22,7 @@
   <button data-view="story">Story</button>
   <button data-view="text">Dialog</button>
   <button data-view="code">Code</button>
+  <button data-view="quest" title="The selected quest, or every quest: its variable, the scripts on it and neighbor quests">Quest</button>
   <button id="reset" title="Clear selection, focus, location and search; keeps the view and filters switches">Reset</button>
 </nav>
 
@@ -91,6 +92,8 @@
       <button class="btn" data-export="tree.md" title="Select a node first" disabled>Node tree .md</button>
       <button class="btn" data-export="graph.json">Graph .json</button>
     </div>
+    <label class="btn btn--wide" title="route-mapping-*.json from the route tools. Decides which shared variables the story views skip.">Load route mapping…<input id="mapping" type="file" accept=".json" hidden></label>
+    <p class="dim" id="mapping-state" hidden></p>
     <button class="btn btn--wide" id="save" title="One self-contained HTML with this graph, to send or upload" hidden>Save as HTML</button>
     <label class="switch" id="save-text-label" title="Off: no dialog lines, quest wording or script descriptions. Place names stay." hidden><span>Include dialog text</span><input id="save-text" type="checkbox" role="switch" checked></label>
   </section>
