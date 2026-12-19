@@ -18,13 +18,15 @@ The world-map observation was inconclusive. CE classified a Scroll Blocker as an
 
 ### 4B — Required gameplay actions
 
-Prove each required action with a small spec and before/after observations. Label isolated mechanic checks. Cover lockpick with bounded recoverable failures, container loot and item count, timed item use with retreat and delayed barrier change, and handler-bound speech followed by observed unlock. Verify actual CE support. Resolve repeated door scripts by context and identity. Dispatch or timer expiry alone cannot prove an effect.
+Each check answers one question, has a finite budget, and records before/after evidence. Use live play only for named research or validation; no manual quest construction. On failure, change the spec or underlying tool before rerunning. Commit work in progress without making tests a commit gate.
 
-**4B lockpick diagnostic.** Isolated specs/vanilla/foyer-lockpick.json passed 3/3 in session 2026-12-19T14-04-08-973Z. Script 26 dispatched on door 102, locked to unlocked in one attempt, 25 XP, same door opened. Patched location and startup probe errors exclude earned proof. Fixture checks retry, exhaustion, jam, wrong dispatch, replacement and already unlocked.
+**Lockpick:** isolated diagnostic passed. Door 102/SID 26 changed locked→unlocked in one confirmed attempt; same door opened. Fixture covers retry, exhaustion, jam, wrong dispatch, replacement and already-unlocked. Patched start; not earned-route proof.
 
-**4B loot diagnostic.** Isolated specs/vanilla/temple-loot.json passed 2/2 in 2026-12-19T14-07-26-015Z. Container 358 PID 244, player item 85 count 0 to 1 after Take All. The earlier 14-05-59-587Z run failed when combat interrupted the post-transfer check. Recovery now resumes only the readback. A fixture verifies that interruption. The live repeat fought before looting. Both sessions stopped. Next prove player-controlled inventory use, timer, retreat and barrier change. Avoid the setup-based probe's forced hand state.
+**Loot:** `specs/vanilla/temple-loot.json` passed 2/2; Pot PID 244 transferred item PID 85 (0→1). Recovery resumes readback after combat; fixture covers interruption. Patched start; diagnostic only.
 
-Defer trap-specific policies and tests unless a hazard blocks the current example. Ordinary damage is valid gameplay. Builder 2026-12-19.4 retains spatial regions for later use. The 18 ARCAVES candidates are on elevation 1. The browser check passed with a scripts folder. Rebuilding public examples requires demo_graphs.local.json in the modder workspace.
+**Timed use:** `specs/vanilla/temple-timed-item.json` is committed but unverified. Loot passed; item-use protocol timed out before CE acknowledgment. Direct equip was also refused for this misc item. Redesign the timer action so it does not block the protocol handler, then rerun the spec. No timer or barrier effect is claimed.
+
+Defer trap tuning unless it blocks a check. Builder 2026-12-19.4 retains spatial regions; 18 ARCAVES candidates are elevation 1. Public graph rebuild still needs the modder workspace's `demo_graphs.local.json`.
 
 ### 4C — Executable route from verified actions
 

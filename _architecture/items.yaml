@@ -282,7 +282,18 @@ items:
       4B isolated door lockpick passed 3/3. Route suite 69/69. Session closed. Next inventory delta from container loot.
 
       4B isolated loot passed 2/2 with verified 0 to 1 item count. Suite 70/70 includes interrupted loot readback without repeated transfer. Next timed item use.
+
+      Phase 4B timed-use check is committed but unverified. Loot passed; CE inventory_use timed out before acknowledgment. Next: redesign timer invocation without blocking the protocol, then rerun the bounded spec. Workflow/read map: _architecture/ARCHITECTURE.md; agent-feed work is tracked separately.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T14:08:32Z
+    ts_touched: 2026-12-19T18:18:18Z
+  n3rp:
+    title: Add configurable AI telemetry feed
+    status: backlog
+    priority: 13000
+    body: Add an agent-facing live selector for requested event types and state fields. Keep viewer output full and durable logs meaningful by default; verbose remains opt-in. Avoid boot logs and raw object dumps unless explicitly requested.
+    ts_created: 2026-12-19T18:18:24Z
+    ts_started: null
+    ts_done: null
+    ts_touched: 2026-12-19T18:18:24Z
