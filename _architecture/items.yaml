@@ -301,10 +301,12 @@ items:
       2026-12-19 process delivery 3 audited: route loop caps probes/repairs/replans/time and per-action retries; tests cover elapsed stop and interrupted-action-only retry. Repeated menu/divergence stops are present. No aggregate action-count or damage budget is enforced; the work contract remains explicit about declaring both. No extra guard layer or tests added. Next: delivery 4 outcome applicability audit.
 
       2026-12-19 process delivery 4 audit passed: character stats/perks/skills feed tri-state guard evaluation (false pruned, true accepted, unknown retained as assumptions); action preconditions are currently constant true. probability, retryLimit, resourceDeltas have no producers/consumers. Adapter emits coarse effect outcomes; search skips failure outcomes and ranks terminal/irreversible risk, but not odds or unmodeled material side effects. survival.ts uses externally supplied damage/ammo ranges and retry classifications separately. No fields/fixtures added without graph/runtime evidence. Next: delivery 5 reusable workflow extraction.
+
+      2026-12-19 process delivery 5 complete: created portable .agents/skills/jookoi-infrastructure-plan-work/SKILL.md with start card, scoped delivery/review/commit workflow, bounded runtime protocol and stall handoff. AGENTS.md now points to the skill while preserving Fallout controls. Skill validator passes; no runtime or game tests. Next: integrated review of deliveries 1–5, then one bounded proof question.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T19:22:30Z
+    ts_touched: 2026-12-19T19:24:25Z
   n3rp:
     title: Add configurable AI telemetry feed
     status: backlog

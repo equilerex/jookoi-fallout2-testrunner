@@ -2,15 +2,9 @@
 
 Standalone Fallout 2 test runner and CE behavior-probe workspace.
 
-## Infrastructure plan work contract (temporary)
+## Infrastructure plan work
 
-This process guidance is being proven for the current infrastructure plan. It will be extracted into reusable guidance, then this section reduced to runner-specific rules.
-
-- Start from the active Paper Trail item/plan, then use `_architecture/ARCHITECTURE.md` to locate owners. Workflow details: `_architecture/plans/2026-12-19-agent-work-process-architecture-and-telemetry.md`. Keep the current objective, phase, next action, and stop condition visible in the plan.
-- Read code by ownership and symbol search; inspect only relevant slices. Do not reread unchanged files without a reason.
-- Run the game only for a named research or validation question with expected evidence, a decision it enables, setup provenance, and finite time/action/replan budgets. No manual exploration or route-spec authoring. After a failed result, change the tool or model before one targeted rerun; never repeat an unchanged frontier.
-- Record concise checkpoints at stable deliveries and at least every 20 minutes during long work. Commit each coherent work-in-progress milestone before validation; a failing validation does not block that commit.
-- Follow the active plan's phase gates. Do not begin a later phase until the current delivery is reviewed.
+For multi-deliverable infrastructure plans, follow `.agents/skills/jookoi-infrastructure-plan-work/SKILL.md`. The active workflow plan is `_architecture/plans/2026-12-19-agent-work-process-architecture-and-telemetry.md`; runner and game-specific controls remain in this file.
 
 ## Required preflight for agents
 
