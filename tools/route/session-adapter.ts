@@ -199,11 +199,13 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
         return { reason: `target "${selector}" cannot be safely resolved from an incomplete live target list (${inspection.actions.targets?.length ?? 0}/${inspection.actions.targetCount ?? 'unknown'}; limit ${inspection.actions.targetLimit ?? 'unknown'}); use id:N from a current complete inspection` };
       }
       const lowered = selector.toLowerCase();
-      const observed = (inspection.observation.objects ?? []).filter((object: any) =>
-        String(object.name ?? '').toLowerCase() === lowered ||
-        String(object.to ?? '').toLowerCase() === lowered ||
-        String(object.kind ?? '').toLowerCase() === lowered ||
-        `tile:${object.tile}` === lowered);
+      const destination = lowered.startsWith('exit:') ? lowered.slice('exit:'.length) : undefined;
+      const observed = (inspection.observation.objects ?? []).filter((object: any) => destination !== undefined
+        ? String(object.kind ?? '').toLowerCase() === 'exit' && String(object.to ?? '').toLowerCase() === destination
+        : String(object.name ?? '').toLowerCase() === lowered ||
+          String(object.to ?? '').toLowerCase() === lowered ||
+          String(object.kind ?? '').toLowerCase() === lowered ||
+          `tile:${object.tile}` === lowered);
       if (observed.length !== 1) return { reason: observed.length > 1
         ? `target "${selector}" is ambiguous (${observed.length} nearby objects)`
         : resolved.reason ?? `target "${selector}" could not be resolved` };

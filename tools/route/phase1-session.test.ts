@@ -92,12 +92,13 @@ test('Phase 1: named attach validates descriptor, scopes record windows, and det
   }
 });
 
-test('named target action centers a reachable off-screen target and refreshes identity before clicking', async () => {
+test('named exit navigation resolves a semantic destination, centers it, and refreshes identity before clicking', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-center-target-'));
   const record = path.join(root, 'session.jsonl');
   fs.writeFileSync(record, '');
   const sessionId = 'center-target';
   let actionReads = 0;
+  let observationReads = 0;
   const commands: Array<{ command: string; arguments: string[]; payload?: any }> = [];
   const server = http.createServer(async (req, res) => {
     res.setHeader('content-type', 'application/json');
@@ -110,7 +111,10 @@ test('named target action centers a reachable off-screen target and refreshes id
     const request = JSON.parse(body);
     commands.push({ command: request.command, arguments: request.arguments ?? [], payload: request.options?.json ? JSON.parse(request.options.json) : undefined });
     if (request.command === 'observe') {
-      res.end(JSON.stringify({ ok: true, result: { type: 'observe', map: 'fixture.map', objects: [] }, feed: [] }));
+      observationReads++;
+      res.end(JSON.stringify({ ok: true, result: { type: 'observe', map: 'fixture.map', objects: [
+        { to: 'Temple: Foyer', kind: 'exit', tile: 15887, ...(observationReads > 1 ? { at: [320, 240] } : {}) },
+      ] }, feed: [] }));
       return;
     }
     if (request.command === 'center') {
@@ -131,7 +135,7 @@ test('named target action centers a reachable off-screen target and refreshes id
       res.end(JSON.stringify({ ok: true, result: {
         type: 'actions', ok: true, revision: actionReads, screen: 'field', map: 'fixture.map',
         targetsComplete: true, targetCount: 1, targetLimit: 64,
-        targets: [{ id: 99, kind: 'critter', name: 'Klint', tile: 21101, pid: 16777219, sid: 751, steps: 4, ...(actionReads > 1 ? { at: [320, 240] } : {}) }],
+        targets: [{ id: 99, kind: 'exit', name: 'Exit Grid', tile: 15887, pid: 83886103, steps: 4, ...(actionReads > 1 ? { at: [320, 240] } : {}) }],
       }, feed: [] }));
       return;
     }
@@ -148,9 +152,9 @@ test('named target action centers a reachable off-screen target and refreshes id
     const attached = await attachRunnerSession({ sessionId, workspaceRoot: root });
     try {
       const initial = await attached.inspect();
-      const result = await attached.clickTarget('pid:16777219', initial);
-      assert.deepEqual(result.target, { id: 99, pid: 16777219, sid: 751, name: 'Klint', kind: 'critter', tile: 21101 });
-      assert.deepEqual(commands.find((entry) => entry.command === 'center')?.arguments, ['21101']);
+      const result = await attached.clickTarget('exit:Temple: Foyer', initial);
+      assert.deepEqual(result.target, { id: 99, pid: 83886103, sid: undefined, name: 'Exit Grid', kind: 'exit', tile: 15887 });
+      assert.deepEqual(commands.find((entry) => entry.command === 'center')?.arguments, ['15887']);
       assert.deepEqual(commands.find((entry) => entry.command === 'click')?.arguments, ['320', '240']);
       assert.equal(actionReads, 2, 'the target list is refreshed after centering before a click is sent');
     } finally {

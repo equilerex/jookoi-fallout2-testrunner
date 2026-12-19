@@ -43,6 +43,21 @@ test('live target resolution refuses duplicate identities and reports truncated 
   assert.equal(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, { ...live, targets: [live.targets[0]] }).target?.pid, 16777235);
 });
 
+test('semantic PID and script-index selectors rebind after a target moves to a new tile', () => {
+  const first = {
+    ok: true, revision: 1, screen: 'field', map: 'temple.map', dialogOptions: [], targetsComplete: true, targetCount: 1, targetLimit: 64,
+    targets: [{ id: 11, kind: 'critter', name: 'Guard', tile: 100, pid: 16777235, sid: 10, steps: 12 }],
+  };
+  const moved = {
+    ...first, revision: 2,
+    targets: [{ ...first.targets[0], id: 27, tile: 412, steps: 3, at: [420, 211] as [number, number] }],
+  };
+
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'pid:16777235' }, moved).target?.id, 27);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'pid:16777235' }, moved).target?.tile, 412);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, moved).target?.tile, 412);
+});
+
 function makePhase3DialogGraph(): RawGraph {
   return {
     project: 'synthetic-broker-dialog',

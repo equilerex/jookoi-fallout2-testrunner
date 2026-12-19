@@ -538,7 +538,7 @@ export async function cmdAct(args: string[]): Promise<void> {
   const verb = getOption(args, '--verb');
   const targetSelector = getOption(args, '--target');
   const profile = getOption(args, '--profile');
-  if (!sessionId || !workDir || !verb) throw new Error('usage: node tools/route.ts act --session <id> --verb <verb> --work <work-dir> [--profile <name>] [--target <name|tile:N|id:N|pid:N|sid:N>] [--option N|--code N]');
+  if (!sessionId || !workDir || !verb) throw new Error('usage: node tools/route.ts act --session <id> --verb <verb> --work <work-dir> [--profile <name>] [--target <name|exit:destination|tile:N|id:N|pid:N|sid:N>] [--option N|--code N]');
   if (targetSelector && (getOption(args, '--option') || getOption(args, '--code'))) throw new Error('target actions do not accept --option or --code');
   if (getOption(args, '--option') && getOption(args, '--code')) throw new Error('choose either --option or --code');
   const option = getOption(args, '--option');

@@ -932,3 +932,18 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 - map: Temple Entrance
 - steps:
   - click (walk) critter Klint at tile 21101
+
+## F074 Game process exited during combat
+
+- status: seen
+- sessions: 2026-12-19T12-52-10-061Z
+- first: 2026-12-19
+- last: 2026-12-19
+- source: phase3-live-exit | path:../_runs/vanilla | profile:vanilla
+- map: Temple: Foyer
+- steps:
+  - jump to artemple.map
+  - click (walk) exit Temple: Foyer at tile 15887
+  - combat-start; screen advanced to combat-player-turn
+  - game process exited with code null; digest recorded no crash or combat result
+  - combat outcome unresolved; no live process remained to advance the turn
