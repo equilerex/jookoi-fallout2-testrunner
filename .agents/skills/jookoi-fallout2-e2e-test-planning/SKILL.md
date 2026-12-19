@@ -7,6 +7,8 @@ description: "Use when asked to plan a long Fallout 2 story route, main quest pl
 
 Plan campaign routes as actions over changing game state. Quest titles and script references help locate dependencies; they do not establish that a route is playable.
 
+Follow the portable work/live-tool rules in [`docs/agent-workflow.md`](../../../docs/agent-workflow.md). Use developer design notes to identify goals, pacing and progression needs; treat claimed sequences, XP totals, thresholds and rewards as hypotheses until graph/source evidence supports them. If useful design context is missing, request it before extended trial-and-error route construction; if unavailable, continue with explicit uncertainty.
+
 ## Read first
 
 1. Read `SPEC-GUIDE.md` for test types, field movement, world-map travel, combat, and action evidence.

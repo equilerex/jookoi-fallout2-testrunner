@@ -70,6 +70,7 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 
 - **Level-up acceptance:** handler/policy and docs are implemented; successful spend, `ignore`, perk/random-seed, and readback proof remain open. The only found live attempt crashed in Mutants Rising setup (`op_has_trait: Trait out of range`) and produced no spec report; it is not a pass. See [level-up plan](2026-12-17-level-up.md). Queue vanilla proof for a route that actually needs it.
 - **Vanilla main-quest route map:** active plan above. Publish graph-derived Temple and Arroyo sections as reusable examples; full-playthrough tests must still earn that opening, while focused follow-ups may load its earned checkpoint.
+- **Portable agent workflow:** [`docs/agent-workflow.md`](../../docs/agent-workflow.md) is the durable, game-independent guide for work cards, targeted reading, bounded live/desktop use and handoffs. `AGENTS.md`, README and relevant skills link to it.
 - **CE follow-up probes:** conditional on a specific scenario need, not a general compatibility campaign. See [retired runner plan](archived-plans/2026-12-16-in-game-test-runner.md) for historical candidates.
 
 ## Rules shared by every phase

@@ -18,8 +18,8 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 ## Current work card
 
 - Objective: map the vanilla main-quest backbone and opening seed from cached graph evidence.
-- Phase: graph provenance and path discovery.
-- Next: resolve why the terminal ending fact has no producer in the cached graph, then search the opening and Arroyo goals independently.
+- Phase: static campaign mapping.
+- Next: inspect the terminal producer gap and bounded section links using the supplied design goals; avoid another full-route search unless graph coverage has changed.
 - Stop: record graph-supported route segments and gaps; do not infer a campaign route from town names or walkthrough order.
 - Runtime: none.
 
@@ -30,6 +30,10 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 ## First search result
 
 The New Game → `goal:terminal:encfite:map_exit_p_proc:endgame_slideshow` search was blocked after one expansion: zero candidates, frontier exhausted. The slice has no action producing `ending:endgame_slideshow:script:encfite:map_exit_p_proc`, which is absent at start. This is a graph coverage/discovery gap, not evidence that the game route is impossible. Do not retry the same search unchanged. Next inspect goal producers and graph-builder coverage, then use narrower section goals (Temple/Arroyo) if terminal linkage remains unavailable. Search report: `../_runs/vanilla-main-quest-work/search-result.json` (local, outside git).
+
+## Design input
+
+User supplied two planning notes: a main-story outline and an XP/gear/companion progression curriculum. Use them to seed candidate goals (GECK/elder/endgame, quest outcomes, readiness and optional XP loops), not as a scripted route or source of mechanical truth. Verify order, gates, rewards, thresholds and compatibility against the vanilla dependency graph and modder references. The route should be non-cheat and continuous from New Game; progression content is included only where it supports readiness or required goals. Do not spend extended effort forcing a dependency-only full-route search when the graph lacks linkage; record the gap and compose bounded sections from verified graph edges plus supplied design intent.
 
 ## Deliverables
 

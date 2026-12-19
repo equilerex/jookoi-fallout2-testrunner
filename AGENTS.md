@@ -6,6 +6,8 @@ Standalone Fallout 2 test runner and CE behavior-probe workspace.
 
 For multi-deliverable infrastructure plans, follow `.agents/skills/jookoi-infrastructure-plan-work/SKILL.md`. The active workflow plan is `_architecture/plans/2026-12-19-agent-work-process-architecture-and-telemetry.md`; runner and game-specific controls remain in this file.
 
+Portable work-card, targeted-reading, live-tool, evidence and handoff rules: [`docs/agent-workflow.md`](docs/agent-workflow.md). Skills should link to this shared guide instead of copying generic rules.
+
 ## Required preflight for agents
 
 Before controlling the game, read `USAGE.md`, `docs/live-control.md`, and the applicable repository skill in `.agents/skills/`. These are required references for runner commands, movement, setup, and scenario limits. Use the programmatic runner first; do not guess at controls or use screenshots as a substitute for its APIs.

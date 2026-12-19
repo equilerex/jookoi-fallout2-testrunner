@@ -7,6 +7,8 @@ description: "Use when implementing a multi-deliverable infrastructure plan acro
 
 Use this workflow for substantial infrastructure plans. Follow the repository's `AGENTS.md`, active work ledger, and central roadmap when present; this skill does not replace project-specific rules.
 
+For portable practices (targeted source reading, live/desktop use, concise evidence, commits, and handoffs), see the repository's `docs/agent-workflow.md`. Keep project-specific setup and safety rules in repo instructions.
+
 ## Start with a work card
 
 Read the current roadmap, active plan, and matching work item first. Continue from recorded status; do not repeat completed or reviewed deliveries. Use the architecture map or targeted symbol searches to locate code. Read only the relevant slices and reuse context already gathered in the session.
