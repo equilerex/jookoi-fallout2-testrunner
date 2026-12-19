@@ -1,0 +1,61 @@
+# Semantic live test runner roadmap
+
+Date: 2026-12-19. Status: proposed; Phase 1 not started.
+
+Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. Do not treat this as approval to start every phase.
+
+## The three workflows
+
+1. **Quest regression:** repeat meaningful player-like quest completions and prove semantic outcomes.
+2. **Interactable chaos:** exercise declared target/action coverage and find crashes or unexpected behavior.
+3. **AI-led investigation:** quickly inspect, set up, act, and verify a focused live question; reuse this workflow to author the other two test types.
+
+## System shape
+
+```mermaid
+flowchart TD
+  MODEL[Semantic mod/script model] --> PLAN[Quest goal and waypoint planner]
+  PLAN --> LIVE[Live target/dialogue resolver and executor]
+  CHAOS[Chaos target/action queue] --> LIVE
+  AI[AI/operator actions and focused probes] --> LIVE
+  LIVE --> SESSION[Named game session]
+  SESSION --> OBS[Fresh state, events and active options]
+  OBS --> PLAN
+  OBS --> PROOF[Semantic proof and compact report]
+  PROOF --> LOOKUP[ID-based detail lookup]
+  LOOKUP --> AI
+```
+
+The contract separates the **goal** from the **candidate path** and **actual execution**. Goals are semantic state/effect predicates plus scenario-specific constraints. Candidate action paths can change as the mod changes. Live evidence decides whether the goal and required constraints were met.
+
+Default authoring is waypoint-first: specify semantic start/goal anchors and any required intermediate points; let the planner find the steps between them. A strict recorded action sequence is an opt-in constraint. Keep specs compact and ID-based; fetch detailed graph, producer, procedure, target, route, and evidence information through on-demand tooling.
+
+## Phases
+
+1. [Reuse a named live session and prove the operator loop](phases/2026-12-19-phase-1-session-and-operator.md)
+2. [Prove one semantic dialogue consequence](phases/2026-12-19-phase-2-dialogue-outcome.md)
+3. [Resolve targets and navigate from current world state](phases/2026-12-19-phase-3-dynamic-world.md)
+4. [Complete one adaptable earned quest route](phases/2026-12-19-phase-4-earned-route.md)
+5. [Measure bounded interactable chaos coverage](phases/2026-12-19-phase-5-chaos-coverage.md)
+
+Work one phase at a time. Review its evidence and gate before starting the next. If a gate fails, stay in that phase and revise only what is needed to satisfy its purpose.
+
+## Rules shared by every phase
+
+- **Optimize for speed.** Reuse the running process/session when prior state is unlikely to change the assertion. Reset or relaunch only for a concrete contamination, startup, or proof reason.
+- **Keep goals stable; let paths adapt.** Dialogue wording, option order, and coordinates are not durable route identity. Actions may disappear, reorder, or gain prerequisites. Plan toward the requested consequence and replan when possible; require a particular branch, event, or order only when the scenario says so.
+- **Keep specs token-light.** Store IDs and decision-critical basics, not copied graph/path dumps or raw logs. Provide concise summaries and ID-based detail lookup when an agent needs more context.
+- **Scope assertions to the scenario.** Typed events such as combat start/end and dialogue completion are valid evidence when relevant, not mandatory checkpoints in every test. Use post-transition state/effect reads for quest outcomes when available.
+- **Track purpose, state origin/assistance, and outcome separately.** No hidden healing/setup or unknown checkpoint provenance may pass as earned route proof.
+- **Preserve uncertainty.** Ambiguous targets/options, incomplete graph coverage, and unavailable observations become explicit unknown/unverified results, never a guessed success.
+- **Keep ownership clear.** Runner/session/evidence work belongs here; test-agent protocol belongs in the CE fork; source graph extraction belongs in the modder workspace. Share runtime primitives only where their contracts match.
+- **Keep suites scoped.** Universal combat/engine matrices stay universal; mod-specific specs stay profile-scoped. Reuse shared actions/evidence, but do not require optional engine APIs to block an existing matrix that can use fixture setup and normal controls.
+- **Prevent scope drift.** No framework adoption, broad refactor, full campaign solver, or unrelated cleanup without a phase-specific need and accepted gate.
+
+## Known issues the phase briefs must resolve
+
+Static review found separate route/session lifecycle, positional dialogue option IDs with text matching/fallback behavior, name/tile target fallbacks, a target enumeration cap, hidden sturdy combat healing, and checkpoint provenance defaults that need audit. These are reported as code findings, not live reproductions. See the requirements brief for evidence and source ownership.
+
+## Research basis
+
+Game-specific research informed the requirements but does not dictate implementation: [game regression without mandatory isolation](https://link.springer.com/article/10.7603/s40601-013-0010-4), [explicit action plans with separate validation](https://www.eidosmontreal.com/news/automated-game-testing/), [mechanics-based planning](https://arxiv.org/abs/2402.12393), and [goal/oracle-driven game agents](https://arxiv.org/abs/1906.00317). The Fallout 2 use cases and code decide which ideas fit.
