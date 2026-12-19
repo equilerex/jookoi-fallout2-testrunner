@@ -165,7 +165,10 @@ const hooksInRecord = (): HookEvent[] => readRecord().filter((m) => m?.name === 
 
 const observeNow = (): any => {
   const out = f2('observe');
-  if (/"message"\s*:\s*"not in game"/.test(out)) return { screen: 'main-menu', error: 'not in game' };
+  if (/not in game/.test(out)) return { screen: 'main-menu', error: 'not in game' };
+  // `observe` returns its structured state to stdout; it is not appended as a received telemetry event.
+  const observation = jsonLines(out).find((line) => typeof line?.screen === 'string' && line?.player);
+  if (observation) return observation;
   const recs = readRecord();
   for (let i = recs.length - 1; i >= 0; i--) {
     if (recs[i]?.type === 'observe') return recs[i];

@@ -72,10 +72,18 @@
       for (let extent = 0; extent * 16 < count; extent++) {
         for (let slot = 0; slot < 16; slot++) {
           const sid = view.getUint32(pos), kind = sid >>> 24;
+          // CE scriptRead and builtTileGet* encode elevation above the rotation and tile bits.
+          let spatial;
+          if (kind === 1 && type === 1 && extent * 16 + slot < count) {
+            const built = view.getUint32(pos + 8);
+            const tile = built & 0x3ffffff, elevation = built >>> 29, radius = view.getInt32(pos + 12);
+            const disabled = Boolean(view.getUint32(pos + 16) & 2);
+            spatial = { tile, elevation, radius, disabled, valid: tile < 40000 && elevation < 3 && radius >= 0 };
+          }
           pos += 8 + (kind === 1 ? 8 : kind === 2 ? 4 : 0);
           const index = view.getInt32(pos + 4);
           pos += 4 * 14;
-          if (extent * 16 + slot < count && index >= 0) found.push({ index, type: types[type], sid: kind === 3 || kind === 4 ? sid : null });
+          if (extent * 16 + slot < count && index >= 0) found.push({ index, type: types[type], ...(spatial ? { spatial } : {}), sid: kind === 3 || kind === 4 ? sid : null });
         }
         pos += 8;
       }
@@ -165,7 +173,7 @@
       try {
         for (const placed of parseMapScripts(await resource.read())) {
           const node = scripts.get(listName(placed.index));
-          if (node) graph.edge(mapNode(file), "has script", node, { placed_as: placed.type });
+          if (node) graph.edge(mapNode(file), "has script", node, { placed_as: placed.type, ...(placed.spatial ? { spatial: placed.spatial } : {}) });
         }
       } catch (error) {
         broken++;

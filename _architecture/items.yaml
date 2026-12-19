@@ -6,7 +6,7 @@ items:
     status: done
     priority: 1000
     body: |-
-      Plan: plans/2026-12-16-in-game-test-runner.md. Plan paths relative to fallout-mods/.
+      Plan: plans/archived-plans/2026-12-16-in-game-test-runner.md. Plan paths relative to fallout-mods/.
       2026-12-16: deliverable 0 done (fork branches test-agent + sfall-alignment at 2577e1cc, local, not pushed). Repo setup done: AGENTS.md, README.md, skill copy. Next: deliverable 1 step 1 (build fork, start mod from copied run folder).
 
       Deliverable 1, 2026-12-16: steps 1, 2 pass. Step 3 passes for focus (unfocused, heartbeat max gap 1.0 s), real input ignored not yet confirmed. Step 4 half: new game by keys reaches field (n, arrow right, t), eval not built. Code uncommitted on fork branch test-agent (src/test_agent.*, main.cc, input.cc, dinput.cc, CMakeLists.txt). Run folder fallout-mods/_runs/spike (cfg: windowed=1); spike scripts were in session scratchpad. Next: eval (SSL via compile.exe, catch @eval in opDebugMessage).
@@ -114,7 +114,7 @@ items:
     status: backlog
     priority: 4000
     body: |-
-      Owner call 2026-12-17: not all of this now, keep the list. Plan: `plans/2026-12-16-in-game-test-runner.md`. Verbs of the crawl (`tools/crawl.ts`) grow from this list.
+      Owner call 2026-12-17: not all of this now, keep the list. Plan: `plans/archived-plans/2026-12-16-in-game-test-runner.md`. Verbs of the crawl (`tools/crawl.ts`) grow from this list.
 
       Player actions still missing
       - Build-file helper to level a character to N (see k03r character builds). The level-up screen itself is `ikl3 Level-up screen for walkthrough specs`.
@@ -192,23 +192,18 @@ items:
     ts_touched: 2026-12-17T18:40:50Z
   ikl3:
     title: Level-up screen for walkthrough specs
-    status: now
+    status: backlog
     priority: 8000
     body: |-
-      plans/2026-12-17-level-up.md
+      `editor`, `skill_add`, spec/crawl auto-spend, and route policy docs are implemented. The named `specs/level-up.json` and `level-up-ignore.json` files are absent. One Mutants Rising attempt crashed after `c` on `op_has_trait: Trait out of range`; digest has no spec report, so it is not proof.
 
-      Draft. Do not build until Status is ready.
-      Next: owner reads the plan.
+      Remaining acceptance: successful skill spend, `leveling: ignore`, perk selection/random-seed repeatability, and state readback on vanilla.
 
-      Owner call 17-12-2026: spend as soon as a level-up is offered, before the next field action. Policy from the route guidance. Initial priority Speech 120, Science 100, then Repair. Perks random or an ordered list. Traits are not on that screen.
-
-      Added to the plan: leveling ignore is an opt-out for a probe. Walkthroughs still spend on offer. A key sequence is not a second format. skill_add stays the spend path.
-
-      Implementation started. editor and skill_add are in the test-agent build. The runner spends on offer. Proof specs are specs/level-up.json and specs/level-up-ignore.json. Live proof is waiting because session fools-errand is using the runtime.
+      Next: run one focused vanilla proof only if a selected earned route needs level-up behavior.
     ts_created: 2026-12-17T19:29:05Z
     ts_started: 2026-12-17T19:29:46Z
     ts_done: null
-    ts_touched: 2026-12-17T20:15:14Z
+    ts_touched: 2026-12-19T19:16:16Z
   zn53:
     title: Fix up desktop telemetry viewer UI
     status: done
@@ -258,13 +253,66 @@ items:
     ts_touched: 2026-12-18T17:13:19Z
   gq7q:
     title: Align runner vision and clean up stale plans, docs, and code
-    status: backlog
+    status: now
     priority: 12000
     body: |-
-      Requirements source: `plans/2026-12-19-test-runner-requirements-and-goals.md`.
-      Roadmap: `plans/2026-12-19-semantic-live-test-runner-implementation-plan.md`; phase briefs under `plans/phases/`.
-      Scope: align runner-owned docs/work items to the three workflows (quest regression, interactable chaos, AI-led one-off investigation), then proceed one phase at a time. Review roadmap and Phase 1 before implementation. This item does not authorize broad unrelated cleanup.
+      Phase 2 and graph foundation passed review. Vanilla acceptance proved the two-conversation ACMynoc consequence from a recorded patched baseline; fixture coverage includes rename/reorder, stale and ambiguous identity, and failed/reverted proof. Graph source and runner deliveries are committed: `393e729` (modder), `695a9ec`, `14e6487`; CE target metadata commit `c02056b5`, runner Phase 3 slice `b4ab2f1`, typed selectors `cfff792`, reachable off-screen centering and safe CLI help `1031525`; telemetry filter fix `401c325`. New vanilla live proof on Temple Entrance used patched map setup, then resolved Klint ID 24 / PID 16777219 / SID 751 from a complete 22-target list. A normal walk click moved the player tile 17488 -> 20700 while Klint's identity held and route steps refreshed 23 -> 1; pointer action opened Klint's dialogue. `exit:Temple: Foyer` also selected the exit semantically and reached the next map through a normal click. The destination immediately started combat; the game process exited with code `null` on player turn and no combat result, recorded as F074, unresolved. A neutral Klint option advanced to the farewell reply and `[Done]` but CE did not confirm its handler token/status, so the route refused it without retry. Both game sessions are ended; no Fallout process remains. Phase 3 remains open for reusable semantic waypoint plans and live actor relocation. `start --help`/`-h` print usage without launching a game. Route suite passes 61/61. Next: continue Phase 3, while investigating the combat-session exit and dialogue dispatch confirmation gaps.
+
+      2026-12-19: Fixed stop ordering exposed by delayed vanilla combat. Normal stop settles automated combat; manual combat requires completion or --force yes. F074 records that one recovery fight settled but a second delayed encounter was unresolved at shutdown. Route suite 64/64; live stop integration remains unverified. Phase 3 still open for waypoint plans and actor relocation.
+
+      2026-12-19 Phase 3 accepted after review: semantic waypoint walk supports who/name/script targets, re-resolves per segment with an eight-attempt bound, and refuses ambiguous matches. Moving-target fixture plus patched-setup vanilla Klint walk passed; report is _runs/vanilla/f2-sessions/2026-12-19T13-11-20-916Z/phase3-semantic-walk-demo.report.json. Startup known findings F022/F060/F061/F064/F065 were emitted; no combat or crash. Full suite 66/66. Klint dialog handler confirmation and live stop-in-combat integration remain non-blocking investigations. Phase 4 is next per roadmap.
+
+      2026-12-19 Phase 4 started. Semantic destination resolution now selects the named Exit Grid when a co-located blocker shares its tile; fixture and route suite pass 66/66. Live navigation confirmed Temple exit is physically gated by challenge progression. Phase 4 acceptance is continuous unmodified new-game Temple-to-Arroyo; checkpoints are only for focused follow-ups. Generic gate investigation must derive candidate locks/prerequisites/alternate exits from the selected profile and live evidence, with uncertainty.
+
+      Roadmap and Astra review supersede the prior exit claim. A co-located blocker produced a false destination. Phase 4A verifies input scope, provenance, true exits and one door. Follow plans/phases/2026-12-19-phase-4-earned-route.md for mechanic checks, composition and continuous acceptance in order.
+
+      4A underway. CE 4463fc7b built and bundled in ff14dd5. Runtime graph confirms eight loose compiled scripts on vanilla. Treat as diagnostic. Removed default replay/travel healing and preserved unknown checkpoint provenance. Route tests 66/66. Next static exit evidence and bounded door spec.
+
+      4A diagnostic New Game to Foyer door passed 5/5, both fights ended, session closed. Suite 67/67. See Phase 4 plan for evidence, remaining clean vanilla comparison and 4B trap choices. No trap outcome inferred.
+
+      Graph 2026-12-19.4 retains spatial regions. ARCAVES 18 candidates all elevation 1, outside the Foyer diagnostic. Suite 68/68. Actual trap outcomes and clean comparison still open.
+
+      Trap tuning deferred unless it blocks a scenario. Walkthroughs are reference material only. Continue with required gameplay verbs and graph-driven route discovery.
+
+      4B isolated door lockpick passed 3/3. Route suite 69/69. Session closed. Next inventory delta from container loot.
+
+      4B isolated loot passed 2/2 with verified 0 to 1 item count. Suite 70/70 includes interrupted loot readback without repeated transfer. Next timed item use.
+
+      Phase 4B timed-use check is committed but unverified. Loot passed; CE inventory_use timed out before acknowledgment. Next: redesign timer invocation without blocking the protocol, then rerun the bounded spec. Workflow/read map: _architecture/ARCHITECTURE.md; agent-feed work is tracked separately.
+
+      Phase 4B: redesign committed next; bounded test-agent timer choice avoids the modal timeout while keeping CE's explosive handler. Run the existing isolated spec only after commit; the earlier player-use attempt was unverified.
+
+      Timed-use WIP: the 5-step check passes protocol and timer scheduling; vanilla Traps roll caused premature detonation, so delayed barrier effect remains unproven. Plan now requires graph-identified barrier plus explicit success fixture. Next runs only after fixture changes.
+
+      2026-12-19: Scope reset. Review and implement the bounded agent-work process in plans/2026-12-19-agent-work-process-architecture-and-telemetry.md before new live runs; Phase 4 timed-use remains diagnostic only.
+
+      2026-12-19: Added the session work contract and process-plan pointer to AGENTS.md so fresh sessions inherit scope, reading, live-run, checkpoint, commit, and review-gate rules. Navigation index remains next.
+
+      2026-12-19: Process plan delivery 1 complete: AGENTS.md temporary work contract plus architecture runtime/ownership/query map. Anchors checked with targeted rg; no game run or tests. Next gate: user review, then agent-feed design/implementation.
+
+      2026-12-19: Starting process-plan delivery 2. Implementing a bounded `f2.ts listen` feed projected from in-memory telemetry; live viewer and durable file filters remain independent. No game run.
+
+      2026-12-19: The short roadmap is plans/2026-12-19-semantic-live-test-runner-implementation-plan.md; corrected its stale status to show the process plan active and Phase 4 paused. Agent feed pages are bounded at 500 and stop after session end.
+
+      2026-12-19: Delivery 2 passed: five agent-feed fixtures and CLI help. Central roadmap identified at plans/2026-12-19-semantic-live-test-runner-implementation-plan.md; linked from AGENTS.md and README.md, with continuous-update rules for checkpoints, commits, phase changes and handoffs. Phase 4 remains paused; next delivery 3 awaits review.
+
+      2026-12-19 reconciliation: Phases 1–3 are accepted, marked complete in the central roadmap, and archived under archived-plans/. Phase 4 is partial/paused (4A and 4B diagnostics only); Phase 5 is queued. Process-plan deliveries 1–2 are complete; delivery 3 is the next gap audit. Level-up implementation exists, but vanilla acceptance remains queued conditionally; the only located live attempt crashed in Mutants Rising setup and is not proof. No game run/tests were used for this reconciliation.
+
+      2026-12-19 process delivery 3 audited: route loop caps probes/repairs/replans/time and per-action retries; tests cover elapsed stop and interrupted-action-only retry. Repeated menu/divergence stops are present. No aggregate action-count or damage budget is enforced; the work contract remains explicit about declaring both. No extra guard layer or tests added. Next: delivery 4 outcome applicability audit.
+
+      2026-12-19 process delivery 4 audit passed: character stats/perks/skills feed tri-state guard evaluation (false pruned, true accepted, unknown retained as assumptions); action preconditions are currently constant true. probability, retryLimit, resourceDeltas have no producers/consumers. Adapter emits coarse effect outcomes; search skips failure outcomes and ranks terminal/irreversible risk, but not odds or unmodeled material side effects. survival.ts uses externally supplied damage/ammo ranges and retry classifications separately. No fields/fixtures added without graph/runtime evidence. Next: delivery 5 reusable workflow extraction.
+
+      2026-12-19 process delivery 5 complete: created portable .agents/skills/jookoi-infrastructure-plan-work/SKILL.md with start card, scoped delivery/review/commit workflow, bounded runtime protocol and stall handoff. AGENTS.md now points to the skill while preserving Fallout controls. Skill validator passes; no runtime or game tests. Next: integrated review of deliveries 1–5, then one bounded proof question.
     ts_created: 2026-12-18T22:53:08Z
+    ts_started: 2026-12-19T00:13:03Z
+    ts_done: null
+    ts_touched: 2026-12-19T19:24:25Z
+  n3rp:
+    title: Add configurable AI telemetry feed
+    status: backlog
+    priority: 13000
+    body: Add an agent-facing live selector for requested event types and state fields. Keep viewer output full and durable logs meaningful by default; verbose remains opt-in. Avoid boot logs and raw object dumps unless explicitly requested.
+    ts_created: 2026-12-19T18:18:24Z
     ts_started: null
     ts_done: null
-    ts_touched: 2026-12-18T22:53:31Z
+    ts_touched: 2026-12-19T18:18:24Z

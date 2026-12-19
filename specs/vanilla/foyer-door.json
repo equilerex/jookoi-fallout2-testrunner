@@ -1,0 +1,15 @@
+{
+  "name": "Temple entrance to the first Foyer door",
+  "profile": "vanilla",
+  "start": { "character": 2 },
+  "leveling": "ignore",
+  "checkpoints": false,
+  "interruptions": { "sturdy": false, "maxStepResumes": 2, "fightLimits": { "maxIdleTurns": 8, "maxTurns": 40 } },
+  "steps": [
+    { "do": "wait", "seconds": 1, "expect": { "mapIndex": 126, "elevation": 0, "screen": "field" } },
+    { "do": "exit", "to": "Temple: Foyer", "expect": { "mapIndex": 3, "elevation": 0, "map": "Temple: Foyer" } },
+    { "do": "fight", "sturdy": false, "limits": { "maxTurns": 40 } },
+    { "do": "walk", "kind": "door", "pid": 33555366, "reachable": true },
+    { "do": "use", "kind": "door", "pid": 33555366, "reachable": true, "beforeOpen": false, "expect": { "open": true, "mapIndex": 3, "elevation": 0, "screen": "field" } }
+  ]
+}

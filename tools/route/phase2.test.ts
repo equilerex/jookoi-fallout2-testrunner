@@ -12,6 +12,284 @@ import { renderExplanation } from './explain.ts';
 import { indexObjectives } from './objectives.ts';
 import { searchRoutes } from './search.ts';
 import type { ActionRecord, RouteRequest } from './schema.ts';
+import { bindLiveDialogueAction, resolveDialogueOption } from './ce-control.ts';
+import { indexForLiveDialogueMenu } from './loop.ts';
+import { runLiveLoop } from './loop.ts';
+
+test('live menu replanning starts at an already-visible handler and drops stale entry guards', () => {
+  const index = {
+    owners: { 'script:dialog': { kind: 'script', label: 'dialog' } },
+    actions: [{
+      id: 'act:script:dialog:talk_p_proc',
+      dependencies: ['script:dialog'],
+      outcomes: [{
+        id: 'out:goal',
+        guard: { kind: 'cmp', op: 'eq', left: { kind: 'fact', key: 'local:script:dialog:4', scope: 'local' }, right: { kind: 'literal', value: 0 } },
+        changes: [{ factKey: 'global:1', op: 'set', value: 1 }],
+        dialogueChoices: [
+          { handler: 'NodePrior', sourceScriptId: 'script:dialog', guard: { kind: 'const', value: true } },
+          { handler: 'NodeVisible', sourceScriptId: 'script:dialog', guard: { kind: 'const', value: true } },
+          { handler: 'NodeGoal', sourceScriptId: 'script:dialog', guard: { kind: 'const', value: true } },
+        ],
+        postChoiceGuard: { kind: 'cmp', op: 'eq', left: { kind: 'fact', key: 'global:1', scope: 'global' }, right: { kind: 'literal', value: 0 } },
+      }],
+    }],
+  } as any;
+  const rebased = indexForLiveDialogueMenu(index, {
+    screen: 'dialog',
+    scriptName: 'scripts\\dialog.int',
+    dialogOptions: [{ procedureName: 'NodeGoal' }],
+  } as any);
+  assert.equal(rebased.actions.length, 1);
+  assert.deepEqual(rebased.actions[0].outcomes[0].dialogueChoices.map((choice: any) => choice.handler), ['NodeGoal']);
+  assert.deepEqual(rebased.actions[0].outcomes[0].guard, {
+    kind: 'cmp', op: 'eq', left: { kind: 'fact', key: 'global:1', scope: 'global' }, right: { kind: 'literal', value: 0 },
+  });
+  assert.equal(rebased.actions[0].outcomes[0].changes[0].value, 1);
+});
+
+test('renamed and reordered live options retain paths by handler identity', () => {
+  const index = {
+    owners: { 'script:dialog': { kind: 'script', label: 'dialog' } },
+    actions: [{
+      id: 'act:script:dialog:talk_p_proc',
+      dependencies: ['script:dialog'],
+      outcomes: [
+        { id: 'out:a', guard: { kind: 'const', value: true }, changes: [], dialogueChoices: [{ handler: 'NodeA' }, { handler: 'NodeGoalA' }], postChoiceGuard: { kind: 'const', value: true } },
+        { id: 'out:b', guard: { kind: 'const', value: true }, changes: [], dialogueChoices: [{ handler: 'NodeB' }, { handler: 'NodeGoalB' }], postChoiceGuard: { kind: 'const', value: true } },
+      ],
+    }],
+  } as any;
+  const rebased = indexForLiveDialogueMenu(index, {
+    screen: 'dialog',
+    scriptName: 'scripts\\dialog.int',
+    dialogOptions: [
+      { procedureName: 'NodeB', text: 'New wording for B' },
+      { procedureName: 'NodeA', text: 'New wording for A' },
+    ],
+  } as any);
+  assert.deepEqual(rebased.actions[0].outcomes.map((outcome: any) => [outcome.id, outcome.dialogueChoices.map((choice: any) => choice.handler)]), [
+    ['out:a', ['NodeA', 'NodeGoalA']],
+    ['out:b', ['NodeB', 'NodeGoalB']],
+  ]);
+});
+
+test('live goal proof survives changed menu wording and order with stable handlers', async () => {
+  const adapted = adaptGraph({
+    project: 'renamed-reordered-live-menu',
+    engine: 'ce',
+    nodes: [
+      { id: 'script:dialog', kind: 'script', label: 'dialog', props: { scriptListIndex: 10, procedures: {
+        talk_p_proc: { options: [{ to: 'NodeA', msg: 1 }, { to: 'NodeB', msg: 2 }] },
+        NodeA: { effects: [{ do: 'set_global_var', args: ['1', '1'] }] },
+        NodeB: { effects: [{ do: 'set_global_var', args: ['1', '1'] }] },
+      } } },
+      { id: 'variable:1', kind: 'variable', label: 'GVAR_TEST', props: { number: 1, initial: 0 } },
+    ],
+    edges: [],
+  }, { graphPath: 'renamed-reordered-live-menu.json' });
+  indexObjectives(adapted, { request: { version: 1, goal: { eq: ['global:1', 1] } } });
+  const selected: string[][] = [];
+  const ce = {
+    hello: async () => ({ version: 2, capabilities: ['list_actions', 'perform_action', 'read_state'] }),
+    readFact: async (factKey: string) => ({ factKey, status: 'ok', value: 0, revision: 1 }),
+    listActions: async () => ({
+      ok: true, revision: 1, screen: 'dialog', menuGeneration: 3, speakerId: 504,
+      scriptName: 'scripts\\dialog.int', targets: [],
+      dialogOptions: [
+        { id: 1, index: 1, key: 49, text: 'Renamed B', procedureName: 'NodeB', procedureIndex: 2, messageListId: 7, messageId: 20 },
+        { id: 2, index: 2, key: 50, text: 'Renamed A', procedureName: 'NodeA', procedureIndex: 1, messageListId: 7, messageId: 10 },
+      ],
+    }),
+    executeAction: async (action: any) => {
+      const handlers = action.dialogueChoices.map((choice: any) => choice.handler);
+      selected.push(handlers);
+      return {
+        accepted: true, revisionBefore: 1, revisionAfter: 2, events: [],
+        confirmedDialogueHandlers: handlers,
+        postTransitionReads: { 'global:1': { factKey: 'global:1', status: 'ok', value: 1, revision: 2 } },
+      };
+    },
+  } as any;
+  const result = await runLiveLoop(adapted.index, ce, {
+    request: { version: 1, start: { state: { 'global:1': 0 } }, goal: { eq: ['global:1', 1] } },
+    skipReplay: true,
+  });
+  assert.equal(result.status, 'verified-once');
+  assert.ok(selected.length > 0);
+  assert.ok(selected[0][0] === 'NodeA' || selected[0][0] === 'NodeB');
+  assert.deepEqual(result.proofs[0].confirmedDialogueHandlers, selected[0]);
+});
+
+test('live route composes a numeric prerequisite, verified neutral exit, and a second conversation', async () => {
+  const adapted = adaptGraph({
+    project: 'two-conversation-route', engine: 'ce', edges: [],
+    nodes: [
+      { id: 'variable:1', kind: 'variable', label: 'GVAR_TWO_CHAT', props: { number: 1, initial: 0 } },
+      { id: 'script:dialog', kind: 'script', label: 'dialog', props: { scriptListIndex: 10, procedures: {
+        talk_p_proc: { options: [
+          { to: 'NodeStart', msg: 1, messageListId: 7, reaction: 'neutral' },
+          { to: 'NodeGoal', msg: 4, messageListId: 7, reaction: 'neutral' },
+        ] },
+        NodeStart: { options: [{ to: 'NodeSetTwo', msg: 2, messageListId: 7, reaction: 'neutral' }] },
+        NodeSetTwo: {
+          effects: [{ do: 'set_global_var', args: ['GVAR_TWO_CHAT', '2'] }],
+          options: [{ to: 'NodeExit', msg: 3, messageListId: 7, reaction: 'neutral' }],
+        },
+        NodeExit: { blocks: [99] },
+        NodeGoal: { effects: [{ do: 'set_global_var', args: ['GVAR_TWO_CHAT', '3'] }] },
+      } } },
+    ],
+  } as RawGraph, { graphPath: 'two-conversation-route.json' });
+  indexObjectives(adapted, { request: { version: 1, goal: { gte: ['global:1', 3] } } });
+
+  let value = 0;
+  let screen = 'dialog';
+  let menu = [{ id: 1, text: 'Start', procedureName: 'NodeStart', procedureIndex: 1, messageListId: 7, messageId: 1 }];
+  const invoked: string[][] = [];
+  const ce = {
+    hello: async () => ({ version: 2, capabilities: ['list_actions', 'perform_action', 'read_state'] }),
+    readFact: async (factKey: string) => ({ factKey, status: 'ok', value, revision: value }),
+    listActions: async () => ({
+      ok: true, revision: value, screen, menuGeneration: screen === 'dialog' ? value + 1 : undefined,
+      scriptName: screen === 'dialog' ? 'scripts\\dialog.int' : undefined,
+      dialogOptions: menu,
+      targets: screen === 'field' ? [{ id: 1, sid: 10, name: 'Broker', tile: 100, at: [10, 10] }] : [],
+    }),
+    executeAction: async (action: any) => {
+      const handlers = action.dialogueChoices?.map((choice: any) => choice.handler) ?? [];
+      invoked.push(handlers);
+      if (handlers.includes('NodeExit')) screen = 'field';
+      if (handlers.includes('NodeSetTwo')) {
+        value = 2;
+        menu = [{ id: 1, text: 'Goodbye', procedureName: 'NodeExit', procedureIndex: 4, messageListId: 7, messageId: 3 }];
+      }
+      if (handlers.includes('NodeGoal')) value = 3;
+      if (action.targetSelector === 'script-index:10' && !handlers.includes('NodeExit')) {
+        screen = 'dialog';
+        if (handlers.length === 0) menu = [{ id: 1, text: 'Goal', procedureName: 'NodeGoal', procedureIndex: 5, messageListId: 7, messageId: 4 }];
+      }
+      const postTransitionReads: Record<string, any> = {};
+      for (const factKey of action.expectedFactKeys) postTransitionReads[factKey] = { factKey, status: 'ok', value, revision: value };
+      return { accepted: true, revisionBefore: value, revisionAfter: value, events: [], confirmedDialogueHandlers: handlers, postTransitionReads };
+    },
+  } as any;
+
+  const result = await runLiveLoop(adapted.index, ce, {
+    request: { version: 1, start: { state: { 'global:1': 0 } }, goal: { gte: ['global:1', 3] } },
+    skipReplay: true,
+  });
+
+  assert.equal(result.status, 'verified-once');
+  assert.equal(result.stopReason, 'verified-once-skip-replay');
+  assert.deepEqual(invoked, [['NodeStart', 'NodeSetTwo'], ['NodeExit'], [], ['NodeGoal']]);
+  assert.equal(result.proofs.at(-1)?.postTransitionValues['global:1'], 3);
+});
+
+test('only neutral options to empty handlers are eligible as automatic exits', () => {
+  const adapted = adaptGraph({
+    project: 'safe-neutral-exit-classification', engine: 'ce', edges: [],
+    nodes: [{ id: 'script:dialog', kind: 'script', label: 'dialog', props: { procedures: {
+      talk_p_proc: { options: [
+        { to: 'NodeExit', msg: 1, messageListId: 7, reaction: 'neutral' },
+        { to: 'NodeBad', msg: 2, messageListId: 7, reaction: 'bad' },
+        { to: 'NodeUnknown', msg: 3, messageListId: 7 },
+        { to: 'NodeEffect', msg: 4, messageListId: 7, reaction: 'neutral' },
+      ] },
+      NodeExit: { blocks: [1] },
+      NodeBad: { blocks: [2] },
+      NodeUnknown: { blocks: [3] },
+      NodeEffect: { effects: [{ do: 'set_global_var', args: ['1', '1'] }] },
+    } } }],
+  } as RawGraph, { graphPath: 'safe-neutral-exit-classification.json' });
+
+  assert.deepEqual(adapted.index.owners['script:dialog'].safeNeutralExitOptions, [
+    { handler: 'NodeExit', messageListId: 7, messageId: 1 },
+  ]);
+});
+
+test('live dialogue binding accepts unique handlers without message IDs and rejects procedure zero', () => {
+  const live = [
+    { id: 1, key: 49, text: 'Changed wording', procedureName: 'NodeNext', procedureIndex: 4 },
+  ];
+  assert.equal(resolveDialogueOption({ handler: 'NodeNext' }, live).option?.id, 1);
+  assert.match(resolveDialogueOption({ handler: 'NodeNext', handlerIndex: 0 }, live).reason ?? '', /not dispatchable/);
+  assert.match(resolveDialogueOption({ handler: 'NodeNext' }, [
+    ...live,
+    { id: 2, key: 50, text: 'Another wording', procedureName: 'NodeNext', procedureIndex: 4, messageListId: 7, messageId: 12 },
+  ]).reason ?? '', /ambiguous/);
+  assert.equal(resolveDialogueOption({ handler: 'NodeNext', messageListId: 7, msg: 12 }, [
+    ...live,
+    { id: 2, key: 50, text: 'Another wording', procedureName: 'NodeNext', procedureIndex: 4, messageListId: 7, messageId: 12 },
+  ]).option?.id, 2);
+});
+
+test('operator dialogue action binds the current menu identity and refuses ambiguous dispatch', () => {
+  const live = {
+    ok: true,
+    revision: 42,
+    screen: 'dialog',
+    menuGeneration: 7,
+    speakerId: 504,
+    scriptName: 'scripts\\ACMynoc.int',
+    dialogOptions: [
+      { id: 1, index: 1, key: 49, text: 'Changed wording', procedureName: 'Node003', procedureIndex: 20, messageListId: 10, messageId: 154 },
+      { id: 2, index: 2, key: 50, text: 'Other choice', procedureName: 'Node004', procedureIndex: 21, messageListId: 10, messageId: 155 },
+    ],
+    targets: [],
+  };
+  const bound = bindLiveDialogueAction(2, live, 'token-1');
+  assert.deepEqual(bound.payload, {
+    option: 2,
+    expectedRevision: 42,
+    expectedMenuGeneration: 7,
+    expectedSpeakerId: 504,
+    expectedScriptName: 'scripts\\ACMynoc.int',
+    expectedHandler: 'Node004',
+    expectedMessageListId: 10,
+    expectedMessageId: 155,
+    actionToken: 'token-1',
+  });
+  const noMessageIds = bindLiveDialogueAction(1, {
+    ...live,
+    dialogOptions: [{ id: 1, index: 1, key: 49, text: 'Renamed option', procedureName: 'Node003', procedureIndex: 20 }],
+  }, 'token-no-msg');
+  assert.equal(noMessageIds.payload?.expectedHandler, 'Node003');
+  assert.equal(noMessageIds.payload?.expectedMessageId, undefined);
+  assert.match(bindLiveDialogueAction(3, live, 'token-2').reason ?? '', /not present/);
+  assert.match(bindLiveDialogueAction(1, {
+    ...live,
+    dialogOptions: [live.dialogOptions[0], { ...live.dialogOptions[1], procedureName: 'Node003', messageListId: 10, messageId: 154 }],
+  }, 'token-3').reason ?? '', /ambiguous/);
+  assert.match(bindLiveDialogueAction(1, {
+    ...live,
+    dialogOptions: [{ ...live.dialogOptions[0], procedureIndex: 0 }],
+  }, 'token-4').reason ?? '', /not dispatchable/);
+});
+
+test('dialogue index keeps every sibling handler path to its effect', () => {
+  const adapted = adaptGraph({
+    project: 'sibling-dialog-options',
+    engine: 'ce',
+    nodes: [
+      {
+        id: 'script:dialog', kind: 'script', label: 'dialog',
+        props: { procedures: {
+          talk_p_proc: { options: [{ to: 'Node001', msg: 1 }] },
+          Node001: { options: [{ to: 'NodeLeft', msg: 2 }, { to: 'NodeRight', msg: 3 }] },
+          NodeLeft: { effects: [{ do: 'set_global_var', args: ['1', '1'] }] },
+          NodeRight: { effects: [{ do: 'set_global_var', args: ['1', '2'] }] },
+        } },
+      },
+      { id: 'variable:1', kind: 'variable', label: 'GVAR_TEST', props: { number: 1, initial: 0 } },
+    ],
+    edges: [],
+  }, { graphPath: 'sibling-options.json' });
+  const action = adapted.index.actions.find((entry) => entry.id === 'act:script:dialog:talk_p_proc');
+  assert.ok(action);
+  assert.ok(action.outcomes.some((outcome) => outcome.dialogueChoices?.some((choice) => choice.handler === 'NodeRight')
+    && outcome.changes.some((change) => change.factKey === 'global:1' && change.value === 2)));
+});
 
 function withTempDir(fn: (dir: string) => void): void {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-p2-'));

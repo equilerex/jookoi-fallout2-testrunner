@@ -2337,11 +2337,12 @@ class F2Viewer:
                     "description": " · ".join(filter(None, (reason_note, msg_text, extra))),
                 }
             elif name == "variable":
-                used += ["id", "from", "to"]
-                extra = self._fields_text(message, tuple(used))
+                # Keep the protocol's numeric identity and raw transition visible;
+                # the rendered values below are convenient summaries only.
+                extra = self._fields_text(message, ("type", "name"))
                 return {
                     "kind": "VARIABLE",
-                    "source": f"global {message.get('id', '?')}",
+                    "source": f"global id={message.get('id', '?')}",
                     "result": f"{self._display_text(message.get('from', '?'))} → {self._display_text(message.get('to', '?'))}",
                     "description": extra,
                 }
@@ -2676,7 +2677,7 @@ class F2Viewer:
             return
         self._starting = True
         workspace = Path(self.workspace.get()).expanduser()
-        command = ["node", str(workspace / "tools" / "f2.ts"), "start", "--session", MANUAL_SESSION, "--label", "manual", "--viewer", "no", *self._launch_arguments()]
+        command = ["node", str(workspace / "tools" / "f2.ts"), "start", "--session", MANUAL_SESSION, "--label", "manual", *self._launch_arguments()]
         self._set_output("Starting game… " + " ".join(command[3:]))
 
         def work() -> None:

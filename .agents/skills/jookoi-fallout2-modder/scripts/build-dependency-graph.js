@@ -7,8 +7,10 @@
  * More input folders (each may be repeated):
  *   --compiled <dir>    build_sources.py output, for a source repository
  *   --add <dir>         another folder of the same project, such as a translation
- *   --game-dir <dir>    Fallout 2 install; only its .dat archives are read, read only
+ *   --game-dir <dir>    Fallout 2 install; only root .dat archives are read, read only
  *   --exclude <text>    skip files whose path contains this text
+ *   --language <name>   dialogue resource language (default english)
+ *   --manifest-only     emit the same selected input manifest with SHA-256 hashes, without scanning
  * Issue lists leave out scripts nothing was found to use; --include-unused keeps them.
  * Options: --engine ce|sfall   --include-base
  *   --install-hooks   also add git hooks in <project> (a repository) that rebuild --out after
@@ -22,22 +24,60 @@ const source = path.join(assets, "dependency-graph");
 const read = (...parts) => fs.readFileSync(path.join(...parts), "utf8");
 const F2Scan = require(path.join(source, "scanner.js"));
 
-function listFiles(folder, prefix = "", out = []) {
-  for (const entry of fs.readdirSync(path.join(folder, prefix), { withFileTypes: true })) {
+function fileEntry(folder, relative, source = "project") {
+  const full = path.join(folder, relative);
+  const stat = fs.statSync(full);
+  return {
+    path: relative, source, size: stat.size, modified: stat.mtimeMs,
+    read: async (start, end) => {
+      const buffer = new Uint8Array(end - start);
+      const handle = await fs.promises.open(full, "r");
+      try { await handle.read(buffer, 0, buffer.length, start); } finally { await handle.close(); }
+      return buffer;
+    },
+    sha256: async () => {
+      const hash = require("crypto").createHash("sha256");
+      for await (const chunk of fs.createReadStream(full)) hash.update(chunk);
+      return hash.digest("hex");
+    },
+  };
+}
+
+function isExcluded(relative, isDirectory, excluded) {
+  const normalized = relative.replace(/\\/g, "/").toLowerCase() + (isDirectory ? "/" : "");
+  return excluded.some((text) => normalized.includes(text));
+}
+
+function listFiles(folder, prefix = "", out = [], excluded = [], source = "project", ancestors = new Set()) {
+  const directory = path.join(folder, prefix);
+  const real = fs.realpathSync(directory);
+  if (ancestors.has(real)) return out;
+  const nextAncestors = new Set(ancestors);
+  nextAncestors.add(real);
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     const relative = prefix ? prefix + "/" + entry.name : entry.name;
-    if (entry.isDirectory()) { if (entry.name !== ".git") listFiles(folder, relative, out); }
-    else if (/\.(int|ssl|h|msg|lst|dat|map|gam|pro)$|(mods_order|quests|maps|city|worldmap)\.txt$/i.test(entry.name)) {
-      const full = path.join(folder, relative);
-      const stat = fs.statSync(full);
-      out.push({ path: relative, size: stat.size, modified: stat.mtimeMs, read: async (start, end) => {
-        const buffer = new Uint8Array(end - start);
-        const handle = await fs.promises.open(full, "r");
-        try { await handle.read(buffer, 0, buffer.length, start); } finally { await handle.close(); }
-        return buffer;
-      } });
+    let isDirectory = entry.isDirectory();
+    let isFile = entry.isFile();
+    if (entry.isSymbolicLink()) {
+      try {
+        const stat = fs.statSync(path.join(directory, entry.name));
+        isDirectory = stat.isDirectory();
+        isFile = stat.isFile();
+      } catch { continue; }
+    }
+    if (isExcluded(relative, isDirectory, excluded)) continue;
+    if (isDirectory) { if (entry.name !== ".git") listFiles(folder, relative, out, excluded, source, nextAncestors); }
+    else if (isFile && /\.(int|ssl|h|msg|lst|dat|map|gam|pro)$|(mods_order|quests|maps|city|worldmap)\.txt$/i.test(entry.name)) {
+      out.push(fileEntry(folder, relative, source));
     }
   }
   return out;
+}
+
+function listRootArchives(folder, excluded = [], source = "game-dir") {
+  return fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    .filter((entry) => entry.isFile() && /\.dat$/i.test(entry.name) && !isExcluded(entry.name, false, excluded))
+    .map((entry) => fileEntry(folder, entry.name, source));
 }
 
 /* A source repository has nothing compiled: build it. Without Python or the compiler, the source-only
@@ -89,6 +129,8 @@ async function main() {
   const args = process.argv.slice(2);
   const option = (name) => { const at = args.indexOf(name); return at < 0 ? undefined : args.splice(at, 2)[1]; };
   const out = option("--out"), engine = option("--engine") || "ce";
+  const language = option("--language") || "english";
+  const manifestOnly = args.includes("--manifest-only") && args.splice(args.indexOf("--manifest-only"), 1);
   const all = args.includes("--include-unused") && args.splice(args.indexOf("--include-unused"), 1);
   const exportTo = option("--export"), treeOf = option("--tree"), depth = Number(option("--depth") || 3);
   const includeBase = args.includes("--include-base");
@@ -97,7 +139,8 @@ async function main() {
   const examples = listed ? JSON.parse(fs.readFileSync(listed, "utf8")) : null;
   const every = (name) => { const found = []; for (let value; (value = option(name)) !== undefined; ) found.push(value); return found; };
   const compiled = every("--compiled"), added = every("--add"), gameDirs = every("--game-dir");
-  const excluded = every("--exclude").map((text) => text.replace(/\\/g, "/").toLowerCase());
+  const excluded = ["f2-sessions/", "f2-checkpoints/", "f2-timeouts/", "savegame/", ...every("--exclude")]
+    .map((text) => text.replace(/\\/g, "/").toLowerCase());
   const project = args.find((arg) => !arg.startsWith("--"));
   if (engine !== "ce" && engine !== "sfall") throw new Error("--engine is ce or sfall, not " + engine);
   if (args.includes("--install-hooks")) {
@@ -109,14 +152,33 @@ async function main() {
   let snapshot = null;
   if ((compiled.length || added.length || gameDirs.length || excluded.length) && args.includes("--install-hooks")) throw new Error("--install-hooks does not keep --compiled, --add, --game-dir or --exclude");
   if (project) {
-    if (!out && !exportTo) throw new Error("give --out <file.html> or --export <file.md|.csv|.json> with a project folder");
-    const files = [project, ...added].flatMap((folder) => listFiles(folder));
+    if (!manifestOnly && !out && !exportTo) throw new Error("give --out <file.html> or --export <file.md|.csv|.json> with a project folder");
+    const files = [project, ...added].flatMap((folder, i) => listFiles(folder, "", [], excluded, i ? "add:" + i : "project"));
     /* only the built scripts: a build folder also holds a staged copy of the sources */
-    for (const folder of compiled) files.push(...listFiles(folder).filter((file) => /(^|\/)scripts\/[^/]+\.int$/i.test(file.path)));
-    for (const folder of gameDirs) files.push(...listFiles(folder).filter((file) => !file.path.includes("/") && /\.dat$/i.test(file.path)));
+    for (const folder of compiled) files.push(...listFiles(folder, "", [], excluded, "compiled").filter((file) => /(^|\/)scripts\/[^/]+\.int$/i.test(file.path)));
+    for (const folder of gameDirs) files.push(...listRootArchives(folder, excluded));
     if (!files.some((file) => /\.int$/i.test(file.path)) && files.some((file) => /\.ssl$/i.test(file.path))) files.push(...buildSources(project));
-    const kept = files.filter((file) => !excluded.some((text) => file.path.toLowerCase().includes(text)));
-    snapshot = await F2Scan.scanProject(kept, { apiTsv, engine, includeBase, project: path.basename(path.resolve(project)) });
+    if (manifestOnly) {
+      const sourceManifest = await Promise.all(files.map(async (file) => ({
+        source: file.source,
+        path: file.path,
+        size: file.size,
+        modified: file.modified,
+        sha256: await file.sha256(),
+      })));
+      sourceManifest.sort((a, b) => `${a.source}\0${a.path}`.localeCompare(`${b.source}\0${b.path}`));
+      console.log(JSON.stringify({
+        graph_schema_version: 2,
+        builder_version: "2026-12-19.4",
+        project: path.basename(path.resolve(project)),
+        engine,
+        language,
+        include_base: Boolean(includeBase),
+        source_manifest: sourceManifest,
+      }));
+      return;
+    }
+    snapshot = await F2Scan.scanProject(files, { apiTsv, engine, includeBase, language, project: path.basename(path.resolve(project)) });
   }
   for (const note of snapshot ? snapshot.coverage.filter((c) => c.notice) : []) console.error(note.domain + ": " + note.detail);
   if (exportTo) {

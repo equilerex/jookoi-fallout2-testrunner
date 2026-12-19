@@ -1,6 +1,10 @@
 # In-game test runner and CE alignment
 
-Session: 16-12-2026 21:23. Status: ready.
+Session: 16-12-2026 21:23. Status: done.
+
+## Archive disposition
+
+Retired in favor of the semantic live runner roadmap. Core runner, graph, route, telemetry, and phased acceptance now live in that roadmap and its linked plans. The unchecked compatibility probes below are historical candidates, not current commitments; reopen one only when a named vanilla/mod scenario identifies the needed CE capability.
 
 Based on source reading of CE `2577e1cc`, sfall `8d163933`, the skill's scanner, and real mod scripts. Nothing was built or run yet. Line numbers are from those commits.
 
@@ -394,3 +398,8 @@ Open: deliverable 2e runner handling passes a synthetic protocol stream, but the
 - 2026-12-17: reworked `f2-campaign-route-planning` after review to model action-level preconditions, alternatives vs combined gates, resource costs, failure/blocking effects, narrative leads vs actual engine gates, progression sources, bounded random retries, and checkpoint compatibility. `SPEC-GUIDE.md` now links to the skill as the single authoritative campaign workflow. The campaign map tracks static evidence and in-game verification separately. Skill validator passed.
 - 2026-12-17: level-up has its own draft plan `_architecture/plans/2026-12-17-level-up.md`. Not started. `ek04` keeps the rest of the unbuilt crawl list.
 - 2026-12-17: Brotherhood rank is sourced in the gitignored campaign map. A normal-karma character is sent to Anderson. The next trial is Fool's Errand until rank 725 is 1. No spec and no manifest yet.
+
+## Fold-out
+
+This plan is retired. Current scope and status live in the semantic live runner roadmap; repository operating rules live in AGENTS.md and USAGE.md.
+

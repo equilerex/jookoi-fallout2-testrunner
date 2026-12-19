@@ -2,6 +2,10 @@
 
 Standalone Fallout 2 test runner and CE behavior-probe workspace.
 
+## Infrastructure plan work
+
+For multi-deliverable infrastructure plans, follow `.agents/skills/jookoi-infrastructure-plan-work/SKILL.md`. The active workflow plan is `_architecture/plans/2026-12-19-agent-work-process-architecture-and-telemetry.md`; runner and game-specific controls remain in this file.
+
 ## Required preflight for agents
 
 Before controlling the game, read `USAGE.md`, `docs/live-control.md`, and the applicable repository skill in `.agents/skills/`. These are required references for runner commands, movement, setup, and scenario limits. Use the programmatic runner first; do not guess at controls or use screenshots as a substitute for its APIs.
@@ -22,9 +26,14 @@ Available game controls include `node tools/f2.ts observe` (structured map, near
   - `.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md` — campaign route planning.
   - `.agents/skills/jookoi-fallout2-modder/SKILL.md` — SSL, prototypes, scripts, engine behavior and mod data.
 
+## Development roadmap
+
+- `_architecture/plans/2026-12-19-semantic-live-test-runner-implementation-plan.md` is the central, authoritative status item. Read it at task start and each checkpoint; follow its current focus and linked plan.
+- Keep it continuously current: update immediately when work is added, paused, resumed, completed, or focus changes. Update before commits, phase transitions, and handoffs. Link cross-cutting detours and preserve the paused phase's status. Keep details in linked plans.
+
 ## Fast demo workflow
 
-Prefer one isolated session and batch related setup into one call. Use `vanilla` for standard Fallout 2; profile sessions get a private run folder under `../_runs/f2-instances/`.
+Prefer one session and batch related setup into one call. Use `vanilla` for standard Fallout 2; sessions use the configured game folder directly by default.
 
 ```powershell
 node tools/f2.ts start --profile vanilla --session quick-demo --speed 1000 --map desert1.map
@@ -44,8 +53,11 @@ node tools/f2.ts stop --session quick-demo
 - Keep `USAGE.md` current with changes to `tools/f2.ts` or the engine agent.
 - Never edit clean upstream clones `../fallout2-ce/`, `../sfall/` or `../mutantsrising/`.
 - Do not copy sfall code into CE; read behavior and write new code.
-- Keep game files and saves out of this repository. Use a disposable run-folder copy.
+- Keep game files and saves out of this repository. The fork engine is bundled under `engine/` and runs with the configured game folder as its working directory. The runner uses that game folder directly; it never creates copies unless `--instance yes` is explicitly supplied for a parallel run.
+- After a probe that used `--instance yes`, stop its session and remove that named `_runs/f2-instances/<profile>/<session>` folder unless the user asks to preserve it for follow-up.
+- Use walkthroughs as background for unfamiliar mechanics. Derive routes from the selected profile graph and live observations. Keep published walkthrough sequences out of scenario specs.
+- Unattended route runs must have finite time, probe, repair, and live-replan budgets. Stop on repeated observed state/menu combinations, save the run report and evidence, and resume from that checkpoint instead of retrying an unchanged frontier. A long run without a new verified fact is not progress.
 - `.claude/skills` is a symlink to `.agents/skills`; edit skills under `.agents/` only. On Windows, clone with `git clone -c core.symlinks=true` (needs Developer Mode), otherwise the link checks out as a text file.
-- `.agents/skills/jookoi-fallout2-modder/` is a copy; update its source in `../jookoi-fallout2-modder` and recopy.
+- `.agents/skills/jookoi-fallout2-modder/` is a copy; update its source in `../jookoi-fallout2-modder-ce-fork/.agents/skills/jookoi-fallout2-modder` and recopy. Do not use the legacy `../jookoi-fallout2-modder` workspace for this CE-fork project.
 
 Sibling workspaces: `../jookoi-fallout2-ce-forked` (test-agent branch), `../forked-mutantsrising` (private mod work), and `../fo2-mutantsrising/` (test install; copy it before use).

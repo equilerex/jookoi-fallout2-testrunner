@@ -100,6 +100,8 @@ test('Pass check Phase 6: rejects a patched ancestor and a stale visited map', (
   const cleanChild = makeManifest({ id: 'cp:child_of_patched', depth: 2, parentId: 'cp:patched_parent', patched: false });
   const cleanFallback = makeManifest({ id: 'cp:clean_root', depth: 1, patched: false });
 
+  assert.equal(checkCheckpointCompatibility(cleanChild, env, entry).compatible, false);
+  assert.equal(checkCheckpointCompatibility({ ...cleanFallback, patched: undefined as any }, env, entry).compatible, false);
   const sel = selectCompatibleAncestor([patchedAncestor, cleanChild, cleanFallback], env, entry);
   assert.equal(sel.selected?.id, 'cp:clean_root');
   assert.ok(sel.rejected.some((r) => r.id === 'cp:child_of_patched' && r.reasons.some((msg) => msg.includes('patched'))));

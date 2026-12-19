@@ -10,6 +10,7 @@ import { adaptGraph, type RawGraph } from './adapter.ts';
 import {
   assertInboundFrameSize,
   buildReadCommand,
+  resolveLiveActionTarget,
   TcpCeSession,
   type CeCapabilities,
   type CeExecutionResult,
@@ -19,6 +20,43 @@ import {
 } from './ce-control.ts';
 import { runLiveLoop } from './loop.ts';
 import { indexObjectives } from './objectives.ts';
+import { verifyExecutionProof } from './proof.ts';
+
+test('live target resolution refuses duplicate identities and reports truncated enumeration', () => {
+  const live = {
+    map: 'bridge.map', targetsComplete: true, targetCount: 2, targetLimit: 64,
+    targets: [
+      { id: 11, kind: 'critter', name: 'Guard', tile: 100, pid: 16777235, sid: 10, steps: 2 },
+      { id: 12, kind: 'critter', name: 'Guard', tile: 102, pid: 16777235, sid: 10, steps: 3 },
+    ],
+  };
+  assert.match(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, live).reason ?? '', /matches 2 live targets/);
+  assert.match(resolveLiveActionTarget({ targetSelector: 'Guard' }, live).reason ?? '', /matches 2 live targets/);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'id:11' }, live).target?.id, 11);
+  assert.match(resolveLiveActionTarget({ targetSelector: 'pid:16777235' }, live).reason ?? '', /matches 2 live targets/);
+  assert.match(resolveLiveActionTarget({ targetSelector: 'sid:10' }, live).reason ?? '', /matches 2 live targets/);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'script-index:10' }, { ...live, targets: [live.targets[0]] }).target?.id, 11);
+  const partial = { ...live, targets: [live.targets[0]], targetsComplete: false, targetCount: 70, targetLimit: 64 };
+  assert.match(resolveLiveActionTarget({ targetSelector: 'script-index:11', scriptListIndex: 11 }, partial).reason ?? '', /partial live list \(1\/70; limit 64\)/);
+  assert.match(resolveLiveActionTarget({ targetSelector: 'sid:10' }, partial).reason ?? '', /uniqueness cannot be confirmed/);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'id:11' }, partial).target?.id, 11);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, { ...live, targets: [live.targets[0]] }).target?.pid, 16777235);
+});
+
+test('semantic PID and script-index selectors rebind after a target moves to a new tile', () => {
+  const first = {
+    ok: true, revision: 1, screen: 'field', map: 'temple.map', dialogOptions: [], targetsComplete: true, targetCount: 1, targetLimit: 64,
+    targets: [{ id: 11, kind: 'critter', name: 'Guard', tile: 100, pid: 16777235, sid: 10, steps: 12 }],
+  };
+  const moved = {
+    ...first, revision: 2,
+    targets: [{ ...first.targets[0], id: 27, tile: 412, steps: 3, at: [420, 211] as [number, number] }],
+  };
+
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'pid:16777235' }, moved).target?.id, 27);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'pid:16777235' }, moved).target?.tile, 412);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, moved).target?.tile, 412);
+});
 
 function makePhase3DialogGraph(): RawGraph {
   return {
@@ -187,6 +225,63 @@ test('Pass check Phase 3: negotiates reads to resolve guard, detects write rever
   assert.ok(result.replaySpec.steps.some((s) => s.do === 'choose' && s.option === 203));
   assert.ok(result.replaySpec.steps.some((s) => s.do === 'choose' && s.option === 204));
   assert.ok(result.replaySpec.steps.some((s) => s.do === 'leave'));
+});
+
+test('live route reconciles declared start facts with CE before searching', async () => {
+  const adapted = adaptGraph(makePhase3DialogGraph(), { graphPath: 'broker.json' });
+  indexObjectives(adapted);
+  const ce = new SimulatedBrokerCe();
+  const result = await runLiveLoop(adapted.index, ce, {
+    request: {
+      version: 1,
+      start: { state: { 'global:41': 1 } },
+      goal: { gte: ['global:41', 3] },
+    },
+    skipReplay: true,
+  });
+
+  assert.ok(result.probes.some((probe) => probe.factKey === 'global:41' && probe.value === 0));
+  assert.equal(result.proofs[0]?.preState['global:41'], 0);
+});
+
+test('live route stops with a report when its wall-clock budget is exhausted', async () => {
+  const adapted = adaptGraph(makePhase3DialogGraph(), { graphPath: 'broker.json' });
+  indexObjectives(adapted);
+  const result = await runLiveLoop(adapted.index, new SimulatedBrokerCe(), {
+    request: { version: 1, goal: { gte: ['global:41', 3] } },
+    maxElapsedMs: 0,
+    skipReplay: true,
+  });
+
+  assert.equal(result.status, 'budget-exhausted');
+  assert.equal(result.stopReason, 'elapsed-time-budget-exhausted');
+  assert.equal(result.proofs.length, 0);
+});
+
+test('proof evaluates local write expressions and rejects a missing live increment', () => {
+  const proof = verifyExecutionProof('local-write-negative-control', 'explore', 0, {
+    actionId: 'act:script:acmynoc:talk_p_proc', outcomeId: 'out:local-increment', verb: 'talk',
+    targetSelector: 'script-index:10', trigger: 'talk_p_proc',
+    expectedChanges: [{
+      factKey: 'local:script:acmynoc:4', op: 'set',
+      valueExpr: {
+        kind: 'arith', op: 'add',
+        left: { kind: 'fact', key: 'local:script:acmynoc:4', scope: 'local' },
+        right: { kind: 'literal', value: 1 },
+      },
+    }],
+    assumedGuards: [], cost: 1, evidenceIds: [],
+  }, { 'local:script:acmynoc:4': 0 }, {
+    accepted: true, revisionBefore: 0, revisionAfter: 1, events: [],
+    postTransitionReads: {
+      'local:script:acmynoc:4': { factKey: 'local:script:acmynoc:4', status: 'ok', value: 0, revision: 1 },
+    },
+  });
+
+  assert.equal(proof.verified, false);
+  assert.equal(proof.divergence?.kind, 'unexpected-value');
+  assert.equal(proof.divergence?.expected, 1);
+  assert.equal(proof.divergence?.observed, 0);
 });
 
 test('TcpCeSession wire protocol v2 handshake, exact read commands, error handling and 4095-byte guard', async () => {

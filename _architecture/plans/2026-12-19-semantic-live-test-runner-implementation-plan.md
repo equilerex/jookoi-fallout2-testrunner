@@ -1,8 +1,12 @@
 # Semantic live test runner roadmap
 
-Date: 2026-12-19. Status: proposed; Phase 1 not started.
+Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. Do not treat this as approval to start every phase.
+Current focus: [`agent work process, architecture and telemetry`](2026-12-19-agent-work-process-architecture-and-telemetry.md). Deliveries 1–5 are complete; delivery 6 is an integrated review followed by one bounded proof question. Resume Phase 4 only after the process plan's review gates pass.
+
+Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
+
+Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. All phases are approved with review between phases. Keep status and current focus synchronized when work is added, paused, resumed, completed, or diverted to a cross-cutting plan; a detour changes the focus without erasing phase progress.
 
 ## The three workflows
 
@@ -28,17 +32,44 @@ flowchart TD
 
 The contract separates the **goal** from the **candidate path** and **actual execution**. Goals are semantic state/effect predicates plus scenario-specific constraints. Candidate action paths can change as the mod changes. Live evidence decides whether the goal and required constraints were met.
 
+The dependency graph builder is the shared static source for script, guard, dialogue, and effect relationships across vanilla and mod profiles. The route index adapts its profile-scoped graph; it does not rebuild those relationships by manually scanning source. The implemented build/input contract is recorded in the [dependency graph semantic source plan](archived-plans/2026-12-19-dependency-graph-semantic-source.md).
+
 Default authoring is waypoint-first: specify semantic start/goal anchors and any required intermediate points; let the planner find the steps between them. A strict recorded action sequence is an opt-in constraint. Keep specs compact and ID-based; fetch detailed graph, producer, procedure, target, route, and evidence information through on-demand tooling.
 
-## Phases
+## Phases and status
 
-1. [Reuse a named live session and prove the operator loop](phases/2026-12-19-phase-1-session-and-operator.md)
-2. [Prove one semantic dialogue consequence](phases/2026-12-19-phase-2-dialogue-outcome.md)
-3. [Resolve targets and navigate from current world state](phases/2026-12-19-phase-3-dynamic-world.md)
-4. [Complete one adaptable earned quest route](phases/2026-12-19-phase-4-earned-route.md)
-5. [Measure bounded interactable chaos coverage](phases/2026-12-19-phase-5-chaos-coverage.md)
+- [x] **1. Named session/operator loop.** Complete and archived: named-session attach/inspect/act, attempt-scoped evidence and ID lookup, full viewer stream with meaningful-by-default durable logs and verbose opt-in. [Brief](archived-plans/2026-12-19-phase-1-session-and-operator.md).
+- [x] **2. Semantic dialogue consequence.** Complete and archived: profile-keyed vanilla/mod graph cache, bounded path indexing and outcome shards, adaptive live-menu/handler binding, and a patched-vanilla consequence proof. This proves the live mechanism, not earned quest completion. [Brief](archived-plans/2026-12-19-phase-2-dialogue-outcome.md).
+- [x] **3. Dynamic targets/navigation.** Complete and archived: typed `id`/`pid`/`sid` target resolution, explicit partial-enumeration handling, semantic exits/waypoints, refresh after movement, and vanilla live proof. Carry forward two conditional gaps: CE dialogue handler confirmation and live stop-during-combat integration. [Brief](archived-plans/2026-12-19-phase-3-dynamic-world.md).
+- [ ] **4. Adaptable earned quest route.** Partial and paused; [active brief](phases/2026-12-19-phase-4-earned-route.md).
+- [ ] **5. Bounded interactable chaos coverage.** Queued; [brief](phases/2026-12-19-phase-5-chaos-coverage.md).
 
-Work one phase at a time. Review its evidence and gate before starting the next. If a gate fails, stay in that phase and revise only what is needed to satisfy its purpose.
+### Phase 4 gates
+
+| Gate | State | Remaining |
+|---|---|---|
+| 4A: inputs, exit, combat recovery, door | Partial | Foyer door diagnostic passed; clean vanilla comparison and combat-stop integration remain unverified. |
+| 4B: skill, inventory, timer, dialogue | Partial | Lockpick and loot diagnostics passed from patched states; timed-use protocol passed but its outcome did not, and a dialogue action proof is open. |
+| 4C: graph-composed executable spec | Not started | Depends on accepted 4A/4B verbs, build-aware outcomes, and profile graph evidence. |
+| 4D: continuous earned opening | Not started | Unmodified New Game through Temple challenges into Arroyo in one bounded run; requires 4A–4C review. |
+
+Phase 5 can start after shared action/evidence tools are accepted; it does not depend on Phase 4D story-route success. Keep the second quest and wider gate inference after the opening proof.
+
+## Cross-cutting process track
+
+See [agent work process, architecture and telemetry](2026-12-19-agent-work-process-architecture-and-telemetry.md). It gates Phase 4 resumption:
+
+- [x] **1. Navigation contract:** session rules, architecture map, targeted code index.
+- [x] **2. Agent telemetry:** bounded filtered `listen`; viewer and durable log policies stay independent.
+- [x] **3. Run guardrails:** bounded-loop controls audited and mapped. Total action and damage budgets are not enforced by the route loop; work contracts still declare them for live runs.
+- [x] **4. Build-aware outcomes:** fields and consumers audited. Guard tri-state and irreversible-risk support exist; probability, retryLimit, resourceDeltas and explicit action applicability are not operational. Keep unsupported odds/effects unknown.
+- [x] **5. Reusable workflow:** `.agents/skills/jookoi-infrastructure-plan-work/SKILL.md` holds portable plan-execution rules; `AGENTS.md` keeps runner-specific controls and points to the skill.
+- [ ] **6. Focused proof/resumption:** one named runtime question, then resume Phase 4 after review.
+
+## Other open work
+
+- **Level-up acceptance:** handler/policy and docs are implemented; successful spend, `ignore`, perk/random-seed, and readback proof remain open. The only found live attempt crashed in Mutants Rising setup (`op_has_trait: Trait out of range`) and produced no spec report; it is not a pass. See [level-up plan](2026-12-17-level-up.md). Queue vanilla proof for a route that actually needs it.
+- **CE follow-up probes:** conditional on a specific scenario need, not a general compatibility campaign. See [retired runner plan](archived-plans/2026-12-16-in-game-test-runner.md) for historical candidates.
 
 ## Rules shared by every phase
 

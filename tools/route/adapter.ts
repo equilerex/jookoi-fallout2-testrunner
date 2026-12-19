@@ -47,6 +47,11 @@ export interface RawGraphEdge {
 
 export interface RawGraph {
   version?: number;
+  graph_schema_version?: number;
+  builder_version?: string;
+  language?: string;
+  include_base?: boolean;
+  source_manifest?: Array<{ source: string; path: string; size: number; modified: number; sha256?: string }>;
   project?: string;
   engine?: string;
   coverage?: Array<{ domain: string; status: string; detail?: string; notice?: boolean }>;
@@ -57,6 +62,7 @@ export interface RawGraph {
 
 export interface AdapterOptions {
   graphPath: string;
+  graphLabel?: string;
   modPath?: string;
   language?: string;
 }
@@ -96,6 +102,49 @@ function sha256(content: string | Buffer): string {
   return crypto.createHash('sha256').update(content).digest('hex').slice(0, 16);
 }
 
+function makeGlobalResolver(varsByLabel: Map<string, RawGraphNode[]>, varsByNumber: Map<number, RawGraphNode[]>): (nameOrNumber: string) => GlobalResolution {
+  return (nameOrNumber: string): GlobalResolution => {
+    const trimmed = nameOrNumber.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const num = Number(trimmed);
+      const byNum = varsByNumber.get(num);
+      if (byNum && byNum.length > 1) {
+        return { status: 'ambiguous', candidates: byNum.map((node) => node.id), reason: `ambiguous global number ${num}` };
+      }
+      return { status: 'resolved', key: `global:${num}` };
+    }
+    const matches = varsByLabel.get(trimmed.toLowerCase());
+    if (!matches || matches.length === 0) return { status: 'unresolved', reason: `unknown global variable label "${trimmed}"` };
+    if (matches.length > 1) {
+      return {
+        status: 'ambiguous',
+        candidates: matches.map((node) => (typeof node.props?.number === 'number' ? `global:${node.props.number}` : node.id)),
+        reason: `ambiguous global variable label "${trimmed}"`,
+      };
+    }
+    const num = matches[0].props?.number;
+    if (typeof num !== 'number') return { status: 'unresolved', reason: `variable "${trimmed}" has no numeric index` };
+    return { status: 'resolved', key: `global:${num}` };
+  };
+}
+
+export function createGraphGlobalResolver(graph: RawGraph): (nameOrNumber: string) => GlobalResolution {
+  const varsByLabel = new Map<string, RawGraphNode[]>();
+  const varsByNumber = new Map<number, RawGraphNode[]>();
+  for (const node of graph.nodes) {
+    if (node.kind !== 'variable') continue;
+    const label = node.label.toLowerCase();
+    if (!varsByLabel.has(label)) varsByLabel.set(label, []);
+    varsByLabel.get(label)!.push(node);
+    const number = node.props?.number;
+    if (typeof number === 'number') {
+      if (!varsByNumber.has(number)) varsByNumber.set(number, []);
+      varsByNumber.get(number)!.push(node);
+    }
+  }
+  return makeGlobalResolver(varsByLabel, varsByNumber);
+}
+
 function parseMsgFile(filePath: string): Map<number, string> {
   const text = fs.readFileSync(filePath, 'utf8');
   const map = new Map<number, string>();
@@ -132,7 +181,7 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
   }
   const graph = raw as RawGraph;
   const graphHash = sha256(JSON.stringify(graph));
-  const language = (options.language ?? 'english').toLowerCase();
+  const language = (options.language ?? graph.language ?? 'english').toLowerCase();
 
   const evidence: Record<string, EvidenceRecord> = {};
   let evSeq = 0;
@@ -167,6 +216,24 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
     const props = node.props ?? {};
     const num = typeof props.number === 'number' ? props.number : undefined;
     const initial = typeof props.initial === 'number' ? props.initial : undefined;
+    const procedures = props.procedures && typeof props.procedures === 'object'
+      ? props.procedures as Record<string, any>
+      : undefined;
+    const safeNeutralExitOptions = procedures
+      ? Object.values(procedures).flatMap((sourceProc: any) => (sourceProc.options ?? []).flatMap((option: any) => {
+        const handler = typeof option.to === 'string' ? procedures[option.to] : undefined;
+        if (
+          option.reaction !== 'neutral'
+          || typeof option.messageListId !== 'number'
+          || typeof option.msg !== 'number'
+          || !handler
+          || (handler.effects?.length ?? 0) > 0
+          || (handler.calls?.length ?? 0) > 0
+          || (handler.options?.length ?? 0) > 0
+        ) return [];
+        return [{ handler: option.to, messageListId: option.messageListId, messageId: option.msg }];
+      }))
+      : [];
 
     owners[node.id] = {
       id: node.id,
@@ -178,6 +245,10 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
       number: num,
       initial,
       hasProcedures: Boolean(props.procedures && typeof props.procedures === 'object' && Object.keys(props.procedures).length > 0),
+      ...(safeNeutralExitOptions.length ? { safeNeutralExitOptions } : {}),
+      ...(Array.isArray(props.scriptListIndices) && props.scriptListIndices.length === 1
+        ? { scriptListIndex: props.scriptListIndices[0] }
+        : typeof props.scriptListIndex === 'number' ? { scriptListIndex: props.scriptListIndex } : {}),
       evidenceId: evId,
     };
 
@@ -261,38 +332,8 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
     }
   }
 
-  // Global variable resolver: respects ambiguous labels (never silently picks one).
-  const resolveGlobal = (nameOrNumber: string): GlobalResolution => {
-    const trimmed = nameOrNumber.trim();
-    if (/^\d+$/.test(trimmed)) {
-      const num = Number(trimmed);
-      const byNum = varsByNumber.get(num);
-      if (byNum && byNum.length > 1) {
-        return {
-          status: 'ambiguous',
-          candidates: byNum.map((n) => n.id),
-          reason: `ambiguous global number ${num}`,
-        };
-      }
-      return { status: 'resolved', key: `global:${num}` };
-    }
-    const matches = varsByLabel.get(trimmed.toLowerCase());
-    if (!matches || matches.length === 0) {
-      return { status: 'unresolved', reason: `unknown global variable label "${trimmed}"` };
-    }
-    if (matches.length > 1) {
-      return {
-        status: 'ambiguous',
-        candidates: matches.map((n) => (typeof n.props?.number === 'number' ? `global:${n.props.number}` : n.id)),
-        reason: `ambiguous global variable label "${trimmed}"`,
-      };
-    }
-    const num = matches[0].props?.number;
-    if (typeof num !== 'number') {
-      return { status: 'unresolved', reason: `variable "${trimmed}" has no numeric index` };
-    }
-    return { status: 'resolved', key: `global:${num}` };
-  };
+  // Global variable resolution respects ambiguous labels (never silently picks one).
+  const resolveGlobal = makeGlobalResolver(varsByLabel, varsByNumber);
 
   // Map-to-script attachments from edges.
   const scriptMaps = new Map<string, string[]>();
@@ -339,7 +380,34 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
 
   // 3. Mod folder enrichment (scripts.lst & .msg files) without silently picking largest/first.
   const messages = new Map<string, Map<number, string>>();
-  if (!options.modPath) {
+  const dialogueMessageEvidence = new Map<string, string>();
+  if (graph.graph_schema_version && graph.graph_schema_version >= 2) {
+    // Builder output already resolves effective archive/mod layering and joins message
+    // references to script callsites. Never rescan an arbitrary loose folder for facts.
+    for (const edge of graph.edges) {
+      if (edge.relation !== 'uses message file') continue;
+      const owner = owners[edge.from];
+      if (owner && edge.to.startsWith('message-file:')) owner.msgFile ??= edge.to.slice('message-file:'.length);
+      for (const ref of edge.evidence ?? []) {
+        if (typeof ref.message_id !== 'number' || typeof ref.message_list_id !== 'number'
+          || typeof ref.procedure !== 'string' || typeof ref.offset !== 'number' || typeof ref.text !== 'string') continue;
+        const key = [edge.from, ref.procedure, ref.offset, ref.message_list_id, ref.message_id].join('|');
+        dialogueMessageEvidence.set(key, ref.text);
+        if (!messages.has(edge.from)) messages.set(edge.from, new Map());
+        messages.get(edge.from)!.set(ref.message_id, ref.text);
+      }
+    }
+    for (const sNode of scriptNodes) {
+      const indices = sNode.props?.scriptListIndices;
+      if (Array.isArray(indices) && indices.length > 1) {
+        addAmbiguity({
+          kind: 'binding', label: sNode.label, candidates: indices.map((n: number) => `scripts.lst:${n}`),
+          detail: `script "${sNode.label}" appears multiple times in the builder-resolved script list`,
+          evidenceIds: [owners[sNode.id].evidenceId],
+        });
+      }
+    }
+  } else if (!options.modPath) {
     addGap({
       domain: 'mod-folder',
       status: 'absent',
@@ -452,6 +520,9 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
 
   // 4. Derive ActionRecords from procedure triggers & reachable chains, plus any pre-normalized actions.
   const actions: ActionRecord[] = [];
+  let totalRouteFrames = 0;
+  let totalRouteOutcomes = 0;
+  let boundedBranchCount = 0;
   if (Array.isArray(graph.actions)) {
     for (const act of graph.actions) {
       const evId = addEvidence({ sourceKind: 'graph-node', nodeId: act.id, detail: `action ${act.verb} ${act.targetSelector}` });
@@ -471,34 +542,34 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
     for (const [procName] of Object.entries(procs)) {
       const verb = TRIGGER_VERBS[procName];
       if (!verb) continue;
-
       const outcomes: OutcomeRecord[] = [];
       let outIdx = 0;
 
-      // Bounded BFS from trigger procedure across calls and dialogue options.
-      // Caps visits per procedure and total outcomes to prevent exponential blowup on dense dialogue graphs.
-      const MAX_VISITS_PER_PROC = 2;
-      const MAX_DEPTH = 10;
-      const MAX_OUTCOMES_PER_TRIGGER = 150;
-      const scriptMsgs = messages.get(sNode.id);
-      const visitsByProc = new Map<string, number>();
+      // Deterministic BFS from a trigger procedure. Bound repeated traversal of the
+      // same callsite per target, while giving every distinct sibling callsite a turn.
+      // Persisted outcomes are delivered in separate index shards.
+      const MAX_CONTEXTS_PER_CALLSITE = 2;
       const seenOutcomes = new Set<string>();
+      const scheduledCallsites = new Map<string, number>();
+      let boundedBranchesForTrigger = 0;
 
       interface BfsFrame {
         procName: string;
         pathGuards: PredicateExpr[];
+        pendingChoiceGuards: PredicateExpr[];
         visitedInPath: Set<string>;
         optionSteps: number;
         depth: number;
         offended: boolean;
         pathTrace: string[];
-        choices: Array<{ msg?: number | null; text?: string; to?: string | null; reaction?: string | null; iq?: number | null }>;
+        choices: Array<{ sourceScriptId?: string; handlerIndex?: number | null; msg?: number | null; messageListId?: number | null; offset?: number | null; text?: string; handler?: string | null; to?: string | null; reaction?: string | null; iq?: number | null; guard?: PredicateExpr }>;
       }
 
       const queue: BfsFrame[] = [
         {
           procName,
           pathGuards: [],
+          pendingChoiceGuards: [],
           visitedInPath: new Set([procName]),
           optionSteps: 0,
           depth: 0,
@@ -507,15 +578,11 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
           choices: [],
         },
       ];
-
-      while (queue.length > 0 && outcomes.length < MAX_OUTCOMES_PER_TRIGGER) {
+      while (queue.length > 0) {
         const frame = queue.shift()!;
         const proc = procs[frame.procName];
         if (!proc) continue;
-
-        const seenCount = visitsByProc.get(frame.procName) ?? 0;
-        if (seenCount >= MAX_VISITS_PER_PROC) continue;
-        visitsByProc.set(frame.procName, seenCount + 1);
+        totalRouteFrames++;
 
         const ctx: ParseContext = {
           scriptId: sNode.id,
@@ -525,11 +592,10 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
         };
 
         for (const eff of proc.effects ?? []) {
-          if (outcomes.length >= MAX_OUTCOMES_PER_TRIGGER) break;
           const effGuard = parseWhenList(eff.when, ctx);
           const combinedGuard = combineGuards([...frame.pathGuards, effGuard]);
           const { change, outcomeClass } = normalizeEffect(eff, ctx);
-          const dedupeKey = `${change.factKey}|${change.raw ?? ''}|${canonicalPredicateKey(combinedGuard)}|${frame.choices.map((c) => c.msg ?? '?').join(',')}`;
+          const dedupeKey = `${change.factKey}|${change.raw ?? ''}|${canonicalPredicateKey(combinedGuard)}|${frame.choices.map((c) => `${c.to ?? '?'}:${c.messageListId ?? '?'}:${c.msg ?? '?'}:${c.offset ?? '?'}`).join(',')}`;
           if (seenOutcomes.has(dedupeKey)) continue;
           seenOutcomes.add(dedupeKey);
 
@@ -553,23 +619,27 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
               ? { delayedCallback: { delayTicks: Number(eff.args[1]) || 0, param: Number(eff.args[2]) || 0 } }
               : {}),
             ...(frame.choices.length ? { dialogueChoices: frame.choices } : {}),
+            postChoiceGuard: combineGuards([...frame.pendingChoiceGuards, effGuard]),
             evidenceIds: [evId],
           });
+          totalRouteOutcomes++;
         }
 
-        if (frame.depth >= MAX_DEPTH) continue;
-
         // Follow calls to other procedures within the same script.
-        for (const call of proc.calls ?? []) {
+        for (const [callIndex, call] of (proc.calls ?? []).entries()) {
           const target = call.to;
           if (!target || !procs[target] || frame.visitedInPath.has(target)) continue;
-          if ((visitsByProc.get(target) ?? 0) >= MAX_VISITS_PER_PROC) continue;
+          const callsiteKey = `call:${frame.procName}:${call.offset ?? callIndex}:${target}`;
+          const scheduled = scheduledCallsites.get(callsiteKey) ?? 0;
+          if (scheduled >= MAX_CONTEXTS_PER_CALLSITE) { boundedBranchesForTrigger++; continue; }
+          scheduledCallsites.set(callsiteKey, scheduled + 1);
           const callGuard = parseWhenList(call.when, ctx);
           const nextVisited = new Set(frame.visitedInPath);
           nextVisited.add(target);
           queue.push({
             procName: target,
             pathGuards: [...frame.pathGuards, callGuard],
+            pendingChoiceGuards: [...frame.pendingChoiceGuards, callGuard],
             visitedInPath: nextVisited,
             optionSteps: frame.optionSteps,
             depth: frame.depth + 1,
@@ -580,29 +650,40 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
         }
 
         // Follow dialogue options to target procedures.
-        for (const opt of proc.options ?? []) {
+        for (const [optionIndex, opt] of (proc.options ?? []).entries()) {
           const target = opt.to;
           if (!target || !procs[target] || frame.visitedInPath.has(target)) continue;
-          if ((visitsByProc.get(target) ?? 0) >= MAX_VISITS_PER_PROC) continue;
+          const callsiteKey = `option:${frame.procName}:${opt.offset ?? optionIndex}:${target}`;
+          const scheduled = scheduledCallsites.get(callsiteKey) ?? 0;
+          if (scheduled >= MAX_CONTEXTS_PER_CALLSITE) { boundedBranchesForTrigger++; continue; }
+          scheduledCallsites.set(callsiteKey, scheduled + 1);
           const extra: PredicateExpr[] = [];
           if (typeof opt.iq === 'number') extra.push(iqGuardPredicate(opt.iq));
           const optGuard = parseWhenList(opt.when, ctx, extra);
           const nextVisited = new Set(frame.visitedInPath);
           nextVisited.add(target);
           const msgId = typeof opt.msg === 'number' ? opt.msg : null;
-          const msgText = msgId !== null ? scriptMsgs?.get(msgId) : undefined;
+          const messageListId = typeof opt.messageListId === 'number' ? opt.messageListId : null;
+          const offset = typeof opt.offset === 'number' ? opt.offset : null;
+          const handlerIndex = typeof opt.toProcedureIndex === 'number' ? opt.toProcedureIndex : null;
+          const exactKey = messageListId !== null && offset !== null && msgId !== null
+            ? [sNode.id, frame.procName, offset, messageListId, msgId].join('|') : '';
+          const msgText = exactKey ? dialogueMessageEvidence.get(exactKey) : undefined;
           queue.push({
             procName: target,
             pathGuards: [...frame.pathGuards, optGuard],
+            pendingChoiceGuards: [],
             visitedInPath: nextVisited,
             optionSteps: frame.optionSteps + 1,
             depth: frame.depth + 1,
             offended: frame.offended || opt.reaction === 'bad',
             pathTrace: [...frame.pathTrace, `opt(${opt.msg ?? '?'})->${target}`],
-            choices: [...frame.choices, { msg: msgId, text: msgText, to: target, reaction: opt.reaction ?? null, iq: opt.iq ?? null }],
+            choices: [...frame.choices, { sourceScriptId: sNode.id, handlerIndex, msg: msgId, messageListId, offset, text: msgText, handler: target, to: target, reaction: opt.reaction ?? null, iq: opt.iq ?? null, guard: combineGuards([...frame.pendingChoiceGuards, optGuard]) }],
           });
         }
       }
+
+      boundedBranchCount += boundedBranchesForTrigger;
 
       if (outcomes.length > 0) {
         actions.push({
@@ -622,12 +703,26 @@ export function adaptGraph(raw: unknown, options: AdapterOptions): AdaptedGraphD
     }
   }
 
+  if (boundedBranchCount) {
+    addGap({
+      domain: 'route-expansion',
+      status: 'partial',
+      detail: `route traversal visited ${totalRouteFrames} procedure frames and produced ${totalRouteOutcomes} outcomes; ${boundedBranchCount} repeated callsite contexts were not expanded after the per-callsite visit limit`,
+      evidenceIds: scriptNodes.slice(0, 8).map((node) => owners[node.id].evidenceId),
+    });
+  }
+
   const index: WorkspaceIndex = {
     version: ROUTE_SCHEMA_VERSION,
     createdAt: new Date().toISOString(),
     source: {
-      graphPath: path.resolve(options.graphPath),
+      graphPath: options.graphLabel ?? path.resolve(options.graphPath),
       graphHash,
+      graphSchemaVersion: graph.graph_schema_version,
+      builderVersion: graph.builder_version,
+      language,
+      includeBase: graph.include_base,
+      sourceManifest: graph.source_manifest,
       modPath: options.modPath ? path.resolve(options.modPath) : undefined,
       project: graph.project,
       engine: graph.engine,

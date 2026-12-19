@@ -16,7 +16,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const localFile = path.join(root, 'f2.local.json');
 const local = fs.existsSync(localFile) ? JSON.parse(fs.readFileSync(localFile, 'utf8')) : {};
 
-// A child process inherits F2_GAME_DIR. Keep a profile-set dir marked as profile so it still gets its own instance.
+// A child process inherits F2_GAME_DIR. Keep its origin marked so option precedence remains stable.
 if (process.env.F2_GAME_DIR && process.env.F2_GAME_DIR_SOURCE !== 'profile') process.env.F2_GAME_DIR_SOURCE = 'env';
 
 const flag = process.argv.indexOf('--profile');

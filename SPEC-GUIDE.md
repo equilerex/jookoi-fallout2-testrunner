@@ -72,7 +72,7 @@ Start each action by reading `observe`. Check `screen` first: `worldmap`, `field
 3. For an interaction, switch to pointer (`1`), then click the target's current `at` point. Re-observe after approaching or changing cursor: old points can be stale after the camera or character moves. The click may still walk toward a distant target rather than finish the interaction; confirm the expected dialog, object state, inventory change, script event, or refusal.
 4. If the action is refused, classify why before retrying. Change position, cursor, screen state, or prerequisite as needed; do not resend the identical click unchanged.
 
-The spec runner's `talk` and `use` helpers find the target, approach it when needed, select the interaction cursor, click, and inspect the resulting state. In a hand-written command sequence, the author must do those checks explicitly. A `walk` step targets a tile; it does not assert that a later conversation or use action succeeded.
+The spec runner's `talk` and `use` helpers find the target, approach it when needed, select the interaction cursor, click, and inspect the resulting state. In a hand-written command sequence, the author must do those checks explicitly. A `walk` step may target a fixed tile or a semantic actor (`who`, `name`, or `script`, optionally narrowed by `kind`). Semantic walks re-resolve the actor after each movement segment and have a finite replan bound; they do not assert that a later conversation or use action succeeded.
 
 ### Travel between a town and its local map
 
@@ -82,7 +82,7 @@ Use `goto --map ...` only for isolated diagnostics after the character is alread
 
 ### Combat in a walkthrough
 
-Prepare the character on the field before the encounter and verify the actual equipped `hand` and ammo. A granted item is not automatically equipped. Only treat combat as intended when the route asks for it; then use `fight` and inspect player `attack` and `combat-end` events. The default fight helper uses `sturdy: true` (heals each player turn), advances opponents until the player's next turn, and ends the player's turn when no action is available so unused AP carries over. It has no default total-turn, combatant-count, or damage cap; its stall guard is 8 player turns without a hit or other combat state progress. If that stall guard fires while combat remains active, record the run as blocked/incomplete; it is not a completed fight. Do not silently skip a still-active fight in a walkthrough.
+Prepare the character on the field before the encounter and verify the actual equipped `hand` and ammo. A granted item is not automatically equipped. Only treat combat as intended when the route asks for it; then use `fight` and inspect player `attack` and `combat-end` events. By default the fight helper runs without healing, advances opponents until the player's next turn, and ends the player's turn when no action is available so unused AP carries over. It has no default total-turn, combatant-count, or damage cap; its stall guard is 8 player turns without a hit or other combat state progress. If that stall guard fires while combat remains active, record the run as blocked/incomplete; it is not a completed fight. Do not silently skip a still-active fight in a walkthrough.
 
 ## Pick the kind of test
 

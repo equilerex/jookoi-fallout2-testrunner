@@ -204,7 +204,7 @@ test('Pass check Phase 8: unattended end-to-end discover -> execute -> verify ->
     assert.ok(run2.report.metrics.dossierTokens > 0 && run2.report.metrics.dossierTokens <= 1200);
     assert.ok(fs.existsSync(path.join(dir, 'work2', 'report.json')));
 
-    // Verify CLI `auto` and `replay` subcommands end-to-end.
+    // Verify CLI `auto` and `export` subcommands end-to-end.
     const routeTs = path.resolve('tools/route.ts');
     const cliWork = path.join(dir, 'work-cli');
     const autoOut = execFileSync(
@@ -216,12 +216,12 @@ test('Pass check Phase 8: unattended end-to-end discover -> execute -> verify ->
     assert.match(autoOut, /expansions=/);
     assert.match(autoOut, /dossier=~/);
 
-    const replayOut = execFileSync(
+    const exportOut = execFileSync(
       process.execPath,
-      [routeTs, 'replay', '--work', cliWork, '--candidate', 'cand:1', '--profile', 'offline'],
+      [routeTs, 'export', '--work', cliWork, '--candidate', 'cand:1', '--profile', 'offline'],
       { encoding: 'utf8' },
     );
-    assert.match(replayOut, /exported replay spec/);
+    assert.match(exportOut, /exported route spec/);
     assert.ok(fs.existsSync(path.join(cliWork, 'replay-spec.json')));
 
     // Verify --findings records per-mod findings with source provenance (folder, profile, graph hash)

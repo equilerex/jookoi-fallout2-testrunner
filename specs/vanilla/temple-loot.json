@@ -1,0 +1,12 @@
+{
+  "name": "Isolated Temple container transfer",
+  "profile": "vanilla",
+  "isolated": true,
+  "start": { "map": "arcaves.map", "tile": 19715, "elevation": 1, "character": 2 },
+  "leveling": "ignore",
+  "interruptions": { "sturdy": false, "maxStepResumes": 2, "fightLimits": { "maxTurns": 40 } },
+  "steps": [
+    { "do": "walk", "kind": "container", "pid": 244, "reachable": true, "expect": { "mapIndex": 3, "elevation": 1 } },
+    { "do": "loot", "pid": 244, "expect": { "itemGain": { "pid": 85, "count": 1 }, "screen": "field" } }
+  ]
+}
