@@ -139,7 +139,7 @@ npm run test:ce:list         # list available probe stages
 Drive a live background windowed session from a terminal or agent:
 
 ```powershell
-npm run f2 -- start --profile my-mod --session agent-a    # launch background CE instance
+npm run f2 -- start --profile my-mod --session agent-a    # launch CE against the configured game folder
 npm run f2 -- observe --profile my-mod --session agent-a  # read map, actors, tiles and click points
 npm run f2 -- sessions                                    # list active sessions
 npm run f2 -- stop --profile my-mod --session agent-a     # stop session
@@ -182,7 +182,8 @@ Start the game explicitly with `node tools/f2.ts start --profile my-mod --sessio
 
 | Artifact | Produced by | Contents |
 |---|---|---|
-| `index.json`, `goals.json` | `route.ts index` | Owners, facts, actions, ranked goals, gaps and evidence IDs |
+| `index.json`, `outcome-deliveries/`, `goals.json` | `route.ts index` | Index manifest plus checksummed outcome parts; the route CLI reloads all parts before search |
+| `paths.json` | `route.ts paths` | Bounded procedure paths or static option callsite coverage, with guards, effects and unresolved destinations |
 | `search-result.json`, `candidates/*.json` | `route.ts search` | Backward slice, ranked candidates and pruning stats |
 | `dossier.json` | `route.ts auto` / `explain --json` | Token-bounded summary keeping critical caveats |
 | `report.json`, `replay-spec.json` | `route.ts auto` | Route outcome, metrics and exported route spec |

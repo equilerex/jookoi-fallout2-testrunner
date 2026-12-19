@@ -1,6 +1,6 @@
 # Semantic live test runner roadmap
 
-Date: 2026-12-19. Status: Phase 2 in progress after Phase 1 review.
+Date: 2026-12-19. Status: Phase 2 accepted after review; Phase 3 is next.
 
 Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. Do not treat this as approval to start every phase.
 
@@ -28,7 +28,7 @@ flowchart TD
 
 The contract separates the **goal** from the **candidate path** and **actual execution**. Goals are semantic state/effect predicates plus scenario-specific constraints. Candidate action paths can change as the mod changes. Live evidence decides whether the goal and required constraints were met.
 
-The dependency graph builder is the shared static source for script, guard, dialogue, and effect relationships across vanilla and mod profiles. The route index adapts its profile-scoped graph; it does not rebuild those relationships by manually scanning source. The build/input contract and Phase 2 dependency are recorded in the [dependency graph semantic source plan](2026-12-19-dependency-graph-semantic-source.md).
+The dependency graph builder is the shared static source for script, guard, dialogue, and effect relationships across vanilla and mod profiles. The route index adapts its profile-scoped graph; it does not rebuild those relationships by manually scanning source. The implemented build/input contract is recorded in the [dependency graph semantic source plan](archived-plans/2026-12-19-dependency-graph-semantic-source.md).
 
 Default authoring is waypoint-first: specify semantic start/goal anchors and any required intermediate points; let the planner find the steps between them. A strict recorded action sequence is an opt-in constraint. Keep specs compact and ID-based; fetch detailed graph, producer, procedure, target, route, and evidence information through on-demand tooling.
 
@@ -40,7 +40,7 @@ Default authoring is waypoint-first: specify semantic start/goal anchors and any
 4. [Complete one adaptable earned quest route](phases/2026-12-19-phase-4-earned-route.md)
 5. [Measure bounded interactable chaos coverage](phases/2026-12-19-phase-5-chaos-coverage.md)
 
-Work one phase at a time. Review its evidence and gate before starting the next. If a gate fails, stay in that phase and revise only what is needed to satisfy its purpose. Phase 2 acceptance also depends on the graph source and live menu identity contract in the linked plan.
+Work one phase at a time. Review its evidence and gate before starting the next. If a gate fails, stay in that phase and revise only what is needed to satisfy its purpose. Phase 2 passed its scoped live gate; the graph source and live menu identity contract are implemented. Phase 3 is now the active phase.
 
 ## Rules shared by every phase
 
