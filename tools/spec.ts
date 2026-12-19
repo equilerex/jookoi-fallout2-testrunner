@@ -20,11 +20,11 @@ export type Step = {
   name?: string;
   kind?: string;
   tile?: number;
+  seconds?: number; // wait duration or explosive timer
   elevation?: number;
   map?: string;
   option?: string | number;
   key?: string;
-  seconds?: number;
   sturdy?: boolean;
   limits?: { maxTurns?: number; maxCombatants?: number; maxDamage?: number; maxIdleTurns?: number };
   // `event` matches what the engine did: every given field must be equal.
@@ -169,7 +169,7 @@ async function runStep(player: Player, step: Step, context: Context, settleComba
       await player.equip(step.pid!, step.slot ?? 'right');
       break;
     case 'useItem':
-      await player.useItem(step.pid!, step.tile);
+      await player.useItem(step.pid!, step.tile, step.seconds);
       break;
     case 'throwItem':
       await player.throwItem(step.pid!, step.tile!);

@@ -419,9 +419,14 @@ export class Player {
     return result;
   }
 
-  async useItem(pid: number, target?: number) {
+  async useItem(pid: number, target?: number, seconds?: number) {
     if (!Number.isInteger(pid) || pid <= 0) throw new StepFailed('useItem requires a valid item PID');
-    const result = await this.send('inventory_use', [pid, ...(target === undefined ? [] : [target])], { action: 'use' });
+    if (seconds !== undefined && (!Number.isInteger(seconds) || seconds < 10 || seconds > 180 || seconds % 10 !== 0)) {
+      throw new StepFailed('useItem timer must be 10–180 seconds in 10-second increments');
+    }
+    const result = await this.send('inventory_use', [pid, ...(target === undefined ? [] : [target])], {
+      action: 'use', ...(seconds === undefined ? {} : { seconds: String(seconds) }),
+    });
     if (result?.ok === false) throw new StepFailed(result.error ?? `could not use PID ${pid}`);
     return result;
   }

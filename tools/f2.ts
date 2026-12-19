@@ -695,7 +695,7 @@ async function serve(request: Request) {
         send({ cmd: 'inventory_equip', pid: Number(values[0]), slot: String(values[1] ?? '') });
         return reply('inventory_equip');
       case 'inventory_use':
-        send({ cmd: 'inventory_use', pid: Number(values[0]), ...(values[1] === undefined ? {} : { target: Number(values[1]) }), action: options.action ?? 'use' });
+        send({ cmd: 'inventory_use', pid: Number(values[0]), ...(values[1] === undefined ? {} : { target: Number(values[1]) }), ...(options.seconds === undefined ? {} : { seconds: Number(options.seconds) }), action: options.action ?? 'use' });
         return reply('inventory_use');
       case 'reach':
         await reach(String(values[0]), Number(values[1] ?? 8));

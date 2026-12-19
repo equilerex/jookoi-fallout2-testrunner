@@ -470,7 +470,7 @@ await ctx.step('prepare isolated encounter', async ({ fixture }) => {
 });
 ```
 
-`player.equip` and untargeted `player.useItem` use the CE test-agent's `inventory_equip` / `inventory_use` commands. They resolve a carried item by PID and are field-only; targeted use and throwing remain unsupported. `announce` still needs its engine-side test-agent addition. Keyboard verbs (`takeAll`, `openTown`, `switchHand`, `switchAttackMode`) need no new engine protocol.
+`player.equip` and untargeted `player.useItem` use the CE test-agent's `inventory_equip` / `inventory_use` commands. They resolve a carried item by PID and are field-only; targeted use and throwing remain unsupported. For explosives, `useItem.seconds` selects a 10–180 second fuse in 10-second increments; CE applies that choice through its normal item-use handler. `announce` still needs its engine-side test-agent addition. Keyboard verbs (`takeAll`, `openTown`, `switchHand`, `switchAttackMode`) need no new engine protocol.
 
 ## Runner log
 

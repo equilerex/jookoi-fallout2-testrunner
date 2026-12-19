@@ -24,7 +24,7 @@ Each check answers one question, has a finite budget, and records before/after e
 
 **Loot:** `specs/vanilla/temple-loot.json` passed 2/2; Pot PID 244 transferred item PID 85 (0→1). Recovery resumes readback after combat; fixture covers interruption. Patched start; diagnostic only.
 
-**Timed use:** `specs/vanilla/temple-timed-item.json` is committed but unverified. Loot passed; item-use protocol timed out before CE acknowledgment. Direct equip was also refused for this misc item. Redesign the timer action so it does not block the protocol handler, then rerun the spec. No timer or barrier effect is claimed.
+**Timed use:** `specs/vanilla/temple-timed-item.json` is unverified. The first attempt timed out in CE's modal timer selector. The test-agent now supplies a bounded fuse value at `inventorySetTimer`; CE still runs its normal item-use handler. Next: commit this change, then rerun the bounded spec. No timer or barrier effect is claimed yet.
 
 Defer trap tuning unless it blocks a check. Builder 2026-12-19.4 retains spatial regions; 18 ARCAVES candidates are elevation 1. Public graph rebuild still needs the modder workspace's `demo_graphs.local.json`.
 
