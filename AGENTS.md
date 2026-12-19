@@ -2,6 +2,14 @@
 
 Standalone Fallout 2 test runner and CE behavior-probe workspace.
 
+## Session work contract
+
+- Start from `_architecture/ARCHITECTURE.md` and the active Paper Trail item/plan. Workflow details: `_architecture/plans/2026-12-19-agent-work-process-architecture-and-telemetry.md`. Keep the current objective, phase, next action, and stop condition visible in the plan.
+- Read code by ownership and symbol search; inspect only relevant slices. Do not reread unchanged files without a reason.
+- Run the game only for a named research or validation question with expected evidence, a decision it enables, setup provenance, and finite time/action/replan budgets. No manual exploration or route-spec authoring. After a failed result, change the tool or model before one targeted rerun; never repeat an unchanged frontier.
+- Record concise checkpoints at stable deliveries and at least every 20 minutes during long work. Commit each coherent work-in-progress milestone before validation; a failing validation does not block that commit.
+- Follow the active plan's phase gates. Do not begin a later phase until the current delivery is reviewed.
+
 ## Required preflight for agents
 
 Before controlling the game, read `USAGE.md`, `docs/live-control.md`, and the applicable repository skill in `.agents/skills/`. These are required references for runner commands, movement, setup, and scenario limits. Use the programmatic runner first; do not guess at controls or use screenshots as a substitute for its APIs.
