@@ -168,6 +168,7 @@ export interface LiveActionList {
   ok: boolean;
   revision: number;
   screen: string;
+  cursor?: number;
   map?: string;
   menuGeneration?: number;
   scriptName?: string;
@@ -473,6 +474,7 @@ export class TcpCeSession implements CeSession {
       ok: Boolean(res.ok),
       revision: this.revision,
       screen: String(res.screen ?? this.screen),
+      cursor: typeof res.cursor === 'number' ? res.cursor : undefined,
       map: res.map,
       menuGeneration: typeof res.menuGeneration === 'number' ? res.menuGeneration : undefined,
       scriptName: typeof res.scriptName === 'string' ? res.scriptName : undefined,
@@ -566,6 +568,29 @@ export class TcpCeSession implements CeSession {
         events: this.events.slice(startEvtIdx),
         postTransitionReads: await readPost(),
       };
+    }
+
+    // Dialogue requires pointer mode; a field click in walk mode only moves.
+    if (action.dialogueChoices?.length && actions.screen === 'field' && actions.cursor === 0) {
+      const cursorRes = await this.performAction({ verb: 'key', code: 'm'.charCodeAt(0), expectedRevision: actions.revision });
+      if (!cursorRes.ok || cursorRes.refused) {
+        return { accepted: false, refused: true, reason: cursorRes.reason ?? 'could not switch to pointer cursor for dialogue', revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+      }
+      const refreshed = await this.listActions(200);
+      if (refreshed.cursor !== 1) {
+        return { accepted: false, refused: true, reason: `dialogue requires pointer cursor; live cursor is ${refreshed.cursor ?? 'unknown'}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+      }
+      actions.cursor = refreshed.cursor;
+      actions.revision = refreshed.revision;
+      const refreshedTarget = action.scriptListIndex !== undefined
+        ? refreshed.targets.find((candidate) => candidate.sid === action.scriptListIndex)
+        : refreshed.targets.find((candidate) => candidate.id === target!.id);
+      if (!refreshedTarget) {
+        return { accepted: false, refused: true, reason: `target \"${action.targetSelector}\" disappeared while switching to pointer cursor`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
+      }
+      target = refreshedTarget;
+    } else if (action.dialogueChoices?.length && actions.screen === 'field' && actions.cursor !== 1) {
+      return { accepted: false, refused: true, reason: `dialogue requires pointer cursor; live cursor is ${actions.cursor ?? 'unknown'}`, revisionBefore, revisionAfter: this.revision, events: this.events.slice(startEvtIdx), postTransitionReads: await readPost() };
     }
 
     // Center on target if not currently on screen, then re-query click point.

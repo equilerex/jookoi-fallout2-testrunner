@@ -139,6 +139,15 @@ export async function runLiveLoop(
   let stopReason = 'in-progress';
   let verifiedOnce = false;
 
+  // A live request's start facts are constraints to verify, not observations. Reconcile
+  // them with CE before search so stale setup values cannot license the wrong branch.
+  for (const factKey of Object.keys(options.request?.start?.state ?? {})) {
+    const read = await ce.readFact(factKey);
+    probes.push({ factKey, status: read.status, value: read.value, revision: read.revision, detail: read.detail });
+    if (read.status === 'ok' && read.value !== undefined) liveState[factKey] = read.value;
+    else delete liveState[factKey];
+  }
+
   // Build a working copy of index with banned outcomes filtered out when replanning.
   const workingIndex = (): WorkspaceIndex => ({
     ...index,

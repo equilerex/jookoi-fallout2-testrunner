@@ -189,6 +189,23 @@ test('Pass check Phase 3: negotiates reads to resolve guard, detects write rever
   assert.ok(result.replaySpec.steps.some((s) => s.do === 'leave'));
 });
 
+test('live route reconciles declared start facts with CE before searching', async () => {
+  const adapted = adaptGraph(makePhase3DialogGraph(), { graphPath: 'broker.json' });
+  indexObjectives(adapted);
+  const ce = new SimulatedBrokerCe();
+  const result = await runLiveLoop(adapted.index, ce, {
+    request: {
+      version: 1,
+      start: { state: { 'global:41': 1 } },
+      goal: { gte: ['global:41', 3] },
+    },
+    skipReplay: true,
+  });
+
+  assert.ok(result.probes.some((probe) => probe.factKey === 'global:41' && probe.value === 0));
+  assert.equal(result.proofs[0]?.preState['global:41'], 0);
+});
+
 test('TcpCeSession wire protocol v2 handshake, exact read commands, error handling and 4095-byte guard', async () => {
   const received: string[] = [];
   const server = net.createServer((sock) => {
