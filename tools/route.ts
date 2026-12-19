@@ -520,7 +520,7 @@ export async function cmdInspect(args: string[]): Promise<void> {
       },
       targets: data.actions.targets.slice(0, 40).map((target: any) => ({
         id: target.id, pid: target.pid, sid: target.sid,
-        name: target.name, to: target.to, kind: target.kind, tile: target.tile, at: target.at,
+        name: target.name, to: target.to, kind: target.kind, tile: target.tile, steps: target.steps, at: target.at,
       })),
       nearbyObjects: (data.observation.objects ?? []).slice(0, 40).map((target: any) => ({
         name: target.name, to: target.to, kind: target.kind, tile: target.tile, at: target.at,

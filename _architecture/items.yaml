@@ -264,8 +264,8 @@ items:
       Plan: `_architecture/plans/2026-12-19-semantic-live-test-runner-implementation-plan.md`.
       Requirements: `_architecture/plans/2026-12-19-test-runner-requirements-and-goals.md`.
 
-      Phase 2 and graph foundation passed review. Vanilla acceptance proved the two-conversation ACMynoc consequence from a recorded patched baseline; fixture coverage includes rename/reorder, stale and ambiguous identity, and failed/reverted proof. Graph source and runner deliveries are committed: `393e729` (modder), `695a9ec`, `14e6487`; CE target metadata commit `c02056b5`, runner Phase 3 slice `b4ab2f1`; telemetry filter fix `401c325`. Latest route suite passes 56/56. Live Phase 3 demo confirms complete target count and prototype/script identity on vanilla Temple Entrance; session stopped. Remaining Phase 3 gate: relocate a target or change a path and rebind/reach it using refreshed semantic identity. Browser/demo graph checks remain blocked on local profile config and Chrome/Edge. Both intended worktrees are clean.
+      Phase 2 and graph foundation passed review. Vanilla acceptance proved the two-conversation ACMynoc consequence from a recorded patched baseline; fixture coverage includes rename/reorder, stale and ambiguous identity, and failed/reverted proof. Graph source and runner deliveries are committed: `393e729` (modder), `695a9ec`, `14e6487`; CE target metadata commit `c02056b5`, runner Phase 3 slice `b4ab2f1`; telemetry filter fix `401c325`. Phase 3 live target refresh kept Klint ID/PID/SID stable and recomputed path steps 23 -> 12 after player movement; reaching/triggering its effect and relocating the actor remain open. Found and fixed a stale PID reuse bug in session detection; active sessions were stopped. `f2 sessions` reports none alive and process inspection finds no Fallout CE process. Latest route suite passes 57/57. Browser/demo graph checks remain blocked on local profile config and Chrome/Edge. Next: continue Phase 3 target rebinding/navigation.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T11:41:22Z
+    ts_touched: 2026-12-19T11:47:53Z

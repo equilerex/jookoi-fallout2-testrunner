@@ -5,6 +5,7 @@
 
 import './profile.ts';
 import { resolveSessionGameDir } from './instance.ts';
+import { isSessionProcessAlive } from './session-liveness.ts';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -168,7 +169,7 @@ function folderBusy(gameDir: string) {
     if (!name.startsWith('.f2-session') || !name.endsWith('.json')) continue;
     try {
       const data = JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
-      if (typeof data.pid !== 'number' || !isRunning(data.pid) || data.status === 'ended') continue;
+      if (!isSessionProcessAlive(data, isRunning)) continue;
       if (path.resolve(data.gameDir ?? '').toLowerCase() === key) return true;
     } catch {
       // A half-written session file is not a live game.
@@ -985,8 +986,7 @@ async function start(argv: string[], quiet = false) {
     throw new Error('the desktop telemetry viewer always opens; --viewer is not a supported option');
   }
   const existing = readSession();
-  if (existing?.status === 'ended' && isRunning(existing.pid)) process.kill(existing.pid);
-  else if (existing && isRunning(existing.pid)) {
+  if (existing && isSessionProcessAlive(existing, isRunning)) {
     launchViewer();
     throw new Error(
       `session "${existing.sessionId ?? 'default'}" is already running (pid ${existing.pid}); use "stop" or pass --session <new-id>`,
@@ -1055,7 +1055,7 @@ function listSessions(prune = false) {
     const full = path.join(root, name);
     try {
       const data = JSON.parse(fs.readFileSync(full, 'utf8'));
-      const alive = typeof data.pid === 'number' && isRunning(data.pid);
+      const alive = isSessionProcessAlive(data, isRunning);
       if (prune && !alive) {
         fs.rmSync(full, { force: true });
         continue;
@@ -1081,7 +1081,7 @@ function listSessions(prune = false) {
 
 async function ask(request: Request): Promise<Answer> {
   const session = readSession();
-  if (!session || !isRunning(session.pid)) throw new Error('no session, use "start"');
+  if (!session || !isSessionProcessAlive(session, isRunning)) throw new Error('no session, use "start"');
   const response = await fetch(`http://127.0.0.1:${session.port}/`, {
     method: 'POST',
     headers: { 'x-f2-token': session.token },
@@ -1101,7 +1101,7 @@ const command: Ask = (name, values = [], options = {}) => ask({ command: name, a
 
 async function statusSnapshot() {
   const session = readSession();
-  if (!session) throw new Error('no session, use "start"');
+  if (!session || !isSessionProcessAlive(session, isRunning)) throw new Error('no session, use "start"');
   const response = await fetch(`http://127.0.0.1:${session.port}/status?token=${session.token}`);
   if (!response.ok) throw new Error(`status endpoint returned ${response.status}`);
   return response.json() as Promise<any>;
@@ -1171,7 +1171,7 @@ async function runSpecFile(request: Request) {
   const refused = jumpsWithoutSayingSo(spec);
   if (refused) throw new Error(refused);
   const session = readSession();
-  const sessionIsRunning = Boolean(session && isRunning(session.pid));
+  const sessionIsRunning = Boolean(session && isSessionProcessAlive(session, isRunning));
   const startFreshGame = sessionIsRunning && !spec.start.checkpoint;
   // "profile" names the mod a spec is written for. Another game lacks its maps and scripts and fails in odd ways.
   const modDir = spec.profile ? profileDir(spec.profile) : undefined;
