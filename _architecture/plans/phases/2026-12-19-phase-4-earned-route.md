@@ -4,11 +4,36 @@ Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-
 
 **Purpose:** validate a meaningful end-to-end route using semantic planning, live execution, and outcome proof.
 
-## Work
+## Dependency review
+
+The world-map observation was inconclusive. CE classified a Scroll Blocker as an exit because another object on its tile was a grid. The move reached the Foyer and cannot establish a quest prerequisite. The dog search accepted a death outcome under a threshold, then exhausted its budget with exact success and a missing proximity action. Defer that quest.
+
+### 4A — One reliable interaction (active)
+
+- Compare graph inputs with the runtime including loose overrides. Keep archive-only comparisons explicit and label probe overlays diagnostic. Record start origin, missing checkpoint history and assistance. Disable implicit healing on export, interruptions and travel.
+- Identify each grid by prototype and destination map and elevation across observe, actions and toward. Reject ambiguity. Check the source and arrival independently against static map transition evidence.
+- Run a bounded vanilla New Game to Foyer example, settle delayed combat unassisted, prove the same ordinary door changes from closed to open, save the report and stop. A diagnostic result cannot certify vanilla parity.
+
+### 4B — Required gameplay actions
+
+Prove each required action with a small spec and before/after observations. Label isolated mechanic checks. Cover lockpick with bounded recoverable failures, container loot and item count, timed item use with retreat and delayed barrier change, and handler-bound speech followed by observed unlock. Verify actual CE support. Resolve repeated door scripts by context and identity. Dispatch or timer expiry alone cannot prove an effect.
+
+### 4C — Executable route from verified actions
+
+Use cached profile graph placements, exits by elevation, guards, triggers and outcomes. Refresh on changed inputs or demand. Bind planner, live driver and replay to the same action semantics. Preflight every required verb, target, choice and proof before launch. Report unsupported capabilities instead of substituting click, wait or option 1. Check incomplete observations, geometry and alternate exits before suggesting a mandatory gate. Verify with a second fixture using different map IDs and prerequisites.
+
+### 4D — Continuous acceptance
+
+Run after 4A–4C pass review. The proposed vanilla peaceful example uses premade character 2, ARCAVES elevations 0–2, ACTEMVIL Node015a with global 10 changing from 0 to 2, then ARVILLAG with 2 retained. Validate the candidate against the live menu and state. Values 1 and 3 cannot prove this method. Keep these identities scoped to the example. Save a milestone after proof.
+
+## Execution rules
+
+Prepare an executable spec for the current slice before live verification. Set finite time, action, repair and replan budgets. On repeated state or missing capability, preserve evidence and repair that dependency offline. Avoid manual room traversal. Apply the following to the continuous route.
+
 
 - Make the initial Temple of Trials the first continuity segment of the representative earned route. Start at an unmodified new game, pass each map challenge by player-legal actions, and reach Arroyo in the same process; do not use `start.map`, `goto`, setup, or a pre-existing save as a substitute. A post-Temple checkpoint may speed focused follow-up tests, but a full-playthrough replay must include the Temple opening.
 - Use the Temple segment to validate reusable route execution: semantic map exits, target approach, required doors/items/dialogue, unassisted fights, interruptions, and milestone proof. Generate the route/spec before live execution; the runner should perform the complete segment as one bounded job.
-- Select one short representative quest goal with a known incoming-state contract and meaningful completion predicate.
+- Use the peaceful trial as the first representative goal. Broaden gate inference across profiles after this proof.
 - Pin the success predicate to the quest's actual successful terminal state. Do not use a threshold that also accepts failed/alternate terminal values (for example, dog rescue GVAR 191 must be exactly 5; values 4 and 6 are not rescue success).
 - Keep the spec compact: goal ID, state/start basics, required or forbidden branch/method constraints, semantic waypoints if useful, and scenario-specific policies. The planner supplies actions between anchors.
 - Keep mod-specific route specs profile-scoped. Generic combat/engine matrices remain universal and are not used as substitutes for quest-route proof.

@@ -1,8 +1,8 @@
 # Semantic live test runner roadmap
 
-Date: 2026-12-19. Status: Phases 2 and 3 accepted after review; Phase 4 is in progress.
+Date: 2026-12-19. Status: Phases 2 and 3 accepted after review; Phase 4A is active. Continuous route verification is pending.
 
-Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. Do not treat this as approval to start every phase.
+Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. All phases are approved with review between phases.
 
 ## The three workflows
 
@@ -40,7 +40,16 @@ Default authoring is waypoint-first: specify semantic start/goal anchors and any
 4. [Complete one adaptable earned quest route](phases/2026-12-19-phase-4-earned-route.md)
 5. [Measure bounded interactable chaos coverage](phases/2026-12-19-phase-5-chaos-coverage.md)
 
-Work one phase at a time. Review its evidence and gate before starting the next. If a gate fails, stay in that phase and revise only what is needed to satisfy its purpose. Phase 2 passed its scoped live gate; the graph source and live menu identity contract are implemented. Phase 3 passed review on the scoped target-resolution/navigation gate; the Klint handler-confirmation and live stop-during-combat integration gaps remain tracked without blocking Phase 4. Phase 4 acceptance requires a continuous unmodified new-game Temple-to-Arroyo run. Mandatory gates are inferred from the selected profile graph plus current observations, with evidence and uncertainty; they are never hardcoded to vanilla quest/map specifics. Build the route spec before live execution and stop to repair planner/graph gaps if bounded search cannot produce one.
+Review evidence before advancing. Phase 1 proved named session control, Phase 2 proved a dialogue consequence from a patched baseline, and Phase 3 proved selected navigation and rebinding. These results leave cross-map identity, action fidelity and unassisted continuity open.
+
+Phase 4 proceeds in dependency order. Each delivery gets its own runnable example and evidence.
+
+1. **4A** Verify inputs and assistance, exit identity, combat recovery and a single door interaction.
+2. **4B** Prove the required skill, inventory, timer and dialogue actions independently.
+3. **4C** Compose verified actions from the profile graph and preflight a compact executable spec.
+4. **4D** Repeat the earned opening from New Game through the Temple into Arroyo.
+
+Keep the second quest and wider gate inference after the opening proof. Phase 5 uses the shared action and evidence tools independently of story progression. See the Phase 4 brief for the exact review gates.
 
 ## Rules shared by every phase
 

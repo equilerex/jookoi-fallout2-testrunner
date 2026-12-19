@@ -268,7 +268,9 @@ items:
       2026-12-19 Phase 3 accepted after review: semantic waypoint walk supports who/name/script targets, re-resolves per segment with an eight-attempt bound, and refuses ambiguous matches. Moving-target fixture plus patched-setup vanilla Klint walk passed; report is _runs/vanilla/f2-sessions/2026-12-19T13-11-20-916Z/phase3-semantic-walk-demo.report.json. Startup known findings F022/F060/F061/F064/F065 were emitted; no combat or crash. Full suite 66/66. Klint dialog handler confirmation and live stop-in-combat integration remain non-blocking investigations. Phase 4 is next per roadmap.
 
       2026-12-19 Phase 4 started. Semantic destination resolution now selects the named Exit Grid when a co-located blocker shares its tile; fixture and route suite pass 66/66. Live navigation confirmed Temple exit is physically gated by challenge progression. Phase 4 acceptance is continuous unmodified new-game Temple-to-Arroyo; checkpoints are only for focused follow-ups. Generic gate investigation must derive candidate locks/prerequisites/alternate exits from the selected profile and live evidence, with uncertainty.
+
+      Roadmap and Astra review supersede the prior exit claim. A co-located blocker produced a false destination. Phase 4A verifies input scope, provenance, true exits and one door. Follow plans/phases/2026-12-19-phase-4-earned-route.md for mechanic checks, composition and continuous acceptance in order.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T13:41:53Z
+    ts_touched: 2026-12-19T13:50:41Z
