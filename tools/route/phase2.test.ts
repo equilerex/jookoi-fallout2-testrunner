@@ -14,6 +14,7 @@ import { searchRoutes } from './search.ts';
 import type { ActionRecord, RouteRequest } from './schema.ts';
 import { bindLiveDialogueAction, resolveDialogueOption } from './ce-control.ts';
 import { indexForLiveDialogueMenu } from './loop.ts';
+import { runLiveLoop } from './loop.ts';
 
 test('live menu replanning starts at an already-visible handler and drops stale entry guards', () => {
   const index = {
@@ -71,6 +72,53 @@ test('renamed and reordered live options retain paths by handler identity', () =
     ['out:a', ['NodeA', 'NodeGoalA']],
     ['out:b', ['NodeB', 'NodeGoalB']],
   ]);
+});
+
+test('live goal proof survives changed menu wording and order with stable handlers', async () => {
+  const adapted = adaptGraph({
+    project: 'renamed-reordered-live-menu',
+    engine: 'ce',
+    nodes: [
+      { id: 'script:dialog', kind: 'script', label: 'dialog', props: { scriptListIndex: 10, procedures: {
+        talk_p_proc: { options: [{ to: 'NodeA', msg: 1 }, { to: 'NodeB', msg: 2 }] },
+        NodeA: { effects: [{ do: 'set_global_var', args: ['1', '1'] }] },
+        NodeB: { effects: [{ do: 'set_global_var', args: ['1', '1'] }] },
+      } } },
+      { id: 'variable:1', kind: 'variable', label: 'GVAR_TEST', props: { number: 1, initial: 0 } },
+    ],
+    edges: [],
+  }, { graphPath: 'renamed-reordered-live-menu.json' });
+  indexObjectives(adapted, { request: { version: 1, goal: { eq: ['global:1', 1] } } });
+  const selected: string[][] = [];
+  const ce = {
+    hello: async () => ({ version: 2, capabilities: ['list_actions', 'perform_action', 'read_state'] }),
+    readFact: async (factKey: string) => ({ factKey, status: 'ok', value: 0, revision: 1 }),
+    listActions: async () => ({
+      ok: true, revision: 1, screen: 'dialog', menuGeneration: 3, speakerId: 504,
+      scriptName: 'scripts\\dialog.int', targets: [],
+      dialogOptions: [
+        { id: 1, index: 1, key: 49, text: 'Renamed B', procedureName: 'NodeB', procedureIndex: 2, messageListId: 7, messageId: 20 },
+        { id: 2, index: 2, key: 50, text: 'Renamed A', procedureName: 'NodeA', procedureIndex: 1, messageListId: 7, messageId: 10 },
+      ],
+    }),
+    executeAction: async (action: any) => {
+      const handlers = action.dialogueChoices.map((choice: any) => choice.handler);
+      selected.push(handlers);
+      return {
+        accepted: true, revisionBefore: 1, revisionAfter: 2, events: [],
+        confirmedDialogueHandlers: handlers,
+        postTransitionReads: { 'global:1': { factKey: 'global:1', status: 'ok', value: 1, revision: 2 } },
+      };
+    },
+  } as any;
+  const result = await runLiveLoop(adapted.index, ce, {
+    request: { version: 1, start: { state: { 'global:1': 0 } }, goal: { eq: ['global:1', 1] } },
+    skipReplay: true,
+  });
+  assert.equal(result.status, 'verified-once');
+  assert.ok(selected.length > 0);
+  assert.ok(selected[0][0] === 'NodeA' || selected[0][0] === 'NodeB');
+  assert.deepEqual(result.proofs[0].confirmedDialogueHandlers, selected[0]);
 });
 
 test('live dialogue binding accepts unique handlers without message IDs and rejects procedure zero', () => {
