@@ -50,7 +50,7 @@ export type Spec = {
   leveling?: Leveling;
   // Read after the steps. A wait step cannot see skills or perks.
   prove?: LevelProof;
-  // Optional route-wide recovery for incidental dialogs and encounters. Target actions are not blindly repeated.
+  // Optional route-wide dialog recovery. Combat is always settled by the shared fight driver.
   interruptions?: {
     dialog?: 'advance' | 'random';
     combat?: 'fight';
@@ -124,7 +124,7 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
       await player.send('wait', [step.seconds ?? 2]);
       break;
     case 'fight':
-      await player.fight(step.sturdy ?? true, step.limits);
+      await player.fight(step.sturdy ?? false, step.limits);
       break;
     case 'takeAll':
       await player.takeAll();
@@ -181,7 +181,7 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
 }
 
 async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, context: Context) {
-  const policy = spec.interruptions;
+  const policy = { ...spec.interruptions, combat: spec.interruptions?.combat ?? 'fight' as const, sturdy: spec.interruptions?.sturdy ?? false };
   const intentionalDialog = ['talk', 'choose', 'leave'].includes(step.do) || !!step.expect?.dialog;
   const resumable = ['walk', 'exit', 'travel'].includes(step.do);
   const maxResumes = Math.max(0, policy?.maxStepResumes ?? 3);

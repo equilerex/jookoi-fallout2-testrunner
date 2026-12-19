@@ -442,15 +442,18 @@ export class Player {
       }
       if (sturdy) await this.send('setup', [], { json: JSON.stringify({ heal: true }) });
 
-      let walked = false;
       const eventStart = this.said.length;
-      for (let action = 0; action < 8 && this.screen === 'combat-player-turn'; action++) {
+      for (let action = 0; action < 32 && this.screen === 'combat-player-turn'; action++) {
         const view = await this.observe();
+        // If no action points remain, stop probing actions and yield the turn.
+        // The player-turn fallback below sends Space while hostiles remain.
+        if ((view.player.ap?.[0] ?? 0) <= 0) break;
         const enemy = view.objects.find((object: any) => object.kind === 'critter' && object.hostile);
         if (!enemy) break;
 
         await this.cursor(CURSOR.attack);
         const apBefore = view.player.ap[0];
+        const tileBeforeAttack = view.player.tile;
         try {
           await this.clickObject(enemy);
         } catch (error) {
@@ -458,14 +461,12 @@ export class Player {
         }
         await pickTorso();
         if (!this.screen.startsWith('combat')) break;
-        const ap = (await this.observe(1)).player.ap[0];
-        if (ap < apBefore) continue;
+        const afterAttack = await this.observe(1);
+        if (afterAttack.player.ap[0] < apBefore || afterAttack.player.tile !== tileBeforeAttack) continue;
 
-        // The attack did not happen. Close in once; if movement is not available,
-        // the turn-ending key below passes the remaining AP to the next turn.
-        if (walked) break;
-        walked = true;
-        const tileBeforeMove = (await this.observe(1)).player.tile;
+        // Keep advancing toward the hostile while movement spends AP. The next
+        // loop retries the attack from the new position; the turn ends only
+        // when neither an attack attempt nor another step made progress.
         try {
           await this.cursor(CURSOR.walk);
           await this.clickTile(enemy.tile, true).catch(async (error) => {
@@ -476,7 +477,8 @@ export class Player {
         } catch (error) {
           if (!(error instanceof StepFailed)) throw error;
         }
-        if ((await this.observe(1)).player.tile === tileBeforeMove) break;
+        const afterMove = await this.observe(1);
+        if (afterMove.player.tile === afterAttack.player.tile || afterMove.player.ap[0] >= afterAttack.player.ap[0]) break;
       }
 
       if (this.screen !== 'combat-player-turn') continue;

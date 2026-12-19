@@ -11,7 +11,7 @@ Provide a small cross-platform desktop companion for browsing raw Fallout 2 runn
 - Tail JSONL incrementally, preserve the original line for inspection, and provide text filtering, event-type filtering, pause, and follow-latest controls.
 - Send manual actions through the runner's existing authenticated local HTTP control endpoint. Do not send game input directly.
 - Present session actions as human-oriented buttons, presets, and observed-target selections rather than a free-form command field.
-- Launch the helper automatically after a successful `f2.ts start`, unless `--viewer no` is passed.
+- Launch the helper automatically after every successful `f2.ts start`; do not expose a per-run viewer opt-out.
 - Keep one viewer process open. Later session starts notify and focus that viewer; it selects the new session while retaining the other sessions in its refreshed dropdown. The viewer stays open after session end until manually closed.
 - Keep the window movable and optionally topmost; persist its geometry and topmost preference between launches.
 - Style the desktop interface to match the dependency graph viewer's dark plate, olive and amber controls, blue hover/event accents, and compact bunker aesthetic.

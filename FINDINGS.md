@@ -921,3 +921,14 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 - map: start
 - steps:
   - jump to CEDbase.map
+
+## F073 crash: exception 3221225477
+
+- status: seen
+- sessions: 2026-12-19T02-13-47-641Z
+- first: 2026-12-19
+- last: 2026-12-19
+- source: phase2-protocol-smoke | path:../_runs/f2-instances/vanilla/phase2-protocol-smoke | profile:vanilla
+- map: Temple Entrance
+- steps:
+  - click (walk) critter Klint at tile 21101

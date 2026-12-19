@@ -10,7 +10,7 @@
  *   node tools/probe-combat-matrix.ts                     # curated fast matrix (both low & high accuracy)
  *   node tools/probe-combat-matrix.ts --full              # all catalog weapons x all catalog critters
  *   node tools/probe-combat-matrix.ts --weapons 11,12 --critters 10,75 --accuracy low
- *   node tools/probe-combat-matrix.ts --accuracy high --timeout 8 --viewer yes
+ *   node tools/probe-combat-matrix.ts --accuracy high --timeout 8
  *   node tools/probe-combat-matrix.ts --session matrix --reuse --weapons 11
  */
 import { execFileSync } from 'node:child_process';
@@ -68,7 +68,6 @@ function parseArgs(argv: string[]) {
 const { opts, flags } = parseArgs(process.argv.slice(2));
 const profile = opts.profile ?? 'vanilla';
 const sessionId = opts.session ?? 'matrix';
-const viewer = opts.viewer ?? 'no';
 const accuracyMode = (opts.accuracy ?? 'both') as 'low' | 'high' | 'both';
 const timeoutSec = Math.max(3, Number(opts.timeout ?? '8'));
 const isFull = flags.has('full');
@@ -156,7 +155,7 @@ function readRecordLines(): any[] {
 }
 
 async function startFreshSession() {
-  f2Cli('start', '--profile', profile, '--session', sessionId, '--speed', '1000', '--map', 'DESERT2.MAP', '--viewer', viewer, '--label', `matrix:${sessionId}`);
+  f2Cli('start', '--profile', profile, '--session', sessionId, '--speed', '1000', '--map', 'DESERT2.MAP', '--label', `matrix:${sessionId}`);
   loadSession();
   // Equip Power Armor (PID 3) so every weapon class has valid FRMs, and place a blocking scenery backstop behind target tile.
   await runSsl([

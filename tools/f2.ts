@@ -4,7 +4,7 @@
 // Usage: node tools/f2.ts help
 
 import './profile.ts';
-import { ensureInstance } from './instance.ts';
+import { resolveSessionGameDir } from './instance.ts';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { render, writeDigest } from './digest.ts';
 import { addFinding, describeSource } from './findings.ts';
-import type { Answer, Ask } from './play.ts';
+import { Player, type Answer, type Ask } from './play.ts';
 import { jumpsWithoutSayingSo, runSpec, type Spec } from './spec.ts';
 import { crawl, defaultVerbs, verbs } from './crawl.ts';
 import { sweep } from './sweep.ts';
@@ -34,6 +34,7 @@ const help = `node tools/f2.ts <command>
   point TILE [--beside yes]  screen point of a hex
   setup FILE.json      items, variables, experience for the character (see USAGE.md)
   run SPEC.json              run a test spec, starting the game if needed; leaves the session open
+  fight [--sturdy yes]       settle the current combat on the named live session
   sweep [--minutes N] [--targets N] [--fight no]  try everything on this map
   crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--seed N]
                        [--stay yes] keep exploring this map until the time limit, without repeating interactions
@@ -51,9 +52,10 @@ const help = `node tools/f2.ts <command>
 start also takes --label TEXT (what this run is, shown in the viewer; default F2_RUN_LABEL or the session id),
 --setup FILE.json and --speed PERCENT (100 to 1000, default
 1000 or "speed" in f2.local.json; 100 for watching), and --verbose yes to persist all telemetry.
+Only one live session may use a game folder. To explicitly approve a parallel copy, pass --session <id> --instance yes.
 By default session.jsonl keeps meaningful events and action evidence; the live viewer still receives the full feed.
 The game always runs windowed in the background (windowed=1, --test-window=shown, never hidden or fullscreen).
-The desktop telemetry viewer opens by default after a session starts; use --viewer no to skip it.
+The desktop telemetry viewer opens after every session start. There is no per-run opt-out.
   speed PERCENT        change it while running
   trace on|off         toggle live opIf bytecode branch edge tracing (recorded in session.jsonl & digest.json)
   save NAME            checkpoint. Only while walking around: not in combat or dialog
@@ -64,11 +66,9 @@ The desktop telemetry viewer opens by default after a session starts; use --view
 
 Game folder: --game-dir, F2_GAME_DIR, a profile (--profile NAME, F2_PROFILE, "profiles" in f2.local.json, see tools/profile.ts), or "gameDir" in f2.local.json.
 Parallel sessions: pass --session <id> (or set F2_SESSION=<id>) on start and every follow-up command.
-A session id on a profile folder gets a private copy under ../_runs/f2-instances/<game>/<id>
-(hard-linked .dat files, mods junction, own exe and saves) so two games can run at once.
---game-dir or F2_GAME_DIR uses that folder until another live session already has it, then an instance is used.
---shared yes stays on the named folder and refuses to start while another session has it.
-f2.local.json may also set "engineExe" (copied into the game folder on start)
+A session uses the configured game folder directly and launches the configured engine executable from its own build folder with the game folder as its working directory. The engine is never copied over the game's executable.
+Only one session may use a game folder at a time. If it is busy, stop it or explicitly request a second copy with --session <id> --instance yes; copies live under ../_runs/f2-instances/<game>/<id>.
+f2.local.json may also set "engineExe" (launched with the game folder as working directory)
 and "compiler" (compile.exe, needed for setup).`;
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -128,9 +128,10 @@ function modFingerprint(gameDir: string) {
   return hash.digest('hex').slice(0, 12);
 }
 
-function engineFingerprint(gameDir: string) {
-  const file = path.join(gameDir, 'fallout2-ce.exe');
-  return fs.existsSync(file) ? `${fs.statSync(file).size}` : 'unknown';
+function engineFingerprint(gameDir: string, engineExe?: string) {
+  const file = engineExe ?? path.join(gameDir, 'fallout2-ce.exe');
+  if (!fs.existsSync(file)) return 'unknown';
+  return `${fs.statSync(file).size}:${createHash('sha256').update(fs.readFileSync(file)).digest('hex')}`;
 }
 
 function readManifest(file: string) {
@@ -138,14 +139,14 @@ function readManifest(file: string) {
 }
 
 // Reasons a milestone may no longer match the game it is loaded into. Empty means fine.
-function staleness(gameDir: string, manifestPath: string) {
+function staleness(gameDir: string, manifestPath: string, engineExe?: string) {
   const manifest = readManifest(manifestPath);
   if (!manifest) return ['no manifest, cannot tell if the mod or engine changed since this save'];
   const reasons: string[] = [];
   if (manifest.mod !== modFingerprint(gameDir)) {
     reasons.push(`mod scripts or maps changed since it was saved, the save still holds the old maps. Refresh: ${manifest.spec ? `node tools/f2.ts run ${manifest.spec}` : 'run the route that made it again'}`);
   }
-  if (manifest.engine !== engineFingerprint(gameDir)) reasons.push('the engine build changed since it was saved');
+  if (manifest.engine !== engineFingerprint(gameDir, engineExe)) reasons.push('the engine build changed since it was saved');
   return reasons;
 }
 
@@ -176,23 +177,17 @@ function folderBusy(gameDir: string) {
   return false;
 }
 
-// Profile plus a session id never shares the profile folder. An explicit folder is used until another live session has it.
+// The configured source folder is the default. Copies are opt-in for parallel runs.
 function resolveGameDir(sourceDir: string, options: Record<string, string>) {
-  const explicit = Boolean(options['game-dir']) || process.env.F2_GAME_DIR_SOURCE === 'env';
+  const instance = options.instance === 'yes' || process.env.F2_INSTANCE === 'yes';
   const shared = options.shared === 'yes' || process.env.F2_SHARED === 'yes';
+  if (instance && shared) throw new Error('--instance yes and --shared yes cannot be used together');
   const busy = folderBusy(sourceDir);
-  if (!activeSessionId || shared) {
-    if (busy) {
-      throw new Error(
-        shared
-          ? `game folder is in use by another session (${sourceDir}). Drop --shared to start a private instance.`
-          : `game folder is in use by another session (${sourceDir}). Pass --session <id> to start a private instance.`,
-      );
-    }
-    return sourceDir;
+  const gameDir = resolveSessionGameDir(sourceDir, activeSessionId, busy, instance);
+  if (instance && folderBusy(gameDir)) {
+    throw new Error(`instance folder is already in use (${gameDir}); choose a different --session <id>`);
   }
-  if (explicit && !busy) return sourceDir;
-  return ensureInstance(sourceDir, activeSessionId);
+  return gameDir;
 }
 
 function profileDir(name: string) {
@@ -240,19 +235,9 @@ async function serve(request: Request) {
   const { gameDir, engineExe, compiler, speed, windowMode } = gameSettings(request.options);
   let currentSpeed = speed;
   let speedModified = false;
-  const gameExe = path.join(gameDir, 'fallout2-ce.exe');
-  if (engineExe && fs.existsSync(engineExe)) {
-    const sameExe =
-      fs.existsSync(gameExe) &&
-      fs.statSync(engineExe).size === fs.statSync(gameExe).size &&
-      fs.readFileSync(engineExe).equals(fs.readFileSync(gameExe));
-    if (!sameExe) {
-      try {
-        fs.copyFileSync(engineExe, gameExe);
-      } catch (err: any) {
-        if (err?.code !== 'EBUSY' && err?.code !== 'EPERM') throw err;
-      }
-    }
+  const gameExe = engineExe ? path.resolve(engineExe) : path.join(gameDir, 'fallout2-ce.exe');
+  if (!fs.existsSync(gameExe)) {
+    throw new Error(engineExe ? `configured engine executable not found: ${gameExe}` : `fallout2-ce.exe not found in ${gameDir}`);
   }
 
   // Records stay with the game copy, never in the repository.
@@ -555,7 +540,7 @@ async function serve(request: Request) {
       patched: patchedState,
       map: view?.map,
       mod: modFingerprint(gameDir),
-      engine: engineFingerprint(gameDir),
+      engine: engineFingerprint(gameDir, engineExe),
     };
     fs.writeFileSync(manifestFile(name), `${JSON.stringify(manifest, null, 1)}\n`);
     record({ checkpoint: name, milestone: manifest.milestone });
@@ -564,7 +549,7 @@ async function serve(request: Request) {
   const load = async (name: string) => {
     const source = checkpointDir(name);
     if (!fs.existsSync(source)) throw new Error(`no checkpoint "${name}"`);
-    const warnings = staleness(gameDir, manifestFile(name));
+    const warnings = staleness(gameDir, manifestFile(name), engineExe);
     for (const warning of warnings) {
       console.log(`WARNING ${name}: ${warning}`);
       record({ warning: `${name}: ${warning}` });
@@ -673,7 +658,7 @@ async function serve(request: Request) {
         return files
           .map((file) => ({ manifest: readManifest(path.join(folder, file)), file }))
           .filter(({ manifest }) => manifest && (manifest.milestone || options.all))
-          .map(({ manifest, file }) => ({ name: manifest.name, saved: manifest.saved, map: manifest.map, patched: manifest.patched, spec: manifest.spec, stale: staleness(gameDir, path.join(folder, file)) }));
+          .map(({ manifest, file }) => ({ name: manifest.name, saved: manifest.saved, map: manifest.map, patched: manifest.patched, spec: manifest.spec, stale: staleness(gameDir, path.join(folder, file), engineExe) }));
       }
       case 'speed':
         currentSpeed = Number(values[0]);
@@ -996,10 +981,13 @@ function isRunning(pid: number) {
 }
 
 async function start(argv: string[], quiet = false) {
+  if (parse(argv).options.viewer !== undefined) {
+    throw new Error('the desktop telemetry viewer always opens; --viewer is not a supported option');
+  }
   const existing = readSession();
   if (existing?.status === 'ended' && isRunning(existing.pid)) process.kill(existing.pid);
   else if (existing && isRunning(existing.pid)) {
-    if (parse(argv).options.viewer !== 'no') launchViewer();
+    launchViewer();
     throw new Error(
       `session "${existing.sessionId ?? 'default'}" is already running (pid ${existing.pid}); use "stop" or pass --session <new-id>`,
     );
@@ -1020,7 +1008,7 @@ async function start(argv: string[], quiet = false) {
       console.log(`session record: ${session.record}`);
       if (!quiet) print(session.start);
       console.log(`live panel: http://127.0.0.1:${session.port}/panel?token=${session.token}`);
-      if (parse(argv).options.viewer !== 'no') launchViewer();
+      launchViewer();
       return;
     }
     if (session?.status === 'failed') throw new Error(session.error);
@@ -1119,6 +1107,36 @@ async function statusSnapshot() {
   return response.json() as Promise<any>;
 }
 
+async function fightCurrentSession(sturdy = false) {
+  const player = new Player(command);
+  await player.observe(1);
+  if (!player.screen.startsWith('combat')) {
+    console.log(`no combat to settle (screen=${player.screen})`);
+    return { turns: 0, screen: player.screen };
+  }
+  const turns = await player.fight(sturdy);
+  const result = { turns, screen: player.screen, hp: (await player.observe(1)).player.hp };
+  console.log(`combat settled in ${turns} player turn(s); screen=${result.screen}, HP=${result.hp.join('/')}`);
+  return result;
+}
+
+async function settleCombatAfterCommand(answer: Answer): Promise<Answer> {
+  if (!answer.ok || !String(answer.screen ?? '').startsWith('combat')) return answer;
+  const status = await statusSnapshot();
+  if (status.manual) return answer;
+  const player = new Player(command);
+  await player.observe(1);
+  if (!player.screen.startsWith('combat')) return answer;
+  const turns = await player.fight(false);
+  const current = await statusSnapshot();
+  return {
+    ...answer,
+    screen: String(current.screen ?? player.screen),
+    feed: [...answer.feed, ...player.said],
+    result: { ...(answer.result && typeof answer.result === 'object' ? answer.result : { actionResult: answer.result }), combatTurns: turns },
+  };
+}
+
 async function runMonitor(seconds: number) {
   const deadline = Date.now() + seconds * 1000;
   let signature = '';
@@ -1153,21 +1171,31 @@ async function runSpecFile(request: Request) {
   const refused = jumpsWithoutSayingSo(spec);
   if (refused) throw new Error(refused);
   const session = readSession();
-  const startedHere = !session || !isRunning(session.pid);
+  const sessionIsRunning = Boolean(session && isRunning(session.pid));
+  const startFreshGame = sessionIsRunning && !spec.start.checkpoint;
   // "profile" names the mod a spec is written for. Another game lacks its maps and scripts and fails in odd ways.
   const modDir = spec.profile ? profileDir(spec.profile) : undefined;
   const wrongMod = () => {
     const gameDir = readSession()?.gameDir;
     if (modDir && gameDir && !isGameOf(gameDir, modDir)) throw new Error(`this spec is for "${spec.profile}" (${modDir}), the running game is ${gameDir}. Stop it or pass another --session.`);
   };
-  if (!startedHere) wrongMod();
+  if (sessionIsRunning) wrongMod();
+  if (startFreshGame) {
+    await command('stop');
+    for (let attempt = 0; attempt < 100 && isRunning(session!.pid); attempt++) await sleep(50);
+    if (isRunning(session!.pid)) throw new Error(`the previous session (pid ${session!.pid}) did not stop; refusing to reuse its game state`);
+  }
+  const startedHere = !sessionIsRunning || startFreshGame;
   if (startedHere) {
     const mod = spec.profile && !request.options.profile && !request.options['game-dir'] ? ['--profile', spec.profile] : [];
     const options = ['map', 'tile', 'elevation', 'character', 'checkpoint'] as const;
-    const passed = ['speed', 'window', 'session', 'profile', 'game-dir', 'engine'].flatMap((name) =>
+    const passed = ['speed', 'window', 'session', 'profile', 'game-dir', 'engine', 'instance'].flatMap((name) =>
       request.options[name] ? [`--${name}`, request.options[name]] : [],
     );
-    await start(['start', '--label', `spec: ${path.basename(file, '.json')}`, ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...mod, ...passed], true);
+    const activeGameDir = sessionIsRunning && !request.options['game-dir'] && !request.options.profile && !spec.profile && session?.gameDir
+      ? ['--game-dir', session.gameDir]
+      : [];
+    await start(['start', '--label', `spec: ${path.basename(file, '.json')}`, ...options.flatMap((name) => (spec.start[name] === undefined ? [] : [`--${name}`, String(spec.start[name])])), ...mod, ...activeGameDir, ...passed], true);
     wrongMod();
   } else if (spec.start.checkpoint) {
     await must(command('load', [spec.start.checkpoint]));
@@ -1229,13 +1257,21 @@ try {
   else if (request.command === 'serve') await serve(request);
   else if (request.command === 'start') await start(argv);
   else if (request.command === 'sessions') console.log(JSON.stringify(listSessions(request.options.prune === 'yes'), null, 2));
-  else if (request.command === 'status') console.log(JSON.stringify(await statusSnapshot(), null, 1));
+  else if (request.command === 'status') {
+    let status = await statusSnapshot();
+    if (status.screen?.startsWith('combat') && !status.manual) {
+      await fightCurrentSession(false);
+      status = await statusSnapshot();
+    }
+    console.log(JSON.stringify(status, null, 1));
+  }
   else if (request.command === 'monitor') await runMonitor(Number(request.options.seconds ?? 30));
   else if (request.command === 'run') await runSpecFile(request);
   else if (request.command === 'crawl') await runCrawl(request);
   else if (request.command === 'sweep') await runSweep(request);
+  else if (request.command === 'fight') await fightCurrentSession(request.options.sturdy === 'yes');
   else {
-    const answer = await ask(request);
+    const answer = await settleCombatAfterCommand(await ask(request));
     print(answer);
     if (!answer.ok) process.exitCode = 1;
   }

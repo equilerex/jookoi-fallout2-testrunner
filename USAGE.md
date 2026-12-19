@@ -6,16 +6,16 @@ For people and AI agents. State as of 2026-12-17. Meant to become a skill later,
 
 Easiest: `npm start` opens the viewer, then **Set up folders** (it opens by itself when a game folder is missing, also from the `test:ce` and `test:fork` npm scripts). It writes the `f2.local.json` described below.
 
-Needs Node 24, Windows, and the engine fork `../jookoi-fallout2-ce-forked` on branch `test-agent`.
+Needs Node 24, Windows, and the bundled test-agent engine in `engine/fallout2-ce.exe`. The runner launches this executable directly from the selected game's working directory; it does not overwrite the game installation. To refresh the bundle after building the fork, run `npm run engine:bundle` (or set `F2_ENGINE_BUNDLE_SOURCE` to another built executable).
 
-1. Build the engine, from the fork folder, with the CMake that ships with Visual Studio Build Tools:
+1. To rebuild the engine bundle, build the test-agent fork with the CMake that ships with Visual Studio Build Tools:
    `cmake --preset windows-x64`, then `cmake --build --preset windows-x64-release`.
-2. Make a run folder: a copy of a game install (never use the install itself). `.dat` archives may be hard links, everything else must be real copies. It needs `ce.dat` from the build. Set `windowed=1` in `fallout2.cfg` and `WINDOWED=1` in `f2_res.ini`. Clicks do not work in fullscreen.
+2. Select an existing game install as the game folder. The runner uses that folder directly and launches the configured engine executable with the game folder as its working directory. It does not replace the game's executable. Set `windowed=1` in `fallout2.cfg` and `WINDOWED=1` in `f2_res.ini`. Clicks do not work in fullscreen.
 3. Create `f2.local.json` in this repo (gitignored), paths relative to the repo:
 
 ```json
-{ "gameDir": "../_runs/spike",
-  "engineExe": "../jookoi-fallout2-ce-forked/out/build/windows-x64/RelWithDebInfo/fallout2-ce.exe",
+{ "gameDir": "D:/Games/Fallout 2",
+  "engineExe": "engine/fallout2-ce.exe",
   "compiler": "../_research/sslc-bin/compile.exe" }
 ```
 
@@ -43,7 +43,7 @@ node tools/f2.ts start --map <map-name.map> --tile <tile> --elevation 0 --charac
 
 `--checkpoint NAME` starts from a saved checkpoint instead. Without `--map` the player stays where a new game begins. With `--map` it is a jump (teleport), for checking one thing: story routes must not use it.
 
-Starts the game, makes a new character (`--character` = how many times to press "next" among the premade ones), jumps to the map and prints what is around. The session stays up until `stop`. `start` prints the address of a live panel that shows the session record in a browser, and opens the Python desktop helper by default (including when that session is already running). Later starts reuse its existing window and select the new session. The session dropdown refreshes and retains ended sessions for browsing; the window stays open until closed manually. Pass `--viewer no` to skip the launch notification. The helper stays above other windows by default; move it by dragging its title bar, toggle **Always on top** as needed, and its window position is restored next time. Set `F2_VIEWER_PYTHON` to override the Python executable (`pythonw`/`python` on Windows, `python3` on macOS/Linux by default).
+Starts the game, makes a new character (`--character` = how many times to press "next" among the premade ones), jumps to the map and prints what is around. The session stays up until `stop`. `start` prints the address of a live panel that shows the session record in a browser, and always opens the Python desktop helper (including when that session is already running). Later starts reuse its existing window and select the new session. The session dropdown refreshes and retains ended sessions for browsing; the window stays open until closed manually. The helper stays above other windows by default; move it by dragging its title bar, toggle **Always on top** as needed, and its window position is restored next time. Set `F2_VIEWER_PYTHON` to override the Python executable (`pythonw`/`python` on Windows, `python3` on macOS/Linux by default).
 
 The helper needs Python 3 and Tkinter. It browses records on Linux, macOS and Windows; live controls require it to run on the same host as the runner session.
 
@@ -51,9 +51,10 @@ The helper needs Python 3 and Tkinter. It browses records on Linux, macOS and Wi
 - `--setup FILE.json` prepares the character, see below.
 - Pass `--session <id>` (or `F2_SESSION=<id>`) on `start` and every follow-up command. Each id gets its own session file and port.
 - Session records default to meaningful events and action evidence; `--verbose yes` on `start` persists the full telemetry stream. The live viewer always reads the full in-memory stream for the active session.
-- A session id on a profile folder gets its own game folder: `../_runs/f2-instances/<game>/<id>`. Large `.dat` files are hard links. `mods` is a junction. The exe, config and saves are copies. The profile folder stays as it is, so two sessions can run at once.
-- `--game-dir` or `F2_GAME_DIR` uses that folder. If a session is already running there, the new id gets an instance instead of replacing the exe.
-- `--shared yes` stays on the named folder and refuses to start when another session has it.
+- A session uses the profile/game folder directly. Only one session may use a game folder at a time; a conflicting start is refused with instructions to stop the active session or explicitly choose a second copy.
+- To approve a parallel copy, pass `--session <id> --instance yes`. It lives under `../_runs/f2-instances/<game>/<id>`. Each additional simultaneous copy requires its own explicit `--instance yes` choice and session id.
+- An existing instance folder without a valid runner marker is preserved and refused; inspect it before choosing a different session id.
+- The configured `engineExe` is launched from its own build/bundle directory while the selected game folder is its working directory. If no engine is configured, the runner launches `<gameDir>/fallout2-ce.exe`. `--shared yes` is retained as a direct-folder alias.
 - `node tools/f2.ts sessions [--prune yes]` lists session id, pid and game folder.
 - The game window always opens windowed in the background behind your other windows (`--test-window=shown`, `windowed=1` enforced in `fallout2.cfg` and `f2_res.ini`) and cannot take focus while loading. After that, click it to bring it forward. Hidden mode is intentionally disabled so you can always see and monitor running instances.
 
@@ -81,7 +82,8 @@ The helper needs Python 3 and Tkinter. It browses records on Linux, macOS and Wi
 | `toward TILE` | farthest on-screen hex on the way, for places the view cannot scroll to |
 | `setup FILE.json` | change the character or world, see below |
 | `raw --json '<cmd>' [--expect TYPE]` | send a raw test-agent protocol JSON command (v2/v3 direct state/action/branch/path) and wait for reply `TYPE` |
-| `run SPEC.json` | run a test spec and leave the game session running for follow-up tests |
+| `run SPEC.json` | start a fresh new game for this test (on the current game folder), run the spec, and leave the session open. An explicit `start.checkpoint` reuses that checkpoint instead. |
+| `fight` | settle a current combat on the named live session; ordinary runner actions automatically invoke the same script when combat begins |
 | `sweep [--minutes N] [--targets N] [--fight no]` | try everything reachable on this map |
 | `wait SECONDS` | collect what the game says |
 | `status` | current screen, heartbeat age, last action and latest meaningful engine event |
@@ -176,7 +178,7 @@ Dialog options have consequences: offending someone, starting a fight, locking o
 
 A spec is play by default: it starts at a new game or a checkpoint and walks. `start.map`, `tile`, `elevation`, `setup` and `goto` are refused unless the spec says `"isolated": true`, for testing one spot on its own. Isolated results say nothing about whether a player can get there.
 
-A spec is a JSON file with a start and steps. The run stops at the first failed step, takes a screenshot and writes `<spec>.report.json`. By default, combat that no step asked for fails the spec; a root `interruptions` policy can recover incidental dialogue/combat on route steps. Examples: `specs/`.
+A spec is a JSON file with a start and steps. The run stops at the first failed step, takes a screenshot and writes `<spec>.report.json`. Incidental combat is settled by the shared fight driver; a root `interruptions` policy can recover incidental dialogue and configure combat recovery on route steps. Examples: `specs/`.
 
 ```json
 { "name": "Talk to an NPC",
@@ -198,9 +200,9 @@ A spec is a JSON file with a start and steps. The run stops at the first failed 
 | `travel` | `to`: a known town, on the world map |
 | `save`, `load` | `name` |
 | `goto` | `map`, `tile`, `elevation` (a jump, not play) |
-| `key`, `wait`, `fight` | `key`; `seconds`; `sturdy` (heal every turn, default true) |
+| `key`, `wait`, `fight` | `key`; `seconds`; `sturdy` (setup healing, default false) |
 
-A `fight` step advances every opponent turn and ends the player's turn with `space` when no action is available, preserving unused AP carryover. It does not have a default total-turn, combatant-count, or damage cap. The default stall guard is 8 consecutive **player turns** with no successful hit, movement, flee, or hostile position/count change. Enemy turns do not count as player turns or trigger this guard while still underway. Optional `limits` can impose scenario-specific caps: `{ "do": "fight", "limits": { "maxTurns": 30, "maxIdleTurns": 8 } }`; `maxTurns` counts player turns. The player dying always fails the step.
+A `fight` step advances every opponent turn and ends the player's turn with `space` when no attack or movement can be made with current AP, preserving unused AP carryover. It keeps walking toward a hostile while movement spends AP, then retries attacking from the new position. Combat is settled automatically when it interrupts a spec step and after an ordinary runner action; manual-control mode stays user-driven. The shared `node tools/f2.ts fight --session <id>` command can also settle the current encounter. The script does not use setup healing by default; `sturdy: true` or `--sturdy yes` is an explicit test aid. It does not have a default total-turn, combatant-count, or damage cap. The default stall guard is 8 consecutive **player turns** with no successful hit, movement, flee, or hostile position/count change. Enemy turns do not count as player turns or trigger this guard while still underway. Optional `limits` can impose scenario-specific caps: `{ "do": "fight", "limits": { "maxTurns": 30, "maxIdleTurns": 8 } }`; `maxTurns` counts player turns. The player dying always fails the step.
 
 Per-step checkpoints are off: each quick save costs about 6 s. `"checkpoints": true` saves one before each step when the game allows it, and a failure then prints the command that restarts from there. `save` steps (milestones) always save.
 
@@ -280,13 +282,15 @@ Walkthrough specs may set one root-level `interruptions` policy for incidental d
 "interruptions": { "dialog": "advance", "combat": "fight", "seed": 7, "maxStepResumes": 2 }
 ```
 
-Dialog modes are `advance` (recognized leave option, otherwise option 1) and seeded `random`. `combat: "fight"` uses the shipped fight driver and its limits. If dialogue/combat interrupts `walk`, `exit`, or `travel`, the runner settles it and resumes that movement step within the retry budget. It does not blindly replay a `talk`, `use`, or other target action. No policy means strict current behavior: an unexpected interruption fails the spec. Graph-planned `talk`/`choose` steps remain the right way to control consequential dialogue; use route-wide fallback for incidental branches.
+Dialog modes are `advance` (recognized leave option, otherwise option 1) and seeded `random`. Combat always uses the shared fight driver with unassisted combat by default; `combat: "fight"` is accepted for clarity. If dialogue/combat interrupts `walk`, `exit`, or `travel`, the runner settles it and resumes that movement step within the retry budget. It does not blindly replay a `talk`, `use`, or other target action. Dialog recovery remains opt-in. Graph-planned `talk`/`choose` steps remain the right way to control consequential dialogue; use route-wide fallback for incidental branches.
 
 ## Routes from goal nodes
 
 Pick the points to pass, the planner writes the spec between them from the dependency graph:
 
 `tools/plan.ts` and `tools/route.ts` are goal/dialog planners, not a full campaign autopilot. The generated steps still need review for starting state, combat readiness, local map movement, hazards, and proof. `travel` automates town marker travel, arrival-marker entry, and the first town entrance; `talk`/`use` approach local targets. During travel/exit, incidental dialog is advanced by the helper and encounters are bounded. A root `interruptions` policy extends recovery to incidental dialog/combat on route steps. See `SPEC-GUIDE.md` for the operator walkthrough and automation boundaries.
+
+Semantic dialogue selection uses CE's live menu generation, reply script and speaker identity, and each option's handler procedure. The runner matches a unique handler even when message IDs are absent; when handlers repeat, it uses message-list/message ID to disambiguate. Procedure index `0` is not dispatchable. CE rechecks the token when the queued choice is consumed and the runner waits for its actual handler report and a fresh menu generation. It never uses displayed wording or menu position as a semantic fallback.
 
 ```text
 node tools/plan.ts <route.json> --graph <graph.json> --mod <mod-folder> --out <spec.json>
@@ -313,10 +317,13 @@ Offline indexing, scoped predicate evaluation, objective discovery, bounded sear
 
 ```text
 node tools/route.ts index   --graph <graph.json> [--mod <mod-folder>] --work <work-dir> [--lang english] [--request <request.json>] [--findings <FINDINGS.md>]
+node tools/route.ts index   --profile vanilla --work <work-dir> [--lang english] [--refresh]
+node tools/route.ts paths   --profile vanilla --from <script-node-id::procedure> [--to <script-node-id::procedure> | --goal-effect <effect-name> | --mode shortest-exit|coverage] [--forbid-effect <effect-name>] [--request <request.json>] --work <work-dir> [--limit 24] [--visits-per-procedure 2]
 node tools/route.ts goals   --work <work-dir> [--limit 10] [--json]
 node tools/route.ts search  --work <work-dir> [--request <request.json>] [--goal <id>] [--top 3] [--json]
 node tools/route.ts explain --work <work-dir> [--goal <id>] [--candidate <id>] [--expand <id>] [--tokens 1200]
 node tools/route.ts auto    --graph <graph.json> [--mod <mod-folder>] --work <work-dir> [--request <request.json>] [--findings <FINDINGS.md>] [--json]
+node tools/route.ts auto    --profile vanilla --work <work-dir> [--request <request.json>] [--refresh] [--json]
 node tools/route.ts inspect --session <id> [--profile <name>] [--json]
 node tools/route.ts act     --session <id> --verb <verb> --work <work-dir> [--profile <name>] [--option N|--code N]
 node tools/route.ts auto    --live --session <id> [--profile <name>] --graph <graph.json> [--mod <mod-folder>] --work <work-dir> [--request <request.json>] [--json]
@@ -324,7 +331,15 @@ node tools/route.ts export  --work <work-dir> [--candidate <id>] [--profile <nam
 node tools/route.ts attempt --work <work-dir> --id <attempt-id> [--action <id>|--target <id>|--goal <id>|--evidence <id>]
 ```
 
-`index` validates the graph, normalizes owners without merging ambiguous labels, keeps unknown locals/map/script variables as `unknown`, reports absent inputs and ambiguous bindings, and indexes terminal effects plus tracked quest thresholds (retaining exact comparison operators). `search` runs a backward slice, forward relaxed reachability and bounded best-first state search to find distinct feasible alternatives, reject consumed-resource conflicts and lockouts, and report missing producers or cycles. Offline `auto` searches and writes a spec/report without touching a game. `inspect` reads a fresh observation and action list from a named `f2.ts` session. `act` performs one CE protocol action and reads status/observation back from the same process. `auto --live --session` attaches to that exact named descriptor, performs one route attempt, and detaches without starting, stopping, resetting, or loading a checkpoint; each attempt gets a stable ID and record byte window under `<work-dir>/attempts/`. Use `attempt` to retrieve its compact summary or an action, target, goal, or evidence detail by ID. `export` creates a route spec; it does not execute it. Load a checkpoint explicitly with `f2.ts load` before attaching when the scenario requires one. Passing `--findings <FINDINGS.md>` logs static ambiguities, missing dialog `.msg` files and live divergences into that mod's findings file with `- source:` provenance (folder, git commit/tag when present, profile and graph hash). `explain` writes a token-bounded dossier that preserves critical caveats even when objectives or candidates are collapsed.
+`index` validates the graph, normalizes owners without merging ambiguous labels, keeps unknown locals/map/script variables as `unknown`, reports absent inputs and ambiguous bindings, and indexes terminal effects plus tracked quest thresholds (retaining exact comparison operators). `search` runs a backward slice, forward relaxed reachability and bounded best-first state search to find distinct feasible alternatives, reject consumed-resource conflicts and lockouts, and report missing producers or cycles. Offline `auto` searches and writes a spec/report without touching a game. `inspect` reads a fresh observation and action list from a named `f2.ts` session; its `liveMenu` reports exactly the options currently shown, speaker/script, menu generation, handler procedure and message identity. This is the live source for conditional menu visibility; static walker results remain candidate reachability. `act` performs one CE protocol action and reads status/observation back from the same process. For `--verb dialog_option`, `act` resolves the selected current menu entry to its handler and sends menu generation, speaker, script and available message identity; it refuses absent or ambiguous handlers and reports success only after CE confirms which handler it invoked. Attempt records include menu changes and note whether session telemetry records patched setup. `auto --live --session` attaches to that exact named descriptor, performs one route attempt, and detaches without starting, stopping, resetting, or loading a checkpoint; each attempt gets a stable ID and record byte window under `<work-dir>/attempts/`. Use `attempt` to retrieve its compact summary or an action, target, goal, or evidence detail by ID. `export` creates a route spec; it does not execute it. Load a checkpoint explicitly with `f2.ts load` before attaching when the scenario requires one. Passing `--findings <FINDINGS.md>` logs static ambiguities, missing dialog `.msg` files and live divergences into that mod's findings file with `- source:` provenance (folder, git commit/tag when present, profile and graph hash). `explain` writes a token-bounded dossier that preserves critical caveats even when objectives or candidates are collapsed.
+
+Unattended live loops have finite defaults: 16 fact probes, 5 repairs, 12 dialogue replans, and 10 minutes elapsed time. A repeated observed state plus dialogue script/handler menu stops as `no-progress-live-dialogue-cycle`; exhausted limits return a terminal result and `auto` writes `run-result.json` and `report.json`. Resume from that evidence after changing the start state or route; do not relaunch the same unchanged frontier.
+
+`index --profile NAME` and offline/live `auto --profile NAME` use the dependency-graph builder copy maintained from `../jookoi-fallout2-modder-ce-fork/.agents/skills/jookoi-fallout2-modder`. Vanilla scans a clean empty project plus root archives; other profiles scan the full runtime and root archives with save/session folders excluded. Snapshots and manifests stay under `../_runs/f2-graph-cache/`, outside the repository. The builder's shared selector emits SHA-256 input manifests; each profile command checks them (including same-size/same-mtime edits), reuses a matching snapshot, and refreshes when inputs or builder identity change. Pass `--refresh` to force a scan. Cache output reports whether it reused or refreshed and why.
+
+`paths` accepts exact builder procedure references such as `script:cedi1b::node043`. Use `--to` for bounded start/end paths, `--goal-effect` for goal-directed producer paths, `--forbid-effect` to exclude an exact effect name, `--mode shortest-exit` for a shortest no-effect procedure exit, or `--mode coverage` to inventory statically reachable option call sites. An optional route `--request` supplies the starting character's Intelligence, SPECIAL stats, skills, perks and known state facts; supported conditions such as `giq_option`, `get_critter_stat`, `has_skill` and global-variable checks are evaluated against those assumptions. False-guarded options are counted as hidden, true-guarded as visible under the assumptions, and unknown guards stay speculative. `--visits-per-procedure` bounds hub revisits (default 2). The live CE menu remains authoritative for what is actually displayed; static coverage never claims that CE showed or the player chose an option.
+
+Large route indexes store outcomes as checksummed parts under `outcome-deliveries/` and keep their manifest in `index.json`; the route CLI reloads all parts before searching. Parts are transport/storage chunks, not discarded route results. The traversal still reports branches bounded by its per-procedure revisit limit as a coverage gap.
 
 ## Choosing dialog options
 
@@ -450,3 +465,5 @@ Programmatic `player.equip`, `player.useItem`, and `player.throwItem` require `i
 ## Runner log
 
 `.f2-runner.jsonl` (gitignored) records what the test tools do: game starts, start failures, test verdicts, manual mode, interrupts, stops. The viewer shows these as **RUNNER** rows. A runner whose game closed exits 30s later.
+
+When the route needs another conversation, uto --live may use a statically verified neutral option whose handler is empty to close the first menu, then open a unique visible goal-producing actor without choosing a menu option. It replans from the actual live menu. It does not choose empty handlers with a bad, unknown, or effectful branch.
