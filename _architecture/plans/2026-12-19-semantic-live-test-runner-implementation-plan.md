@@ -2,7 +2,9 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: [`Vanilla Fallout 2 main-quest path and phased examples`](2026-12-19-vanilla-fallout-2-main-quest-path-and-phased-examples.md). The route-reference skill and initial vanilla knowledge pack exist. Complete the graph-first all-goal survey after the current survey-script repair, review candidates and blockers, then author and review one continuous New Game-to-ending spec before a bounded validation run. Mutants Rising is deferred until the vanilla workflow is tuned. The agent-process plan's delivery 6 remains blocked; Phase 4 remains partial/paused.
+Current focus: get a small vanilla CE smoke spec running and checkpoint the branch for review/merge. The existing New Game-to-Foyer door spec is the first candidate. Then build the continuous Temple challenge-to-Arroyo opening from legal actions. The graph-mapping refactor cut the three Den slices from 1,547 to 126 actions; its arbitrary 40-action cap is removed. Schema 2 preserves independent cells, but the cached graph's evidence cap prevents certifying the expected karma bundle. Park further graph summarization and search-state optimization until after the runnable opening demo. Mutants Rising is deferred until the vanilla workflow is tuned. Phase 4 remains partial/paused.
+
+Side task in progress: [Windows setup and on-demand session recording](../../README.md#setup). Route work remains unchanged.
 
 Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
 

@@ -301,6 +301,10 @@ export interface BackwardSlice {
   missingProducers: MissingProducer[];
   threats: SliceThreat[];
   cycles: string[][];
+  /** Guard facts kept on their action but not searched for writers (route mapping). */
+  stoppedFacts?: string[];
+  /** Other quests whose tracked variable the slice followed. */
+  neighborQuests?: string[];
 }
 
 export interface SearchStats {

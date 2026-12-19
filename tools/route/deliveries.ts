@@ -33,6 +33,15 @@ interface OutcomeDeliveryFile {
   deliveries: OutcomeDelivery[];
 }
 
+export interface WorkspaceLoadProgress {
+  phase: 'manifest' | 'outcome-delivery';
+  processedFiles: number;
+  totalFiles: number;
+  loadedOutcomes: number;
+  file?: string;
+  elapsedMs: number;
+}
+
 function digest(content: string | Buffer): string {
   return crypto.createHash('sha256').update(content).digest('hex');
 }
@@ -117,11 +126,15 @@ export function writeWorkspaceIndex(
 }
 
 /** Load the index manifest and all outcome deliveries, validating completeness and content. */
-export function loadWorkspaceIndex(indexPath: string): WorkspaceIndex {
+export function loadWorkspaceIndex(indexPath: string, onProgress?: (progress: WorkspaceLoadProgress) => void): WorkspaceIndex {
+  const startedAt = Date.now();
   const absoluteIndexPath = path.resolve(indexPath);
   const workDir = path.dirname(absoluteIndexPath);
   const stored = JSON.parse(fs.readFileSync(absoluteIndexPath, 'utf8')) as StoredWorkspaceIndex;
-  if (!stored.outcomeDeliveries) return stored;
+  if (!stored.outcomeDeliveries) {
+    onProgress?.({ phase: 'manifest', processedFiles: 1, totalFiles: 1, loadedOutcomes: 0, elapsedMs: Date.now() - startedAt });
+    return stored;
+  }
   if (stored.outcomeDeliveries.version !== DELIVERY_SCHEMA_VERSION || !Array.isArray(stored.outcomeDeliveries.files)) {
     throw new Error('unsupported outcome delivery manifest');
   }
@@ -129,7 +142,7 @@ export function loadWorkspaceIndex(indexPath: string): WorkspaceIndex {
   const actionById = new Map(stored.actions.map((action) => [action.id, action]));
   const seenOutcomeIds = new Set<string>();
   let loadedCount = 0;
-  for (const ref of stored.outcomeDeliveries.files) {
+  for (const [fileIndex, ref] of stored.outcomeDeliveries.files.entries()) {
     const filePath = path.resolve(workDir, ref.file);
     const allowedRoot = path.resolve(workDir, 'outcome-deliveries') + path.sep;
     if (!filePath.startsWith(allowedRoot)) throw new Error(`outcome delivery escapes its workspace: ${ref.file}`);
@@ -148,6 +161,14 @@ export function loadWorkspaceIndex(indexPath: string): WorkspaceIndex {
       action.outcomes.push(delivery.outcome);
       loadedCount++;
     }
+    onProgress?.({
+      phase: 'outcome-delivery',
+      processedFiles: fileIndex + 1,
+      totalFiles: stored.outcomeDeliveries.files.length,
+      loadedOutcomes: loadedCount,
+      file: ref.file,
+      elapsedMs: Date.now() - startedAt,
+    });
   }
   if (stored.outcomeDeliveries.files.reduce((sum, ref) => sum + ref.outcomeCount, 0) !== loadedCount) {
     throw new Error('outcome delivery manifest is incomplete');

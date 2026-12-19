@@ -33,7 +33,7 @@ Store public, reusable material under `specs/campaign/<profile>/`; keep private/
 - `main-quest-map.md`: proposed phase order, joins, endings and section boundaries. Distinguish story gates from optional progression/readiness work.
 - `manifest.json`: profile/source provenance, ordered sections, goals, entry/exit state contracts and unresolved dependencies.
 
-Use `node tools/route.ts survey --work <work-dir> --request <start.json>` for one bounded bulk pass over all indexed goals (or `--goals id,id` for a selected set). It recursively slices producer/guard dependencies per goal and writes compact CSV maps plus JSON candidates; reserve single-goal `search`/`explain` calls for the remaining consequential gaps.
+Survey every indexed goal, including local and optional ones. The blockage notes are gate kinds, not a quest filter. Before a forward search, apply the hub rules in [`docs/campaign-planning-notes.md`](../../../docs/campaign-planning-notes.md): keep a shared meter's read and write on the current step, and do not walk its other writers. Cache the report against the graph hash. Keep the shareable report in the repository. Keep the cache and outcome shards under `_runs/`.
 
 Keep each item evidence-tagged:
 

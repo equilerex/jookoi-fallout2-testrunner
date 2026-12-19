@@ -10,7 +10,7 @@ Drive scenarios with an AI agent, or play manually side by side with live teleme
 [![Runtime: Node 24+ zero deps](https://img.shields.io/badge/node-24%2B%20(zero%20deps)-4a4234)](#setup)
 [![Viewer: Python 3 + Tkinter](https://img.shields.io/badge/viewer-Python%203%20%2B%20Tkinter-4a4234)](docs/desktop-helper.md)
 
-[Status](#honest-status) · [Three repos](#part-of-a-three-repo-setup) · [Start it](#start-it) · [Setup](#setup) · [CLI & routes](#cli-and-route-discovery) · [Docs](#docs)
+[Status](#honest-status) · [Setup](#setup) · [Start it](#start-it) · [Related repos](#related-repos) · [CLI & routes](#cli-and-route-discovery) · [Docs](#docs)
 
 <br>
 
@@ -38,14 +38,78 @@ The [semantic live test runner roadmap](_architecture/plans/2026-12-19-semantic-
 
 <p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
 
-## Part of a three-repo setup
+## Setup
 
-This runner is mod-agnostic. It plugs into two companion repositories:
+The Windows engine is included at [`engine/fallout2-ce.exe`](engine/README.md). Leave it there. The runner launches it with your selected game folder as its working directory. You can skip cloning or building the engine fork and keep your mod outside this repo.
+
+> [!IMPORTANT]
+> **A passing test on the fork can miss an upstream CE bug.** The bundled fork implements some behavior that upstream Fallout 2 Community Edition still lacks. If the fork supports an action that fails or is missing in upstream CE, the same scenario may pass here. To check a CE-specific report, repeat the action manually on the reported CE version with the same mod and starting state. Stock CE lacks the runner's live control protocol.
+
+1. Install **Node.js 24+** and, for the desktop helper, **Python 3 with Tkinter**. Make sure `python` is on your PATH.
+2. Prepare a **disposable copy of Fallout 2** outside this repo. For a modded run, install the mod in that copy or use a copy of an already modded installation. Tests write directly to the selected folder.
+3. From the root of this repo, run the following command. No `npm install` is needed.
+
+   ```powershell
+   npm start
+   ```
+
+4. **Set up folders** opens automatically if no game folder is saved. You can also open it from the helper to add another mod.
+
+   | Field | What to select |
+   |---|---|
+   | **Target** | Keep `vanilla` for the base game or enter a name for the mod, such as `my-mod`. |
+   | **Game folder** | Browse to the game installation containing `master.dat` and your installed mod files. Select the root folder, one level above `data`. |
+   | **Engine (fallout2-ce)** | Browse to `engine/fallout2-ce.exe` inside this runner repo. If an old build path appears, replace it. |
+   | **SSL compiler** and **sfall script headers** | Leave both blank for ordinary play. To compile test scripts, select `compile.exe` and the sfall `artifacts/scripting/headers` folder. |
+
+5. Click **Save**. The helper selects the target and stores its paths in the gitignored `f2.local.json`.
+
+<details>
+<summary><b>Manual <code>f2.local.json</code> example</b> (if you prefer editing the config by hand)</summary>
+
+```json
+{
+  "gameDir": "../my-mod-runtime",
+  "engineExe": "engine/fallout2-ce.exe",
+  "profiles": {
+    "my-mod": {
+      "gameDir": "../my-mod-runtime",
+      "engineExe": "engine/fallout2-ce.exe"
+    }
+  }
+}
+```
+
+</details>
+
+## Start it
+
+In **F2 Runner**, select your saved target and click **Start game**. For later sessions, reopen the helper with `npm start`.
+
+| Mode | What it does |
+|---|---|
+| **MANUAL (no AI)** | Play the game yourself while watching live telemetry, spawning items or enemies, and running quick actions |
+| **OBSERVE (tests / agents)** | Watch automated probes, specs or an AI agent drive the game. Hit **MANUAL** anytime to interrupt and take over |
+
+Run built-in checks from a terminal:
+
+```powershell
+npm run test:route           # offline synthetic route tests (no game install needed)
+npm run test:ce              # full CE probe suite on the vanilla target
+npm run test:fork:combat     # one stage: every gun and fire mode in one fight
+npm run test:ce:list         # list available probe stages
+```
+
+<p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
+
+## Related repos
+
+These repositories provide the engine source and modding tools. You can run the Windows helper with this repository alone and your own game files.
 
 | Repo | Role |
 |---|---|
 | **jookoi-fallout2-testrunner** (this repo) | Live session driver, desktop helper, scenario specs and route probes |
-| [jookoi-fallout2-ce-forked](https://github.com/equilerex/jookoi-fallout2-ce-forked) (`test-agent` branch) | Fallout 2 Community Edition fork exposing the localhost JSON-lines test protocol. Required for live runs |
+| [jookoi-fallout2-ce-forked](https://github.com/equilerex/jookoi-fallout2-ce-forked) (`test-agent` branch) | Fallout 2 Community Edition fork exposing the localhost JSON-lines test protocol. The Windows build is bundled in this repo |
 | [jookoi-fallout2-modder](https://github.com/equilerex/jookoi-fallout2-modder) | Fallout 2 modding skill, sfall vs CE references, and the dependency graph used for route discovery |
 
 ```mermaid
@@ -60,83 +124,7 @@ flowchart LR
 
 <p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
 
-## Start it
 
-No `npm install` needed (zero npm dependencies). Once the [CE fork](#setup) is built:
-
-```powershell
-npm start
-```
-
-This opens **F2 Runner**, the desktop helper. Pick how you want to use it:
-
-| Mode | What it does |
-|---|---|
-| **MANUAL (no AI)** | Play the game yourself while watching live telemetry, spawning items or enemies, and running quick actions |
-| **OBSERVE (tests / agents)** | Watch automated probes, specs or an AI agent drive the game. Hit **MANUAL** anytime to interrupt and take over |
-
-If no saved game folder exists yet, **Set up folders** opens automatically and writes a gitignored `f2.local.json`:
-
-| Field | What to pick | Needed for |
-|---|---|---|
-| Target | A name such as `vanilla` or your mod name | Always |
-| Game folder | A **disposable copy** of Fallout 2 with `master.dat` (tests write into it) | Always |
-| Engine | `fallout2-ce.exe` built from the CE fork | Always |
-| SSL compiler | `compile.exe` (`sslc`) | Test scripts |
-| sfall headers | `artifacts/scripting/headers` from an sfall checkout | Test scripts |
-
-Run built-in checks from a terminal:
-
-```powershell
-npm run test:route           # offline synthetic route tests (no game install needed)
-npm run test:ce              # full CE probe suite on the vanilla target
-npm run test:fork:combat     # one stage: every gun and fire mode in one fight
-npm run test:ce:list         # list available probe stages
-```
-
-<p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
-
-## Setup
-
-### Requirements
-
-- **Node.js 24+** (runs `.ts` files natively, zero npm packages).
-- **Python 3** with Tkinter (`python` on `PATH`) for the desktop helper.
-- **CE fork binary** from [jookoi-fallout2-ce-forked](https://github.com/equilerex/jookoi-fallout2-ce-forked) (`test-agent` branch). Stock CE will not work for live runs.
-- **A disposable Fallout 2 / mod copy** outside this repo. Never point the runner at a clean upstream clone.
-
-### Build the engine once
-
-1. Clone the engine fork next to this repo and check out `test-agent`:
-
-   ```powershell
-   git clone https://github.com/equilerex/jookoi-fallout2-ce-forked.git
-   cd jookoi-fallout2-ce-forked
-   git checkout test-agent
-   ```
-
-2. Build `fallout2-ce.exe` using the Windows build instructions in that repo.
-3. Run `npm start` in this repo and pick your folders in **Set up folders**.
-
-<details>
-<summary><b>Manual <code>f2.local.json</code> example</b> (if you prefer editing the config by hand)</summary>
-
-```json
-{
-  "gameDir": "../my-mod-runtime",
-  "engineExe": "../jookoi-fallout2-ce-forked/out/build/windows-x64/RelWithDebInfo/fallout2-ce.exe",
-  "profiles": {
-    "my-mod": {
-      "gameDir": "../my-mod-runtime",
-      "engineExe": "../jookoi-fallout2-ce-forked/out/build/windows-x64/RelWithDebInfo/fallout2-ce.exe"
-    }
-  }
-}
-```
-
-</details>
-
-<p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
 
 ## CLI and route discovery
 

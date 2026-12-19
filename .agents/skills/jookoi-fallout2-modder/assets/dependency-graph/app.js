@@ -1262,7 +1262,7 @@ byId("mapping").onchange = async (event) => {
   state.hidden = false;
   try {
     const loaded = JSON.parse(await file.text());
-    if (loaded.mappingSchema !== 1 || !loaded.cells) throw new Error("not a schema 1 route mapping");
+    if (loaded.mappingSchema !== 2 || !loaded.cells) throw new Error("not a schema 2 route mapping");
     const stale = Object.values(loaded.cells).filter((cell) => nodes.get(cell.nodeId)?.label !== cell.label).length;
     if (stale) throw new Error(stale + " variables do not match this graph");
     mapping = loaded;

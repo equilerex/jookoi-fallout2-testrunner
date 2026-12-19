@@ -16,7 +16,8 @@ import { indexObjectives } from './route/objectives.ts';
 import { formatPredicate } from './route/predicate.ts';
 import { exportReplaySpec } from './route/proof.ts';
 import { searchRoutes } from './route/search.ts';
-import { runGoalSurvey } from './route/survey.ts';
+import { loadRouteMapping, writeRouteMapping } from './route/mapping.ts';
+import { runGoalSurveySupervised } from './route/survey.ts';
 import { attachRunnerSession, isUsefulTelemetryMessage, readSessionOrigin, type AttachedRunnerSession } from './route/session-adapter.ts';
 import { resolveProfileGraph } from './route/graph-cache.ts';
 import { loadWorkspaceIndex, writeWorkspaceIndex } from './route/deliveries.ts';
@@ -99,6 +100,8 @@ export function cmdIndex(args: string[]): WorkspaceIndex {
   const resolvedWork = path.resolve(workDir);
   fs.mkdirSync(resolvedWork, { recursive: true });
   const deliveries = writeWorkspaceIndex(resolvedWork, adapted.index);
+  // Derived beside a cached snapshot, or in the work dir for an explicit --graph file.
+  writeRouteMapping(cached ? path.dirname(graphPath) : resolvedWork, rawGraph, adapted.index.source.graphHash);
   fs.writeFileSync(path.join(resolvedWork, 'goals.json'), `${JSON.stringify(adapted.index.goals, null, 2)}\n`);
   if (findingsFile) {
     recordIndexAndRunFindings(adapted.index, path.resolve(findingsFile), {
@@ -218,7 +221,7 @@ export function cmdSearch(args: string[]): SearchResult {
   }
 
   const index = loadIndex(workDir);
-  const result = searchRoutes(index, { request, goalId, topK });
+  const result = searchRoutes(index, { request, goalId, topK, mapping: loadRouteMapping(index.source) });
 
   const resolvedWork = path.resolve(workDir);
   fs.writeFileSync(path.join(resolvedWork, 'search-result.json'), `${JSON.stringify(result, null, 2)}\n`);
@@ -688,7 +691,7 @@ export async function runCli(argv: string[]): Promise<void> {
       '  paths   --graph <graph.json> | --profile <name> [--refresh] --from <script-node-id::procedure> [--to <script-node-id::procedure> | --goal-effect <effect-name> | --mode shortest-exit|coverage] [--forbid-effect <effect-name>] [--request <request.json>] --work <work-dir> [--limit N] [--visits-per-procedure N] [--json]',
       '  goals   --work <work-dir> [--limit <n>] [--json]',
       '  search  --work <work-dir> [--request <request.json>] [--goal <id>] [--top <n>] [--json]',
-      '  survey  --work <work-dir> [--request <request.json>] [--goals all|id,id] [--expansions N] [--seconds N] [--top N] [--out <dir>]',
+      '  survey  --work <work-dir> [--request <request.json>] [--goals all|id,id] [--search-goals all|id,id | --graph-only] [--expansions N] [--max-seconds 300] [--stall-seconds 60] [--top N] [--out <dir>]',
       '  explain --work <work-dir> [--goal <id>] [--candidate <id>] [--expand <id>] [--tokens <n>]',
       '  auto    --graph <graph.json> [--mod <mod-dir>] | --profile <name> [--refresh] --work <work-dir> [--request <request.json>] [--json]',
       '  auto    ... --live --session <id> [--profile <name>]  attach and run one attempt; never launches or resets',
@@ -703,7 +706,7 @@ export async function runCli(argv: string[]): Promise<void> {
   else if (command === 'paths') cmdPaths(rest);
   else if (command === 'goals') cmdGoals(rest);
   else if (command === 'search') cmdSearch(rest);
-  else if (command === 'survey') runGoalSurvey(rest);
+  else if (command === 'survey') await runGoalSurveySupervised(rest);
   else if (command === 'explain') cmdExplain(rest);
   else if (command === 'auto') await cmdAuto(rest);
   else if (command === 'export') cmdExport(rest);

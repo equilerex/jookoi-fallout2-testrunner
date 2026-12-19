@@ -20,7 +20,7 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 
 - Objective: create a reusable graph/design-informed Fallout 2 campaign reference pack, then author one continuous vanilla playthrough example.
 - Phase: route-reference workflow and vanilla knowledge pack.
-- Next: retarget the bulk survey at the story set in `docs/campaign-planning-notes.md`. Do not rerun the 110-goal state search. Then author section specs from the producer report plus design notes.
+- Next: finish the mapping plan's retained-edge and viewer checks plus search index/state-copy efficiency work. Then resume the 110-goal survey using the existing graph cache unless its recorded builder/input identity changed.
 - Stop: survey preserves partial results within five minutes; no live campaign run before a continuous section spec is reviewed.
 - Runtime: none.
 

@@ -17,6 +17,7 @@ import {
   type WorkspaceIndex,
 } from './schema.ts';
 import { searchRoutes } from './search.ts';
+import { buildRouteMapping } from './mapping.ts';
 
 export interface RegressionReport {
   version: typeof ROUTE_SCHEMA_VERSION;
@@ -146,7 +147,7 @@ export async function runAutoRegression(options: AutoRunOptions): Promise<{
 
   // If no live CE session is provided, run offline search + JSON dossier generation cleanly.
   if (!options.ce) {
-    const searchRes = searchRoutes(adapted.index, { request: options.request, topK: 3 });
+    const searchRes = searchRoutes(adapted.index, { request: options.request, topK: 3, mapping: buildRouteMapping(rawGraph, adapted.index.source.graphHash) });
     fs.writeFileSync(path.join(workDir, 'search-result.json'), `${JSON.stringify(searchRes, null, 2)}\n`);
     const dossier = renderExplanation(adapted.index, { searchResult: searchRes, tokenBudget });
     fs.writeFileSync(dossierPath, `${JSON.stringify(dossier.json, null, 2)}\n`);
