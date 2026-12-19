@@ -10,11 +10,11 @@ This plan is the prerequisite to further Phase 4 live work. Do not start new gam
 
 ## Current work card
 
-- Objective: review deliveries 1–5, then prove automated combat settles before normal stop.
-- Phase: delivery 6, focused validation.
-- Next: retry once on known-loadable `artemple.map`, spawn one Rat, confirm combat, then issue normal stop.
-- Stop: within 120 seconds; confirm combat-end and ended session. Force-stop if the fight exceeds the budget or player loses 10 HP. This patched diagnostic proves runner stop behavior only, not earned-route gameplay.
-- Runtime: one validation question; no manual exploration or additional targets.
+- Objective: validate that normal stop settles automated combat before shutdown.
+- Phase: delivery 6 blocked after setup failure; integrated review of deliveries 1–5 passed.
+- Next: offline-review a startup `--setup` encounter that avoids the post-command auto-fight path and keeps the player within the declared safety budget.
+- Stop: no further live retry until setup and damage/time controls are concrete. The attempts below do not prove normal stop behavior.
+- Runtime: one named validation question; no manual exploration or additional targets.
 
 ## Design
 
@@ -43,9 +43,11 @@ Use the architecture map and symbol/identifier searches first. Read only the own
 5. **Reusable workflow extraction — complete.** `.agents/skills/jookoi-infrastructure-plan-work/SKILL.md` now contains the portable multi-delivery workflow, work-card template, review/commit cadence, bounded runtime protocol, and stall rule. `AGENTS.md` points to it and keeps Fallout controls local. Skill validator passes; trigger is limited to multi-deliverable plans. Gate passed: the skill contains no game-specific assumptions, while repository controls remain available through `AGENTS.md`.
 6. **Focused proof and Phase 4 resumption.** Review deliverables 1–5 together. Only then identify a single unresolved runtime question and run one minimal validation with declared profile, provenance, setup, budgets, and evidence. Continue Phase 4D continuous vanilla acceptance only after the reusable tooling gates pass; retain vanilla and mod profiles as separate supported sources. Gate: reviewer confirms each result answers its stated question and did not depend on manual route construction.
 
-**Delivery 6 question:** does normal `f2.ts stop` settle one active automated combat before closing the session? Use vanilla profile on the previously live-proven `artemple.map`, spawn one prototype Rat (PID 16777227) with `attack_setup`, and verify a single encounter. The map jump and actor are patched; this is runner-integration evidence only. Budget: 120 seconds and 10 HP lost; monitor the session record and force-stop at either limit. Pass requires a combat-end event, no player death/crash, and an ended session. It does not certify Phase 4A clean vanilla parity or the earned Temple route.
+**Delivery 6 question:** does normal `f2.ts stop` settle one active automated combat before closing the session? Intended input is vanilla profile, one known-loadable map, and one prepared hostile; the map/actor are patched, so this is runner-integration evidence only. Budget: 120 seconds and 10 HP lost. Pass requires combat-end from the stop path, no player death/crash, and an ended session. It does not certify Phase 4A clean vanilla parity or the earned Temple route.
 
 **Setup attempt 1:** `start --map desert1.map` returned `teleport.ok: true` but the observed screen became `worldmap`; the digest reports `maps: none`. No actor was spawned and no combat began. Normal `stop` ended the session cleanly. The startup self-checks reported 64 passes and no crash, alongside unrelated probe diagnostics; this is setup failure, not a stop-combat result. Retry once with the previously live-proven `artemple.map` target.
+
+**Validation attempt 2:** `artemple.map` loaded. The separate `setup` command spawned the test target but its generic post-command path immediately ran `settleCombatAfterCommand` before the planned `stop`. Combat ended after 15 attacks with the player dead and Klint hostile at 39 HP. The session was then stopped from the main menu. This is a failed setup/proof, not evidence that normal `stop` settles combat. Do not repeat this path. Use startup `--setup` to avoid automatic settlement, and bound a safe target/player configuration before another live attempt.
 
 ## Integrated review: deliveries 1–5
 

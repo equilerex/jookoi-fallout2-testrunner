@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: [`agent work process, architecture and telemetry`](2026-12-19-agent-work-process-architecture-and-telemetry.md). Deliveries 1–5 are reviewed; delivery 6 is a bounded vanilla diagnostic of normal combat-stop behavior. It proves runner integration only. Resume Phase 4 after recording this result and reviewing the separate phase gates.
+Current focus: [`agent work process, architecture and telemetry`](2026-12-19-agent-work-process-architecture-and-telemetry.md). Deliveries 1–5 are reviewed; delivery 6 is blocked: setup attempts did not reach the normal stop path, and one ended in player death. Review a startup `--setup` method and safe encounter before retrying. Phase 4 remains paused.
 
 Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
 
@@ -64,7 +64,7 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 - [x] **3. Run guardrails:** bounded-loop controls audited and mapped. Total action and damage budgets are not enforced by the route loop; work contracts still declare them for live runs.
 - [x] **4. Build-aware outcomes:** fields and consumers audited. Guard tri-state and irreversible-risk support exist; probability, retryLimit, resourceDeltas and explicit action applicability are not operational. Keep unsupported odds/effects unknown.
 - [x] **5. Reusable workflow:** `.agents/skills/jookoi-infrastructure-plan-work/SKILL.md` holds portable plan-execution rules; `AGENTS.md` keeps runner-specific controls and points to the skill.
-- [ ] **6. Focused proof/resumption:** validate normal `stop` during one prepared vanilla combat under an external 120-second/10-HP budget; then review Phase 4 gates.
+- [ ] **6. Focused proof/resumption:** blocked. Two prepared-session attempts failed before the intended normal-stop assertion; second ended in player death. Next: offline-review startup `--setup` and safe encounter under an external 120-second/10-HP budget. Phase 4 remains paused.
 
 ## Other open work
 

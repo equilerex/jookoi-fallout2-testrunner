@@ -307,10 +307,12 @@ items:
       2026-12-19 integrated review of deliveries 1–5 passed with scoped gaps. Delivery 3 audit now also records f2.ts stop calling combat fight without turn/time/damage limits (eight idle turns only). Delivery 4 unsupported outcome odds/side effects remain unknown. Delivery 5 skill is validated and AGENTS points to it. Delivery 6 validation is declared in the plan: vanilla diagnostic, desert1.map, one Rat, normal stop; 120-second and 10-HP external limits; patched evidence only. No test run yet.
 
       Delivery 6 setup attempt 1 failed before combat: desert1 teleport returned ok but observation/digest stayed worldmap with no loaded map. No actor spawned; normal stop ended session. 64 startup self-checks passed with unrelated probe diagnostics. One targeted retry changes map to artemple.map, which has prior live-load evidence.
+
+      Delivery 6 remains blocked. Attempt 1: desert1 teleport returned ok but screen stayed worldmap and no map loaded; stopped without combat. Attempt 2: artemple loaded, but the live setup command auto-settled combat before normal stop; digest shows 15 attacks, combat-end, player Narg dead, Klint hostile at 39 HP. Session was stopped from main-menu. This is setup failure and not stop proof. No more live attempts until an offline-reviewed startup --setup method and safe encounter meet the 120s/10-HP budget.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T19:32:02Z
+    ts_touched: 2026-12-19T19:36:23Z
   n3rp:
     title: Add configurable AI telemetry feed
     status: backlog
