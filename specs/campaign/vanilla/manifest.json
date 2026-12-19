@@ -4,6 +4,10 @@
   "execution": "configured original game folder with repository-bundled CE engine; no copied game folder for normal runs",
   "status": "discovery",
   "continuousStart": "new-game",
+  "runModes": [
+    { "id": "full-campaign", "entry": "new-game", "spec": null, "status": "planning" },
+    { "id": "campaign-section", "entry": "earned-checkpoint", "requiresCompatibleSaveAndStateContract": true, "status": "planning" }
+  ],
   "endingGoal": "goal:terminal:encfite:map_exit_p_proc:endgame_slideshow",
   "goalPolicy": "Graph-listed goals are candidates, not required campaign objectives, until a route gate or design source establishes necessity.",
   "requiredGoals": [],
@@ -31,9 +35,11 @@
       "id": "temple-of-trials",
       "phase": 1,
       "order": 1,
-      "status": "needs-source-and-route-review",
-      "entry": "unmodified New Game",
-      "exit": "earned Temple completion and actual Arroyo arrival",
+      "status": "route-design-in-progress",
+      "entry": "fresh New Game; declared Stimpak survival aid only; no AP or state cheats",
+      "exit": "earned completion of the required Temple route, actual exit, and Arroyo arrival",
+      "scope": "one continuous substantial route spec across the required Temple areas; milestones are internal checkpoints, not separate tiny specs",
+      "milestones": ["entrance-and-foyer-encounter", "foyer-door-and-passage", "trapped-hallway", "sanctuary-barrier", "Cameron-final-trial", "actual-exit-and-Arroyo-arrival"],
       "spec": null
     },
     {

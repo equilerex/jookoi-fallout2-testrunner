@@ -18,11 +18,11 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 
 ## Current work card
 
-- Objective: make the Foyer smoke enter the room after combat, while clearly reporting declared survival aid.
-- Phase: Phase 4 vertical slice; current smoke spec is supporting evidence, not Temple-route acceptance.
-- Next: resolve the candidate interior tile from fresh observation, then make `run` start a fresh New Game in the existing game process. Current `run` stops and relaunches the process; the CE test-agent protocol has no in-process New Game command yet. Only then run one bounded Foyer spec.
-- Stop: require door-open proof, player tile inside the room, combat ended, and survival-aid counts in the report; stop on death/stall or an unreachable tile. Check HP after action completion so delayed trap damage is visible before continuing.
-- Runtime: one vanilla session, fresh game in the existing process; no teleport. Replenish Stimpak (PID 40) and use below 50% HP; no AP modification. Fight capped at 40 turns.
+- Objective: create one substantial continuous Temple route: New Game through the required areas/challenges and actual exit to Arroyo. Door/room actions are internal milestones, not standalone Temple acceptance chunks.
+- Phase: Phase 4 earned route; current Foyer door case is a diagnostic only, not a campaign section.
+- Next: derive the full required Temple path from the vanilla graph and route references, then encode it as one continuous section spec with actual area/goal transitions and declared survival aid. Keep the widget picker limited to validated/runnable specs.
+- Stop: one spec covers the required Temple route through the real exit into Arroyo, preserves AP, reports Stimpak aid and stops on a true stall/death. Only run after its gates and destination evidence are reviewable.
+- Runtime: none until the Temple spec is reviewable. Then one bounded vanilla run from New Game; check post-action HP for delayed trap damage.
 
 ## Graph provenance
 
@@ -48,6 +48,10 @@ The sibling work reports share the same New Game fingerprint `56a8ba5803d6` and 
 4. **Author one continuous playthrough spec.** Start at an actual unmodified New Game and carry earned state through the ending. Specs may be split into linked sections for authoring, but integration must not depend on patched state or a pre-existing save. Use the user's original game folder with the repository's configured/bundled CE engine.
 5. **Validate and tune once.** After spec review, make one bounded validation run using runner APIs and finite budgets. Record the first useful proof or blocker; adapt tooling/spec rather than manually constructing the rest of the walkthrough. Preserve the runner report and earned checkpoint only if useful.
 6. **Later transfer.** After the vanilla knowledge pack and continuous spec workflow have been reviewed and tuned, apply the new skill to Mutants Rising with its own mod graph and language paths. This is queued, not part of the current vanilla route.
+
+## Widget and section execution
+
+The campaign picker should offer the continuous New Game route and individual earned sections. A section becomes runnable only after a successful full/preceding run creates its compatible checkpoint and the section defines its incoming state contract. Until the full route and checkpoints exist, show the campaign map as planning-only; never add empty or guessed section specs to the runnable list.
 
 ## First reference-pack checkpoint
 

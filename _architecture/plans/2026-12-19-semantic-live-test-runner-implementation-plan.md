@@ -2,7 +2,9 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: repair the vanilla Foyer smoke spec so it crosses the opened doorway, then prove the movement and combat outcome. The earlier 5/5 report only proved door opening: delayed combat resumed afterward and killed the player, so it is not acceptance evidence. The run had normal AP. A declared Stimpak survival policy below 50% health is now supported; live behavior remains unverified. Do not use AP cheats. Then build the continuous Temple challenge-to-Arroyo opening from legal actions. The graph-mapping refactor cut the three Den slices from 1,547 to 126 actions; its arbitrary 40-action cap is removed. Schema 2 preserves independent cells, but the cached graph's evidence cap prevents certifying the expected karma bundle. Park further graph summarization and search-state optimization until after the runnable opening demo. Mutants Rising is deferred until the vanilla workflow is tuned. Phase 4 remains partial/paused.
+Current focus: build one substantial continuous Temple route spec from New Game through the required areas/challenges and actual exit into Arroyo. Do not divide Temple acceptance into door-only or room-only specs; the Foyer door is an internal milestone. The campaign map is planning-only; no Temple or campaign executable spec exists yet. The Foyer door diagnostic is excluded from the quest picker, and its old 5/5 result is invalid as final evidence: delayed combat resumed and killed the player. Keep Phase 4 partial; gameplay uses declared Stimpak aid only, with no AP or state cheats. The full-campaign option must include the Temple and later produce compatible milestone saves for section runs. Quest planner and Runner usage links are available from the widget and route map.
+
+Completed documentation detour: [one-off validation](../../AGENTS.md#choose-the-test) now distinguishes direct probes, tiny isolated specs and campaign runs, with profile checks before live actions.
 
 Completed side task: [Windows setup](../../README.md#setup) and [on-demand recording](../../USAGE.md#record-a-session). Verified MP4 capture and playback from a vanilla Temple Entrance session.
 
@@ -50,7 +52,7 @@ Default authoring is waypoint-first: specify semantic start/goal anchors and any
 
 | Gate | State | Remaining |
 |---|---|---|
-| 4A: inputs, exit, combat recovery, door | Partial | Initial spec stopped at the open doorway. Later combat resumed and killed the player after its PASS. Spec now walks to interior candidate tile 24508 and declares Stimpak aid; fresh observation, survival behavior, and clean vanilla comparison remain open. |
+| 4A: inputs, exit, combat recovery, door | Partial | Foyer door probe is diagnostic only; the delayed-combat death invalidates its apparent pass as route evidence. The Temple route must be one continuous substantial spec, not a door-only case. |
 | 4B: skill, inventory, timer, dialogue | Partial | Lockpick and loot diagnostics passed from patched states; timed-use protocol passed but its outcome did not, and a dialogue action proof is open. |
 | 4C: graph-composed executable spec | Not started | Depends on accepted 4A/4B verbs, build-aware outcomes, and profile graph evidence. |
 | 4D: continuous earned opening | Not started | Complete Temple challenges by player-legal actions; the starting equipment/progression gate makes a forced exit invalid. Reach Arroyo in one bounded New Game run after 4A–4C review. Declare/report Stimpak survival aid; no AP cheat or hidden state setup. |
@@ -71,7 +73,8 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 ## Other open work
 
 - **Level-up acceptance:** handler/policy and docs are implemented; successful spend, `ignore`, perk/random-seed, and readback proof remain open. The only found live attempt crashed in Mutants Rising setup (`op_has_trait: Trait out of range`) and produced no spec report; it is not a pass. See [level-up plan](2026-12-17-level-up.md). Queue vanilla proof for a route that actually needs it.
-- **Vanilla main-quest route map:** active plan above. Build a reusable reference pack, then author one continuous New Game-to-ending spec from earned state. Focused follow-ups may later use compatible earned checkpoints.
+- **Vanilla main-quest route map:** active plan above. The next playable delivery is the continuous New Game-to-Arroyo opening through the Temple challenges. Full New Game-to-ending acceptance follows; focused sections may use compatible earned checkpoints.
+- **Campaign execution modes:** keep one continuous New Game campaign run, including Temple, as the full option. Offer individual section runs only after a successful full/preceding run has produced a compatible earned checkpoint and the section has an explicit incoming-state contract. Manifest sections are planning entries until then; do not make empty-spec placeholders runnable.
 - **Campaign reference workflow:** `.agents/skills/jookoi-game-route-reference/SKILL.md` defines graph/design-note/source investigation and durable reference outputs. Apply first to vanilla; Mutants Rising follows only after reviewing one continuous vanilla example.
 - **Portable agent workflow:** [`docs/agent-workflow.md`](../../docs/agent-workflow.md) is the durable, game-independent guide for work cards, targeted reading, bounded live/desktop use and handoffs. `AGENTS.md`, README and relevant skills link to it.
 - **Gameplay survival aid:** route policy replenishes a configured consumable and uses it below a declared HP threshold during combat and after field actions; proof records use/refill counts. The Foyer example declares Stimpak PID 40 below 50%, no AP cheat. Live behavior and room entry are not yet verified.

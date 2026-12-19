@@ -1,4 +1,4 @@
-# Fallout 2 vanilla campaign map
+# Fallout 2 vanilla main quest route map
 
 Status: discovery. Graph paths are candidates; this map is not an executable walkthrough.
 
@@ -8,6 +8,34 @@ Status: discovery. Graph paths are candidates; this map is not an executable wal
 2. **Arroyo:** continue from the earned arrival; resolve route-relevant quests and determine the graph-supported departure. Optional town quests stay separate unless they affect readiness or a later gate.
 
 This is the continuous opening required by full-playthrough acceptance. Focused later sections may use an earned post-Arroyo checkpoint with an explicit state contract.
+
+The first Temple spec is one substantial continuous run, not a series of tiny door or room checks. It must start at New Game, cover the required Temple areas/challenges, pass the Foyer door as one milestone, complete the final trial, use the actual exit, and verify arrival in Arroyo. Keep optional rooms/loot out unless needed for the chosen build. The separate Foyer door diagnostic is only a target/action probe and is not route evidence.
+
+### Temple route skeleton (candidate)
+
+The first executable section should cover the mandatory path end to end:
+
+1. **Entrance / foyer:** reach the interior and pass the initial critter encounter; side rooms and loot stay optional unless needed for readiness.
+2. **Passage:** resolve the locked door by an available legal method, then traverse the trapped hallway. Detect delayed damage at turn/action boundaries; do not make disarming every trap mandatory.
+3. **Sanctuary:** open the explosive barrier by a graph-supported method and continue into the final trial area.
+4. **Final trial:** resolve Cameron by a build-feasible dialogue, theft, or combat path; recover any items moved during the trial.
+5. **Completion:** use the actual exit, confirm the earned Temple-complete state and Arroyo arrival, then save the opening checkpoint.
+
+These are milestones inside one route, not separate acceptance chunks. This is a route outline, not an action recipe. The [GameBanshee Temple reference](https://www.gamebanshee.com/fallout2/locations/templeoftrials.php) describes the mandatory trial and Cameron. The [GameFAQs walkthrough](https://gamefaqs.gamespot.com/pc/63576/fallout-2/faqs/16657) and [Gamer Walkthroughs](https://gamerwalkthroughs.com/fallout-2/temple-of-trials/) are background only. Bind each gate, alternative and outcome to the vanilla graph and runner observations before making it executable.
+
+## Run model
+
+- **Full campaign:** one continuous run from New Game, including the full Temple route; save earned milestones as it proceeds.
+- **Section run:** start from a compatible milestone produced by a successful full/preceding run and verify that section's incoming state contract.
+- **Current status:** the manifest has planned sections, but no executable Temple/full-campaign spec or earned checkpoints exist yet. The widget must not present them as runnable. Do not split the Temple acceptance route into door-only/room-only specs.
+
+## Working references
+
+- [Runner commands and spec steps](../../../USAGE.md)
+- [Scenario planning and proof rules](../../../SPEC-GUIDE.md)
+- [Central roadmap and current phase](../../../_architecture/plans/2026-12-19-semantic-live-test-runner-implementation-plan.md)
+- [Ordered campaign sections](manifest.json)
+- [Location quest catalog](quest-catalog.md) · [candidate blockages](blockage-map.md) · [indexed goals](graph-objective-index.md)
 
 ## Candidate campaign phases
 
