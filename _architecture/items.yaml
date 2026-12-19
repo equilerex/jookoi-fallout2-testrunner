@@ -313,10 +313,12 @@ items:
       Owner correction, 2026-12-19: vanilla Temple of Trials is mandatory for normal opening; starting equipment/wider progression are gated until challenge completion. Forcing/driving the blocked exit is an invalid failing route. Phase 4D must complete challenges with player-legal actions and use the actual exit when available. Combat-stop diagnostics used map jumps and did not interact with or test the Temple exit.
 
       2026-12-19: portable live-tool/desktop, source-reading and handoff rules moved to tracked docs/agent-workflow.md; linked from AGENTS.md, README and applicable skills. Campaign planning now consumes developer story/progression notes as hypotheses and graph goals as evidence.
+
+      2026-12-19: user clarified future games normally provide prose design docs only; skill now builds initial catalog/blocker map from docs, then refines with graph or targeted investigation. Current Fallout 2 task uses four supplied research docs; Mutants Rising design docs are a later transfer example, after a continuous vanilla example.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T19:54:07Z
+    ts_touched: 2026-12-19T20:10:14Z
   n3rp:
     title: Add configurable AI telemetry feed
     status: backlog
@@ -373,7 +375,9 @@ items:
       2026-12-19 checkpoint: corrected opening to Temple of Trials → Arroyo. Vanilla terminal search stopped after one expansion with no candidates because ending:endgame_slideshow:script:encfite:map_exit_p_proc has no producer in the slice; treat as graph coverage gap, not impossible gameplay. Added tracked vanilla map/manifest and shared-example ignore rule. Next inspect graph producer coverage and Arroyo ordering; no live run.
 
       Added user-provided main-story outline and XP/gear/companion curriculum as design input. Treat sequence, totals, thresholds and rewards as hypotheses; verify via graph and modder references. Avoid extended dependency-only full-route search when linkage is absent; proceed with bounded verified sections.
+
+      2026-12-19 checkpoint: added jookoi-game-route-reference skill. User supplied story, progression, quest-catalog and blockage notes are design/research inputs; catalog and blockage map saved as provisional, with graph objective index from reused vanilla cache. Scope now includes one continuous New Game-to-ending spec and one reviewed bounded run; Mutants Rising deferred until vanilla tuning.
     ts_created: 2026-12-19T19:43:07Z
     ts_started: 2026-12-19T19:43:07Z
     ts_done: null
-    ts_touched: 2026-12-19T19:54:07Z
+    ts_touched: 2026-12-19T20:10:13Z

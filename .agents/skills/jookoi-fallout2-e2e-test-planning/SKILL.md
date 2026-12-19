@@ -9,6 +9,10 @@ Plan campaign routes as actions over changing game state. Quest titles and scrip
 
 Follow the portable work/live-tool rules in [`docs/agent-workflow.md`](../../../docs/agent-workflow.md). Use developer design notes to identify goals, pacing and progression needs; treat claimed sequences, XP totals, thresholds and rewards as hypotheses until graph/source evidence supports them. If useful design context is missing, request it before extended trial-and-error route construction; if unavailable, continue with explicit uncertainty.
 
+Capture reusable planning/tooling lessons in [`docs/campaign-planning-notes.md`](../../../docs/campaign-planning-notes.md); keep route-specific facts in the active campaign map.
+
+Before a multi-area campaign spec, create or update its durable knowledge pack using [jookoi-game-route-reference](../jookoi-game-route-reference/SKILL.md). Design documents are the normal input; a graph or curated quest list may be absent. Build a provisional, source-linked inventory from prose when needed, then refine it with graph/source evidence.
+
 ## Read first
 
 1. Read `SPEC-GUIDE.md` for test types, field movement, world-map travel, combat, and action evidence.

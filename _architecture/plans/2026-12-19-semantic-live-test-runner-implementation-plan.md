@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: [`Vanilla Fallout 2 main-quest path and phased examples`](2026-12-19-vanilla-fallout-2-main-quest-path-and-phased-examples.md). Map the opening from New Game through Temple and Arroyo, then choose the next location from the vanilla graph. The agent-process plan's delivery 6 remains blocked; no live play until its setup and safety method is reviewed. Phase 4 remains partial/paused.
+Current focus: [`Vanilla Fallout 2 main-quest path and phased examples`](2026-12-19-vanilla-fallout-2-main-quest-path-and-phased-examples.md). Create the reusable route-reference skill and vanilla knowledge pack from the cached graph plus supplied story/progression notes, then author and review one continuous New Game-to-ending spec before a bounded validation run. Mutants Rising is deferred until the vanilla workflow is tuned. The agent-process plan's delivery 6 remains blocked; Phase 4 remains partial/paused.
 
 Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
 
@@ -69,7 +69,8 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 ## Other open work
 
 - **Level-up acceptance:** handler/policy and docs are implemented; successful spend, `ignore`, perk/random-seed, and readback proof remain open. The only found live attempt crashed in Mutants Rising setup (`op_has_trait: Trait out of range`) and produced no spec report; it is not a pass. See [level-up plan](2026-12-17-level-up.md). Queue vanilla proof for a route that actually needs it.
-- **Vanilla main-quest route map:** active plan above. Publish graph-derived Temple and Arroyo sections as reusable examples; full-playthrough tests must still earn that opening, while focused follow-ups may load its earned checkpoint.
+- **Vanilla main-quest route map:** active plan above. Build a reusable reference pack, then author one continuous New Game-to-ending spec from earned state. Focused follow-ups may later use compatible earned checkpoints.
+- **Campaign reference workflow:** `.agents/skills/jookoi-game-route-reference/SKILL.md` defines graph/design-note/source investigation and durable reference outputs. Apply first to vanilla; Mutants Rising follows only after reviewing one continuous vanilla example.
 - **Portable agent workflow:** [`docs/agent-workflow.md`](../../docs/agent-workflow.md) is the durable, game-independent guide for work cards, targeted reading, bounded live/desktop use and handoffs. `AGENTS.md`, README and relevant skills link to it.
 - **CE follow-up probes:** conditional on a specific scenario need, not a general compatibility campaign. See [retired runner plan](archived-plans/2026-12-16-in-game-test-runner.md) for historical candidates.
 

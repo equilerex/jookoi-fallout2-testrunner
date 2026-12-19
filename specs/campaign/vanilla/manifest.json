@@ -1,29 +1,86 @@
 {
   "version": 1,
   "profile": "vanilla",
+  "execution": "configured original game folder with repository-bundled CE engine; no copied game folder for normal runs",
   "status": "discovery",
   "continuousStart": "new-game",
   "endingGoal": "goal:terminal:encfite:map_exit_p_proc:endgame_slideshow",
+  "referenceFiles": [
+    "quest-catalog.md",
+    "blockage-map.md",
+    "graph-objective-index.md",
+    "main-quest-map.md"
+  ],
   "sections": [
     {
       "id": "temple-of-trials",
+      "phase": 1,
       "order": 1,
-      "status": "planned",
+      "status": "needs-source-and-route-review",
       "entry": "unmodified New Game",
       "exit": "earned Temple completion and actual Arroyo arrival",
       "spec": null
     },
     {
       "id": "arroyo-opening",
+      "phase": 1,
       "order": 2,
-      "status": "blocked-on-graph-discovery",
+      "status": "partial-graph-evidence",
       "entry": "earned Arroyo arrival from Temple section",
-      "exit": "graph-supported departure state",
+      "goals": [
+        "goal:quest:1500-100-9",
+        "goal:quest:1500-110-183",
+        "goal:quest:1500-120-191"
+      ],
+      "exit": "route-relevant town outcomes and graph-supported departure",
+      "spec": null
+    },
+    {
+      "id": "klamath-den-leads",
+      "phase": 2,
+      "order": 3,
+      "status": "design-hypothesis",
+      "entry": "earned departure from Arroyo",
+      "goals": ["goal:quest:1501-200-100"],
+      "exit": "graph-supported Vault City access or next major gate",
+      "spec": null
+    },
+    {
+      "id": "vault-city-gecko-geck",
+      "phase": 3,
+      "order": 4,
+      "status": "design-hypothesis",
+      "entry": "earned early-game state",
+      "goals": [
+        "goal:quest:1504-503-82",
+        "goal:quest:1511-1200-487",
+        "goal:quest:1500-130-480"
+      ],
+      "exit": "GECK returned to Arroyo",
+      "spec": null
+    },
+    {
+      "id": "san-francisco-navarro-access",
+      "phase": 4,
+      "order": 5,
+      "status": "design-hypothesis",
+      "entry": "GECK-return state and resulting world state",
+      "exit": "earned tanker/Enclave access state",
+      "spec": null
+    },
+    {
+      "id": "enclave-finale",
+      "phase": 5,
+      "order": 6,
+      "status": "graph-terminal-projection-gap",
+      "entry": "earned Enclave access state",
+      "exit": "actual ending transition",
       "spec": null
     }
   ],
   "openGraphGaps": [
-    "Terminal ending fact has no producer in current search slice.",
-    "Arroyo quest ordering and departure transition are not yet established."
+    "Terminal producer exists in objective index, but search slice has no map_exit_p_proc action; inspect/fix adapter projection.",
+    "Arroyo quest ordering and the departure transition are not established.",
+    "Later phase order comes from supplied design notes and requires graph/source validation."
   ]
 }

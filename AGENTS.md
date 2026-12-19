@@ -8,6 +8,8 @@ For multi-deliverable infrastructure plans, follow `.agents/skills/jookoi-infras
 
 Portable work-card, targeted-reading, live-tool, evidence and handoff rules: [`docs/agent-workflow.md`](docs/agent-workflow.md). Skills should link to this shared guide instead of copying generic rules.
 
+For route-planning frictions, useful evidence and future route-family candidates, update [`docs/campaign-planning-notes.md`](docs/campaign-planning-notes.md). Keep this concise; route facts belong in the campaign map.
+
 ## Required preflight for agents
 
 Before controlling the game, read `USAGE.md`, `docs/live-control.md`, and the applicable repository skill in `.agents/skills/`. These are required references for runner commands, movement, setup, and scenario limits. Use the programmatic runner first; do not guess at controls or use screenshots as a substitute for its APIs.
@@ -26,6 +28,7 @@ Available game controls include `node tools/f2.ts observe` (structured map, near
 - Skills in this repository:
   - `.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md` — live probes and reproductions.
   - `.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md` — campaign route planning.
+- `.agents/skills/jookoi-game-route-reference/SKILL.md` — durable route knowledge packs from graphs, design notes and targeted investigation.
   - `.agents/skills/jookoi-fallout2-modder/SKILL.md` — SSL, prototypes, scripts, engine behavior and mod data.
 
 ## Development roadmap
