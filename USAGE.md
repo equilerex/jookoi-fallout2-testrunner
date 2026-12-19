@@ -470,7 +470,7 @@ await ctx.step('prepare isolated encounter', async ({ fixture }) => {
 });
 ```
 
-Programmatic `player.equip`, `player.useItem`, and `player.throwItem` require `inventory_equip` / `inventory_use` commands in the CE test-agent build. `announce` also requires the engine-side test-agent addition. Those protocol additions belong to the sibling CE fork and must be built before these calls can run live. Keyboard verbs (`takeAll`, `openTown`, `switchHand`, `switchAttackMode`) need no new engine protocol.
+`player.equip` and untargeted `player.useItem` use the CE test-agent's `inventory_equip` / `inventory_use` commands. They resolve a carried item by PID and are field-only; targeted use and throwing remain unsupported. `announce` still needs its engine-side test-agent addition. Keyboard verbs (`takeAll`, `openTown`, `switchHand`, `switchAttackMode`) need no new engine protocol.
 
 ## Runner log
 
