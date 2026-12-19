@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: [`agent work process, architecture and telemetry`](2026-12-19-agent-work-process-architecture-and-telemetry.md). Deliveries 1–2 are complete; delivery 3 is a gap audit of existing run guards, not a new guardrail implementation by default. Resume Phase 4 only after the process plan's review gates pass.
+Current focus: [`agent work process, architecture and telemetry`](2026-12-19-agent-work-process-architecture-and-telemetry.md). Deliveries 1–3 are complete; delivery 4 is the next outcome-model gap audit. Resume Phase 4 only after the process plan's review gates pass.
 
 Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
 
@@ -61,8 +61,8 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 
 - [x] **1. Navigation contract:** session rules, architecture map, targeted code index.
 - [x] **2. Agent telemetry:** bounded filtered `listen`; viewer and durable log policies stay independent.
-- [ ] **3. Run guardrails:** next is an audit/reuse pass over existing bounded loop controls; implement only verified gaps.
-- [ ] **4. Build-aware outcomes:** audit existing outcome/probability/risk support, then fill missing build-specific behavior.
+- [x] **3. Run guardrails:** bounded-loop controls audited and mapped. Total action and damage budgets are not enforced by the route loop; work contracts still declare them for live runs.
+- [ ] **4. Build-aware outcomes:** next; audit existing outcome/probability/risk support, then fill missing build-specific behavior.
 - [ ] **5. Reusable workflow:** extract generic infrastructure-plan guidance; leave runner-specific rules in `AGENTS.md`.
 - [ ] **6. Focused proof/resumption:** one named runtime question, then resume Phase 4 after review.
 

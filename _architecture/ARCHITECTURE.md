@@ -43,5 +43,5 @@ Search these anchors first; inspect only the function and its relevant dependenc
 - Start from the active Paper Trail item and plan. Keep objective, phase, next action, and stop condition visible.
 - Use symbol/identifier searches and targeted code slices; do not reread unchanged files without a reason.
 - Live runs require one research or validation question, evidence, a decision, provenance, and finite budgets. Details and phase gates: `_architecture/plans/2026-12-19-agent-work-process-architecture-and-telemetry.md`.
-- Preserve the full live viewer. Durable logs default to meaningful events; `--verbose yes` retains the full stream. The configurable agent feed is planned separately.
+- Preserve the full live viewer. Durable logs default to meaningful events; `--verbose yes` retains the full stream. The configurable agent feed projects selected fields and event types while the live viewer remains full.
 - Keep this map concise. Update ownership and anchors when code boundaries change.
