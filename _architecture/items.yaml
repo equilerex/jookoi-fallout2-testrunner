@@ -296,10 +296,12 @@ items:
       2026-12-19: Process plan delivery 1 complete: AGENTS.md temporary work contract plus architecture runtime/ownership/query map. Anchors checked with targeted rg; no game run or tests. Next gate: user review, then agent-feed design/implementation.
 
       2026-12-19: Starting process-plan delivery 2. Implementing a bounded `f2.ts listen` feed projected from in-memory telemetry; live viewer and durable file filters remain independent. No game run.
+
+      2026-12-19: The short roadmap is plans/2026-12-19-semantic-live-test-runner-implementation-plan.md; corrected its stale status to show the process plan active and Phase 4 paused. Agent feed pages are bounded at 500 and stop after session end.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T18:53:52Z
+    ts_touched: 2026-12-19T18:58:20Z
   n3rp:
     title: Add configurable AI telemetry feed
     status: backlog

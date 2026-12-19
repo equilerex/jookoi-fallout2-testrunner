@@ -36,7 +36,7 @@ Search these anchors first; inspect only the function and its relevant dependenc
 | How are graph snapshots selected or rebuilt? | `tools/route/graph-cache.ts`: `resolveProfileGraph`; builder path above |
 | How are graph nodes and outcomes normalized and searched? | `tools/route/adapter.ts`: `adaptGraph`; `objectives.ts`: `indexObjectives`; `search.ts`: `searchRoutes`; `paths.ts`: `walkProcedurePaths` |
 | Why is an event present in a saved log? | `tools/telemetry-policy.ts`: `isMeaningfulMessage`, `DurableRecordPolicy`; `tools/f2.ts`: message recording and viewer feed |
-| How do I select compact live telemetry? | `tools/agent-feed.ts`: `parseAgentFeedList`, `projectAgentFeedPage`; `tools/f2.ts`: `listenAgentFeed`, `/agent-feed` |
+| How do I select compact live telemetry? | `tools/agent-feed.ts`: `createAgentFeedPage`, `parseAgentFeedList`, `projectAgentFeedPage`; `tools/f2.ts`: `listenAgentFeed`, `/agent-feed` |
 
 ## Working rules
 

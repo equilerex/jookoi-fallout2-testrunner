@@ -4,6 +4,8 @@ import { DurableRecordPolicy } from './telemetry-policy.ts';
 import {
   defaultAgentFeedFields,
   defaultAgentFeedTypes,
+  createAgentFeedPage,
+  maxAgentFeedBatchSize,
   parseAgentFeedList,
   projectAgentFeedPage,
 } from './agent-feed.ts';
@@ -26,7 +28,9 @@ test('one live record source supports full viewing, filtered persistence and a c
   const viewer = serialized.map((line) => JSON.parse(line));
   const durable = new DurableRecordPolicy(false);
   const persisted = records.filter((entry) => durable.shouldPersist(entry));
-  const agent = projectAgentFeedPage(serialized, defaultAgentFeedTypes, defaultAgentFeedFields);
+  const page = createAgentFeedPage(serialized, 'start');
+  assert.equal(page.status, 200);
+  const agent = page.body.entries;
 
   assert.equal(viewer.length, records.length);
   assert.equal(viewer.some((entry) => entry.received?.name === 'music'), true);
@@ -59,4 +63,26 @@ test('explicit selectors opt into noisy events and individual sent commands', ()
 test('feed option parsing rejects malformed selectors and paths', () => {
   assert.throws(() => parseAgentFeedList('event:bad name', defaultAgentFeedTypes, 'type'), /invalid agent feed type list/);
   assert.throws(() => parseAgentFeedList('player..tile', defaultAgentFeedFields, 'field'), /invalid agent feed field list/);
+});
+
+test('feed cursor defaults to now and pages large replays without dropping records', () => {
+  const tail = createAgentFeedPage(serialized, 'now');
+  assert.equal(tail.status, 200);
+  assert.deepEqual(tail.body, { cursor: records.length, more: false, ended: false, entries: [] });
+
+  const many = Array.from({ length: maxAgentFeedBatchSize + 1 }, (_, index) => JSON.stringify({
+    time: `t${index}`, received: { type: 'dialog', reply: `reply-${index}` },
+  }));
+  const first = createAgentFeedPage(many, 'start', 'dialog', 'reply');
+  assert.equal(first.status, 200);
+  assert.equal(first.body.entries.length, maxAgentFeedBatchSize);
+  assert.equal(first.body.more, true);
+  const second = createAgentFeedPage(many, String(first.body.cursor), 'dialog', 'reply');
+  assert.equal(second.status, 200);
+  assert.equal(second.body.more, false);
+  assert.deepEqual(second.body.entries, [{ time: 't500', type: 'dialog', reply: 'reply-500' }]);
+  assert.deepEqual(createAgentFeedPage(many, 'bad', 'dialog', 'reply'), { status: 400, body: { error: 'invalid feed cursor' } });
+  const ended = createAgentFeedPage(serialized, 'start', undefined, undefined, true);
+  assert.equal(ended.status, 200);
+  assert.equal(ended.body.ended, true);
 });

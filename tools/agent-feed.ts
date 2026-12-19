@@ -9,6 +9,8 @@ export const defaultAgentFeedFields = [
 ];
 
 export type AgentFeedFrame = { time?: string; type: string; [field: string]: unknown };
+export type AgentFeedPage = { status: 200; body: { cursor: number; more: boolean; ended: boolean; entries: AgentFeedFrame[] } } | { status: 400; body: { error: string } };
+export const maxAgentFeedBatchSize = 500;
 
 const issuePattern = /error|fatal|exception|can't find|cannot|could not|unable|invalid/i;
 const objectValue = (value: unknown): Record<string, unknown> =>
@@ -88,8 +90,23 @@ export function projectAgentFeedPage(lines: string[], selectors: string[], field
     try {
       frames.push(...projectAgentFeedEntry(JSON.parse(line), selectors, fields));
     } catch {
-      // The durable policy records malformed input separately; a live feed skips malformed records.
+      // Skip malformed records rather than breaking the listener.
     }
   }
   return frames;
+}
+
+export function createAgentFeedPage(lines: string[], cursorParam: string, typeParam?: string, fieldParam?: string, ended = false): AgentFeedPage {
+  const cursor = cursorParam === 'now' ? lines.length : cursorParam === 'start' ? 0 : Number(cursorParam);
+  if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > lines.length) {
+    return { status: 400, body: { error: 'invalid feed cursor' } };
+  }
+  try {
+    const types = parseAgentFeedList(typeParam, defaultAgentFeedTypes, 'type');
+    const fields = parseAgentFeedList(fieldParam, defaultAgentFeedFields, 'field');
+    const next = Math.min(lines.length, cursor + maxAgentFeedBatchSize);
+    return { status: 200, body: { cursor: next, more: next < lines.length, ended, entries: projectAgentFeedPage(lines.slice(cursor, next), types, fields) } };
+  } catch (error) {
+    return { status: 400, body: { error: (error as Error).message } };
+  }
 }

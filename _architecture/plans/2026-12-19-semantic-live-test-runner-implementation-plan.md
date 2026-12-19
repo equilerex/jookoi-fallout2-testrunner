@@ -1,6 +1,8 @@
 # Semantic live test runner roadmap
 
-Date: 2026-12-19. Status: Phases 2 and 3 accepted after review; Phase 4A is active. Continuous route verification is pending.
+Date: 2026-12-19. Status: Phases 1–3 accepted; Phase 4 is paused pending the process-tooling plan. The Phase 4B timed-use probe is diagnostic only; no delayed blast or barrier effect is proven.
+
+Current focus: [`agent work process, architecture and telemetry`](2026-12-19-agent-work-process-architecture-and-telemetry.md), delivery 2 (filtered live agent feed). Delivery 1 (session contract and navigation map) is complete. Resume Phase 4 only after the process plan's review gates pass.
 
 Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. All phases are approved with review between phases.
 

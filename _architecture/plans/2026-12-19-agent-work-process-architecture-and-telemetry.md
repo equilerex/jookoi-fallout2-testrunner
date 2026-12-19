@@ -8,6 +8,13 @@ Repeated scope drift has spent time on live play and route specs when the task w
 
 This plan is the prerequisite to further Phase 4 live work. Do not start new gameplay specs or runs until the plan is reviewed and its run contract is implemented.
 
+## Current work card
+
+- Objective: provide a compact, configurable AI feed without changing viewer or durable-log behavior.
+- Phase: delivery 2, agent telemetry feed.
+- Next: commit bounded cursor paging, then run focused projection/cursor fixtures and CLI help; update the delivery state.
+- Stop: focused fixtures pass and output policies are documented; no live game needed.
+
 ## Design
 
 ### Work contract

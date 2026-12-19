@@ -20,7 +20,7 @@ import { crawl, defaultVerbs, verbs } from './crawl.ts';
 import { sweep } from './sweep.ts';
 import { GameDriver } from './driver.ts';
 import { DurableRecordPolicy, isMeaningfulMessage } from './telemetry-policy.ts';
-import { defaultAgentFeedFields, defaultAgentFeedTypes, parseAgentFeedList, projectAgentFeedPage } from './agent-feed.ts';
+import { createAgentFeedPage, defaultAgentFeedFields, defaultAgentFeedTypes, parseAgentFeedList } from './agent-feed.ts';
 import { settleCombatBeforeStop } from './combat-stop.ts';
 
 const help = `node tools/f2.ts <command>
@@ -782,20 +782,18 @@ async function serve(request: Request) {
         }
         outgoing.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(text);
       } else if (url.pathname === '/agent-feed') {
-        const cursorParam = url.searchParams.get('cursor') ?? 'now';
-        const cursor = cursorParam === 'now' ? liveEntries.length : cursorParam === 'start' ? 0 : Number(cursorParam);
-        if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > liveEntries.length) {
-          outgoing.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'invalid feed cursor' }));
+        if (sessionFolder !== runDir) {
+          outgoing.writeHead(410, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'agent feed is live-only; select the active session' }));
           return;
         }
-        try {
-          const types = parseAgentFeedList(url.searchParams.get('types') ?? undefined, defaultAgentFeedTypes, 'type');
-          const fields = parseAgentFeedList(url.searchParams.get('fields') ?? undefined, defaultAgentFeedFields, 'field');
-          const entries = projectAgentFeedPage(liveEntries.slice(cursor), types, fields);
-          outgoing.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ cursor: liveEntries.length, entries }));
-        } catch (error) {
-          outgoing.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: (error as Error).message }));
-        }
+        const page = createAgentFeedPage(
+          liveEntries,
+          url.searchParams.get('cursor') ?? 'now',
+          url.searchParams.get('types') ?? undefined,
+          url.searchParams.get('fields') ?? undefined,
+          Boolean(ended),
+        );
+        outgoing.writeHead(page.status, { 'content-type': 'application/json' }).end(JSON.stringify(page.body));
       } else if (url.pathname === '/record') {
         const file = path.join(sessionFolder, 'session.jsonl');
         const from = Math.max(0, Number(url.searchParams.get('from') ?? 0));
@@ -1150,17 +1148,18 @@ async function listenAgentFeed(request: Request) {
     url.searchParams.set('cursor', cursor);
     url.searchParams.set('types', types.join(','));
     url.searchParams.set('fields', fields.join(','));
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new Error(body.error ?? `agent feed endpoint returned ${response.status}`);
     }
-    const page = await response.json() as { cursor: number; entries: unknown[] };
+    const page = await response.json() as { cursor: number; more: boolean; ended: boolean; entries: unknown[] };
     for (const entry of page.entries) console.log(JSON.stringify(entry));
     cursor = String(page.cursor);
+    if (page.ended) break;
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
-    await sleep(Math.min(pollMs, remaining));
+    if (!page.more) await sleep(Math.min(pollMs, remaining));
   } while (Date.now() < deadline);
 }
 
