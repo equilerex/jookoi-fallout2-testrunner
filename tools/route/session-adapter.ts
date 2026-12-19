@@ -1,7 +1,7 @@
 // Named-session adapter: routes protocol commands through the existing f2 runner endpoint.
 import fs from 'node:fs';
 import path from 'node:path';
-import { TcpCeSession, type CeTransportSocket } from './ce-control.ts';
+import { resolveLiveActionTarget, TcpCeSession, type CeTransportSocket } from './ce-control.ts';
 import { isMeaningfulMessage } from '../telemetry-policy.ts';
 
 export interface RunnerSessionDescriptor {
@@ -124,7 +124,7 @@ export interface AttachedRunnerSession {
   readonly takenOver: boolean;
   session: TcpCeSession;
   inspect(): Promise<{ status: any; observation: any; actions: any }>;
-  clickTarget(selector: string, observation?: any): Promise<any>;
+  clickTarget(selector: string, inspection?: { observation: any; actions: any }): Promise<any>;
   detach(): void;
   readRecordsSince(offset?: number): { nextOffset: number; records: any[] };
 }
@@ -191,22 +191,39 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
     const actions = await session.listActions(200);
     return { status, observation: answer.result, actions };
   };
-  const clickTarget = async (selector: string, knownObservation?: any) => {
-    const observation = knownObservation ?? (await inspect()).observation;
-    const candidates = (observation.objects ?? []).filter((object: any) =>
-      String(object.name ?? '').toLowerCase() === selector.toLowerCase() ||
-      String(object.to ?? '').toLowerCase() === selector.toLowerCase() ||
-      String(object.kind ?? '').toLowerCase() === selector.toLowerCase() ||
-      `tile:${object.tile}`.toLowerCase() === selector.toLowerCase());
-    if (candidates.length !== 1) throw new Error(candidates.length ? `target "${selector}" is ambiguous (${candidates.length} live objects)` : `target "${selector}" not found in fresh observation`);
-    const target = candidates[0];
-    if (!Array.isArray(target.at) || target.at.length < 2) throw new Error(`target "${selector}" at tile ${target.tile} has no current screen point`);
+  const clickTarget = async (selector: string, knownInspection?: { observation: any; actions: any }) => {
+    const inspection = knownInspection ?? await inspect();
+    const resolved = resolveLiveActionTarget({ targetSelector: selector }, inspection.actions);
+    let target = resolved.target;
+    let observedTarget: any;
+    if (!target) {
+      if (inspection.actions.targetsComplete !== true) {
+        throw new Error(`target "${selector}" cannot be safely resolved from an incomplete live target list (${inspection.actions.targets?.length ?? 0}/${inspection.actions.targetCount ?? 'unknown'}; limit ${inspection.actions.targetLimit ?? 'unknown'}); use id:N from a current complete inspection`);
+      }
+      const lowered = selector.toLowerCase();
+      const observed = (inspection.observation.objects ?? []).filter((object: any) =>
+        String(object.name ?? '').toLowerCase() === lowered ||
+        String(object.to ?? '').toLowerCase() === lowered ||
+        String(object.kind ?? '').toLowerCase() === lowered ||
+        `tile:${object.tile}` === lowered);
+      if (observed.length !== 1) throw new Error(observed.length > 1
+        ? `target "${selector}" is ambiguous (${observed.length} nearby objects)`
+        : resolved.reason ?? `target "${selector}" could not be resolved`);
+      const matches = inspection.actions.targets.filter((item: any) => item.tile === observed[0].tile && item.kind === observed[0].kind);
+      if (matches.length !== 1) throw new Error(matches.length > 1
+        ? `observed target "${selector}" at tile ${observed[0].tile} maps to ${matches.length} live identities; target is ambiguous`
+        : `observed target "${selector}" at tile ${observed[0].tile} is absent from the live target list`);
+      target = matches[0];
+      observedTarget = observed[0];
+    }
+    const point = target.at ?? observedTarget?.at;
+    if (!Array.isArray(point) || point.length < 2) throw new Error(`target "${selector}" (id=${target.id}, tile=${target.tile}) has no current screen point`);
     const response = await fetch(`http://127.0.0.1:${descriptor.port}/`, {
       method: 'POST',
       headers: { 'x-f2-token': descriptor.token, 'content-type': 'application/json' },
       body: JSON.stringify({
         command: 'click',
-        arguments: target.at.map(String),
+        arguments: point.map(String),
         options: { client: String(process.pid) },
       }),
       signal: AbortSignal.timeout(35000),
@@ -219,7 +236,7 @@ export async function attachRunnerSession(options: AttachSessionOptions): Promis
     }
     if (!answer.ok) throw new Error(answer.error ?? 'named session click failed');
     return {
-      target: { name: target.name, to: target.to, kind: target.kind, tile: target.tile },
+      target: { id: target.id, pid: target.pid, sid: target.sid, name: target.name, kind: target.kind, tile: target.tile },
       result: answer.result,
       feed: (answer.feed ?? []).filter(isUsefulTelemetryMessage),
     };

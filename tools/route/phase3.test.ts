@@ -32,8 +32,14 @@ test('live target resolution refuses duplicate identities and reports truncated 
   };
   assert.match(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, live).reason ?? '', /matches 2 live targets/);
   assert.match(resolveLiveActionTarget({ targetSelector: 'Guard' }, live).reason ?? '', /matches 2 live targets/);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'id:11' }, live).target?.id, 11);
+  assert.match(resolveLiveActionTarget({ targetSelector: 'pid:16777235' }, live).reason ?? '', /matches 2 live targets/);
+  assert.match(resolveLiveActionTarget({ targetSelector: 'sid:10' }, live).reason ?? '', /matches 2 live targets/);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'script-index:10' }, { ...live, targets: [live.targets[0]] }).target?.id, 11);
   const partial = { ...live, targets: [live.targets[0]], targetsComplete: false, targetCount: 70, targetLimit: 64 };
   assert.match(resolveLiveActionTarget({ targetSelector: 'script-index:11', scriptListIndex: 11 }, partial).reason ?? '', /partial live list \(1\/70; limit 64\)/);
+  assert.match(resolveLiveActionTarget({ targetSelector: 'sid:10' }, partial).reason ?? '', /uniqueness cannot be confirmed/);
+  assert.equal(resolveLiveActionTarget({ targetSelector: 'id:11' }, partial).target?.id, 11);
   assert.equal(resolveLiveActionTarget({ targetSelector: 'script-index:10', scriptListIndex: 10 }, { ...live, targets: [live.targets[0]] }).target?.pid, 16777235);
 });
 

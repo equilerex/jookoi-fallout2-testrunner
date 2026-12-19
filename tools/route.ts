@@ -538,7 +538,7 @@ export async function cmdAct(args: string[]): Promise<void> {
   const verb = getOption(args, '--verb');
   const targetSelector = getOption(args, '--target');
   const profile = getOption(args, '--profile');
-  if (!sessionId || !workDir || !verb) throw new Error('usage: node tools/route.ts act --session <id> --verb <verb> --work <work-dir> [--profile <name>] [--target <live name|tile:N>] [--option N|--code N]');
+  if (!sessionId || !workDir || !verb) throw new Error('usage: node tools/route.ts act --session <id> --verb <verb> --work <work-dir> [--profile <name>] [--target <name|tile:N|id:N|pid:N|sid:N>] [--option N|--code N]');
   if (targetSelector && (getOption(args, '--option') || getOption(args, '--code'))) throw new Error('target actions do not accept --option or --code');
   if (getOption(args, '--option') && getOption(args, '--code')) throw new Error('choose either --option or --code');
   const option = getOption(args, '--option');
@@ -561,7 +561,7 @@ export async function cmdAct(args: string[]): Promise<void> {
     if (!initialWorld.actions.ok) throw new Error(`cannot inspect named session before action (screen=${initialWorld.actions.screen})`);
     revisionBefore = initialWorld.actions.revision;
     if (targetSelector) {
-      actionResult = await attached.clickTarget(targetSelector, initialWorld.observation);
+      actionResult = await attached.clickTarget(targetSelector, initialWorld);
     } else if (verb === 'dialog_option') {
       dialogueActionToken = `route-act-${process.pid}-${Date.now()}-${randomUUID().slice(0, 8)}`;
       const binding = bindLiveDialogueAction(Number(option), initialWorld.actions, dialogueActionToken);

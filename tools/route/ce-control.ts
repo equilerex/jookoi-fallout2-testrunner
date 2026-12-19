@@ -207,17 +207,28 @@ export function resolveLiveActionTarget(
     : live.targetsComplete === undefined
       ? 'live target-list completeness was not reported; absence is inconclusive'
       : `target not found on active map "${live.map ?? 'unknown'}"`;
-  if (action.scriptListIndex !== undefined) {
-    const matches = live.targets.filter((target) => target.sid === action.scriptListIndex);
-    if (matches.length > 1) return { reason: `script index ${action.scriptListIndex} matches ${matches.length} live targets; target identity is ambiguous` };
-    if (matches.length === 1) return { target: matches[0] };
-    return { reason: `${describeMissing()} (script index ${action.scriptListIndex})` };
-  }
   const selector = action.targetSelector.toLowerCase();
-  const matches = live.targets.filter((target) => target.name.toLowerCase() === selector || `tile:${target.tile}` === selector);
+  const typed = /^(id|object|pid|prototype|sid|script-index):(\d+)$/i.exec(selector);
+  const field = typed?.[1] === 'id' || typed?.[1] === 'object' ? 'id'
+    : typed?.[1] === 'pid' || typed?.[1] === 'prototype' ? 'pid' : typed ? 'sid' : undefined;
+  const value = typed ? Number(typed[2]) : undefined;
+  let matches = live.targets.filter((target) => {
+    if (field === 'id') return target.id === value;
+    if (field === 'pid') return target.pid === value;
+    if (field === 'sid') return target.sid === value;
+    return target.name.toLowerCase() === selector || `tile:${target.tile}` === selector;
+  });
+  if (action.scriptListIndex !== undefined) matches = matches.filter((target) => target.sid === action.scriptListIndex);
+  const label = field === 'id' ? `object ID ${value}` : field === 'pid' ? `prototype PID ${value}`
+    : field === 'sid' ? `script index ${value}` : `target selector "${action.targetSelector}"`;
   if (matches.length > 1) return { reason: `target selector "${action.targetSelector}" matches ${matches.length} live targets; target identity is ambiguous` };
-  if (matches.length === 1) return { target: matches[0] };
-  return { reason: `${describeMissing()} (selector "${action.targetSelector}")` };
+  if (matches.length === 1) {
+    if (field !== 'id' && live.targetsComplete !== true) {
+      return { reason: `${label} matches one listed target, but enumeration is incomplete (${live.targets.length}/${live.targetCount ?? 'unknown'}; limit ${live.targetLimit ?? 'unknown'}); uniqueness cannot be confirmed` };
+    }
+    return { target: matches[0] };
+  }
+  return { reason: `${describeMissing()} (${label}${action.scriptListIndex !== undefined ? ` within script index ${action.scriptListIndex}` : ''})` };
 }
 
 export interface LiveDialogueActionPayload {
