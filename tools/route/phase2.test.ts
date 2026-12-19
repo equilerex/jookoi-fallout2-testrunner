@@ -73,6 +73,30 @@ test('operator dialogue action binds the current menu identity and refuses ambig
   }, 'token-4').reason ?? '', /not dispatchable/);
 });
 
+test('dialogue index keeps every sibling handler path to its effect', () => {
+  const adapted = adaptGraph({
+    project: 'sibling-dialog-options',
+    engine: 'ce',
+    nodes: [
+      {
+        id: 'script:dialog', kind: 'script', label: 'dialog',
+        props: { procedures: {
+          talk_p_proc: { options: [{ to: 'Node001', msg: 1 }] },
+          Node001: { options: [{ to: 'NodeLeft', msg: 2 }, { to: 'NodeRight', msg: 3 }] },
+          NodeLeft: { effects: [{ do: 'set_global_var', args: ['1', '1'] }] },
+          NodeRight: { effects: [{ do: 'set_global_var', args: ['1', '2'] }] },
+        } },
+      },
+      { id: 'variable:1', kind: 'variable', label: 'GVAR_TEST', props: { number: 1, initial: 0 } },
+    ],
+    edges: [],
+  }, { graphPath: 'sibling-options.json' });
+  const action = adapted.index.actions.find((entry) => entry.id === 'act:script:dialog:talk_p_proc');
+  assert.ok(action);
+  assert.ok(action.outcomes.some((outcome) => outcome.dialogueChoices?.some((choice) => choice.handler === 'NodeRight')
+    && outcome.changes.some((change) => change.factKey === 'global:1' && change.value === 2)));
+});
+
 function withTempDir(fn: (dir: string) => void): void {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-route-p2-'));
   try {
