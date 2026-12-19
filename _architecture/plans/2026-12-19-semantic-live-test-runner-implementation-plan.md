@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: [`agent work process, architecture and telemetry`](2026-12-19-agent-work-process-architecture-and-telemetry.md). Deliveries 1–5 are reviewed; delivery 6 is blocked: setup attempts did not reach the normal stop path, and one ended in player death. Review a startup `--setup` method and safe encounter before retrying. Phase 4 remains paused.
+Current focus: [`Vanilla Fallout 2 main-quest path and phased examples`](2026-12-19-vanilla-fallout-2-main-quest-path-and-phased-examples.md). Map the opening from New Game through Temple and Arroyo, then choose the next location from the vanilla graph. The agent-process plan's delivery 6 remains blocked; no live play until its setup and safety method is reviewed. Phase 4 remains partial/paused.
 
 Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
 
@@ -69,6 +69,7 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 ## Other open work
 
 - **Level-up acceptance:** handler/policy and docs are implemented; successful spend, `ignore`, perk/random-seed, and readback proof remain open. The only found live attempt crashed in Mutants Rising setup (`op_has_trait: Trait out of range`) and produced no spec report; it is not a pass. See [level-up plan](2026-12-17-level-up.md). Queue vanilla proof for a route that actually needs it.
+- **Vanilla main-quest route map:** active plan above. Publish graph-derived Temple and Arroyo sections as reusable examples; full-playthrough tests must still earn that opening, while focused follow-ups may load its earned checkpoint.
 - **CE follow-up probes:** conditional on a specific scenario need, not a general compatibility campaign. See [retired runner plan](archived-plans/2026-12-16-in-game-test-runner.md) for historical candidates.
 
 ## Rules shared by every phase

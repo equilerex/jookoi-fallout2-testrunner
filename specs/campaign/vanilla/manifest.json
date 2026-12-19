@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "profile": "vanilla",
+  "status": "discovery",
+  "continuousStart": "new-game",
+  "endingGoal": "goal:terminal:encfite:map_exit_p_proc:endgame_slideshow",
+  "sections": [
+    {
+      "id": "temple-of-trials",
+      "order": 1,
+      "status": "planned",
+      "entry": "unmodified New Game",
+      "exit": "earned Temple completion and actual Arroyo arrival",
+      "spec": null
+    },
+    {
+      "id": "arroyo-opening",
+      "order": 2,
+      "status": "blocked-on-graph-discovery",
+      "entry": "earned Arroyo arrival from Temple section",
+      "exit": "graph-supported departure state",
+      "spec": null
+    }
+  ],
+  "openGraphGaps": [
+    "Terminal ending fact has no producer in current search slice.",
+    "Arroyo quest ordering and departure transition are not yet established."
+  ]
+}

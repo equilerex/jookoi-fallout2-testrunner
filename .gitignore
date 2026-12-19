@@ -13,6 +13,10 @@ reports/
 # Specs are local, so a mod's test never slips into the repo.
 /specs/*.json
 /specs/campaign/
+!/specs/campaign/
+/specs/campaign/*
+!/specs/campaign/vanilla/
+!/specs/campaign/vanilla/**
 /specs/planned/
 /specs/story/
 

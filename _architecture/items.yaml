@@ -324,3 +324,52 @@ items:
     ts_started: null
     ts_done: null
     ts_touched: 2026-12-19T18:18:24Z
+  ya72:
+    title: Map vanilla main quest into phased route examples
+    status: now
+    priority: 14000
+    body: |-
+      Session: 19-12-2026 20:41. Status: ready.
+
+      ## Context
+
+      Build a graph-derived vanilla main-quest route in independently rerunnable sections. The Temple is mandatory: complete its challenges with player-legal actions before the starting equipment and wider progression open. Forcing its blocked exit invalidates the run.
+
+      Use the earned opening as a reusable checkpoint for focused follow-up specs. Full-playthrough acceptance still starts at New Game and includes the opening. Keep quest routes as public vanilla examples; mod-specific specs remain local.
+
+      ## Source and method
+
+      - Use `--profile vanilla` and its cached dependency graph. Check manifest/builder inputs through the indexer; refresh only when the cache reports changed inputs or builder identity.
+      - Map the campaign backward from its actual ending and forward from New Game. Separate required gates, optional/parallel quests, alternatives, and unresolved edges.
+      - Treat graph paths as candidates. Use walkthroughs only to interpret unfamiliar mechanics, never as the executable step list.
+      - Do not run the game during static mapping. Live play begins only for a named question or to validate a reviewed spec.
+
+      ## Deliverables
+
+      1. **Validate and pin graph provenance.** Reuse the current vanilla cache if inputs still match. Record graph hash, builder version, coverage gaps, and refresh decision.
+      2. **Map the main-quest backbone.** Record ending goal, joins, locations, transitions, graph goal/effect IDs, confidence, and open dependencies. Do not guess the next location from memory.
+      3. **Define the opening seed.** Split it into (a) unmodified New Game through all Temple challenges and the actual exit, then (b) earned Arroyo arrival through its route-relevant quests and the graph-supported departure. Mark optional Arroyo quests separately and retain every meaningful branch consequence.
+      4. **Create phased vanilla examples.** Add graph-derived specs and a manifest for Temple, Arroyo, and the next proven section. Store incoming/outgoing state contracts; save an earned post-Arroyo checkpoint for focused follow-ups. Track shared vanilla examples in git; keep mod-specific routes ignored.
+      5. **Extend the backbone by section.** Choose the next location from graph paths and verified transitions. Add the next section only after its entry state, goal, alternatives, and evidence are concrete.
+
+      ## Acceptance
+
+      - The map links every claimed gate/transition to graph evidence or labels it unknown.
+      - Temple and Arroyo specs use real play and semantic goals; no `goto`, setup, forced exit, or pre-existing save can pass the opening seed.
+      - Focused sections can reuse an earned checkpoint with a compatible profile/engine; continuous acceptance always includes New Game through the opening.
+      - Specs assert decision-relevant outcomes, including quest completion, lockouts, faction/hostility changes, combat, rewards, and resource costs when graph evidence exposes them.
+      - Public vanilla examples are runnable with a local vanilla profile; game files and saves stay outside the repository.
+
+      ## Fold-out
+
+      `specs/campaign/main-quest-map.md`, the section manifest/specs, the campaign-planning skill's sharing rule, and this plan's link in the central roadmap.
+
+      ## Implementation deviations
+
+      - The E2E skill currently says all campaign specs are ignored. Update that rule: reusable vanilla examples are shared; mod-specific/local routes remain ignored.
+
+      2026-12-19 checkpoint: corrected opening to Temple of Trials → Arroyo. Vanilla terminal search stopped after one expansion with no candidates because ending:endgame_slideshow:script:encfite:map_exit_p_proc has no producer in the slice; treat as graph coverage gap, not impossible gameplay. Added tracked vanilla map/manifest and shared-example ignore rule. Next inspect graph producer coverage and Arroyo ordering; no live run.
+    ts_created: 2026-12-19T19:43:07Z
+    ts_started: 2026-12-19T19:43:07Z
+    ts_done: null
+    ts_touched: 2026-12-19T19:51:23Z
