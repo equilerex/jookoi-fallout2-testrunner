@@ -266,7 +266,13 @@ items:
       Scope: align runner-owned docs/work items to the three workflows (quest regression, interactable chaos, AI-led one-off investigation), then proceed one phase at a time. Review roadmap and Phase 1 before implementation. This item does not authorize broad unrelated cleanup.
 
       Phase 1 complete: named-session attach/inspect/act, scoped attempts, and compact durable telemetry with verbose opt-in are implemented. The live acceptance session confirmed same-process actions and state readback; see the Phase 1 brief for test results and the incidental encounter/report-write limitation. Next: review Phase 1 before starting Phase 2.
+
+      Phase 1 passed review; Phase 2 (semantic dialogue consequence) started. Establish the missing live option-to-handler identity contract before building a guarded dialogue vertical slice.
+
+      Phase 2 now treats the project dependency graph builder as the static source for vanilla and mod profiles, with a separate graph plan. New user steering adds manifest-based snapshot reuse, deterministic start/end dialogue paths, shortest flavor exits and bounded option coverage, plus broader dialogue lifecycle/effect inventory. Review found savegame inputs and unrepresented empty handlers; maintained builder/scanner changes are in ../jookoi-fallout2-modder, route adapter/session changes are uncommitted in this repo, and CE protocol work is still outstanding. Current snapshots are stale after the latest schema edits; regenerate only after selector/schema are stable, excluding savegame and following mods junctions. Next session should first inspect git status in runner and modder, finish/review builder selector/procedure-table changes, then rebuild snapshots, complete route path strategies and CE dispatch-time handler token, and pause at Phase 2 review. No Phase 2 live acceptance has run.
+
+      Astra re-reviewed the revised graph/dialogue concept and marked it Ready. Remaining implementation checks: manifest must detect content changes with preserved size/mtime; procedure index 0 is not dispatchable; live listActions must expose menu generation; require each planned handler invocation; allow a unique handler with absent message IDs. User requested a fresh session because progress was too slow; use the graph plan and this item as handoff. No Phase 2 code is committed or live-validated yet.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T00:58:48Z
+    ts_touched: 2026-12-19T01:47:00Z
