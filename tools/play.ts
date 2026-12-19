@@ -24,6 +24,7 @@ export type FightLimits = {
   maxDamage?: number;
   maxIdleTurns?: number;
 };
+export type SurvivalAid = { itemPid?: number; healBelowPercent?: number; replenishTo?: number };
 
 export class Player {
   // Everything the game said since `clearSaid`, and the dialog now on screen.
@@ -390,6 +391,35 @@ export class Player {
     return row.value;
   }
 
+  async applySurvivalAid(policy: SurvivalAid) {
+    if (this.screen !== 'field' && this.screen !== 'combat-player-turn') return undefined;
+    const itemPid = policy.itemPid ?? 40;
+    const healBelowPercent = policy.healBelowPercent ?? 50;
+    const replenishTo = policy.replenishTo ?? 5;
+    if (!Number.isSafeInteger(itemPid) || itemPid <= 0 || !Number.isFinite(healBelowPercent) || healBelowPercent <= 0 || healBelowPercent >= 100 || !Number.isSafeInteger(replenishTo) || replenishTo <= 0) {
+      throw new StepFailed('survivalAid requires a positive item PID/count and a health threshold between 0 and 100');
+    }
+    const view = await this.observe();
+    const [hp, maxHp] = view.player.hp ?? [];
+    if (!Number.isFinite(hp) || !Number.isFinite(maxHp) || maxHp <= 0) throw new StepFailed('survivalAid needs current and maximum HP observations');
+    if (hp * 100 >= maxHp * healBelowPercent) return undefined;
+    let count = await this.itemCount(itemPid);
+    let refilled = false;
+    if (count === 0) {
+      await this.send('setup', [], { json: JSON.stringify({ items: [[itemPid, replenishTo]] }), skipVaultSuit: 'yes' });
+      refilled = true;
+      count = await this.itemCount(itemPid);
+      if (count < replenishTo) throw new StepFailed(`survivalAid could not replenish item ${itemPid}: ${count}/${replenishTo}`);
+    }
+    await this.useItem(itemPid);
+    const after = await this.observe();
+    const [afterHp] = after.player.hp ?? [];
+    const afterCount = await this.itemCount(itemPid);
+    if (!Number.isFinite(afterHp) || afterHp <= hp) throw new StepFailed(`survivalAid item ${itemPid} did not increase HP (${hp} -> ${afterHp})`);
+    if (afterCount !== count - 1) throw new StepFailed(`survivalAid item ${itemPid} count did not drop by one (${count} -> ${afterCount})`);
+    return { itemPid, thresholdPercent: healBelowPercent, refilled, countBefore: count, countAfter: afterCount, hpBefore: hp, hpAfter: afterHp };
+  }
+
   async lootContainer(target: { pid?: number; name?: string; tile?: number }, item: number, gain: number, settleCombat?: () => Promise<void>) {
     if (!Number.isSafeInteger(gain) || gain <= 0) throw new StepFailed('loot requires a positive expected gain');
     const container = await this.find({ ...target, kind: 'container', unique: true, reachable: true });
@@ -519,11 +549,17 @@ export class Player {
 
   // Plays until combat ends. It advances every opponent turn and ends the player's
   // turn when no attack or movement is available, preserving the game's AP carryover.
-  async fight(sturdy: boolean, limits: FightLimits = {}) {
+  async fight(sturdy: boolean, limits: FightLimits = {}, survivalAid?: SurvivalAid) {
     const maxIdleTurns = Math.max(1, limits.maxIdleTurns ?? FIGHT_LIMITS.maxIdleTurns);
     let playerTurns = 0;
     let stalledTurns = 0;
     let damage = 0;
+    const aid = { itemPid: survivalAid?.itemPid ?? 40, healBelowPercent: survivalAid?.healBelowPercent ?? 50, replenishTo: survivalAid?.replenishTo ?? 5 };
+    if (survivalAid && (!Number.isSafeInteger(aid.itemPid) || aid.itemPid <= 0 || !Number.isFinite(aid.healBelowPercent) || aid.healBelowPercent <= 0 || aid.healBelowPercent >= 100 || !Number.isSafeInteger(aid.replenishTo) || aid.replenishTo <= 0)) {
+      throw new StepFailed('survivalAid requires a positive item PID/count and a health threshold between 0 and 100');
+    }
+    if (survivalAid && sturdy) throw new StepFailed('choose either sturdy diagnostics or consumable survivalAid, not both');
+    const aidProof = survivalAid ? { itemPid: aid.itemPid, thresholdPercent: aid.healBelowPercent, replenishTo: aid.replenishTo, refills: 0, used: 0 } : undefined;
     const giveUp = (reason: string) => new StepFailed(`gave up on the fight after ${playerTurns} player turns: ${reason}`);
     const hostileState = (view: any) => view.objects
       .filter((object: any) => object.kind === 'critter' && object.hostile)
@@ -547,7 +583,7 @@ export class Player {
       if (limits.maxTurns !== undefined && playerTurns >= limits.maxTurns) {
         throw giveUp(`explicit player-turn limit ${limits.maxTurns} reached`);
       }
-      const beforeTurn = await this.observe();
+      let beforeTurn = await this.observe();
       if (limits.maxCombatants !== undefined && beforeTurn.player.combatants > limits.maxCombatants) {
         throw giveUp(`${beforeTurn.player.combatants} combatants, explicit limit ${limits.maxCombatants}`);
       }
@@ -555,6 +591,14 @@ export class Player {
         throw giveUp(`${damage} damage taken, explicit limit ${limits.maxDamage}`);
       }
       if (sturdy) await this.send('setup', [], { json: JSON.stringify({ heal: true }) });
+      if (survivalAid) {
+        const applied = await this.applySurvivalAid(survivalAid);
+        if (applied) {
+          if (applied.refilled) aidProof!.refills++;
+          aidProof!.used++;
+          beforeTurn = await this.observe();
+        }
+      }
 
       const eventStart = this.said.length;
       for (let action = 0; action < 32 && this.screen === 'combat-player-turn'; action++) {
@@ -628,7 +672,7 @@ export class Player {
     }
     // Some clicks above tolerate failure, death must still come through.
     if (this.died) throw new StepFailed('the player died');
-    return playerTurns;
+    return aidProof ? { turns: playerTurns, survivalAid: aidProof } : playerTurns;
   }
 }
 

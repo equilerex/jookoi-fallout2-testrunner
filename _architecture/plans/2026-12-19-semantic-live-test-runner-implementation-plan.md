@@ -2,9 +2,9 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: get a small vanilla CE smoke spec running and checkpoint the branch for review/merge. The existing New Game-to-Foyer door spec is the first candidate. Then build the continuous Temple challenge-to-Arroyo opening from legal actions. The graph-mapping refactor cut the three Den slices from 1,547 to 126 actions; its arbitrary 40-action cap is removed. Schema 2 preserves independent cells, but the cached graph's evidence cap prevents certifying the expected karma bundle. Park further graph summarization and search-state optimization until after the runnable opening demo. Mutants Rising is deferred until the vanilla workflow is tuned. Phase 4 remains partial/paused.
+Current focus: repair the vanilla Foyer smoke spec so it crosses the opened doorway, then prove the movement and combat outcome. The earlier 5/5 report only proved door opening: delayed combat resumed afterward and killed the player, so it is not acceptance evidence. The run had normal AP. A declared Stimpak survival policy below 50% health is now supported; live behavior remains unverified. Do not use AP cheats. Then build the continuous Temple challenge-to-Arroyo opening from legal actions. The graph-mapping refactor cut the three Den slices from 1,547 to 126 actions; its arbitrary 40-action cap is removed. Schema 2 preserves independent cells, but the cached graph's evidence cap prevents certifying the expected karma bundle. Park further graph summarization and search-state optimization until after the runnable opening demo. Mutants Rising is deferred until the vanilla workflow is tuned. Phase 4 remains partial/paused.
 
-Side task in progress: [Windows setup and on-demand session recording](../../README.md#setup). Route work remains unchanged.
+Completed side task: [Windows setup](../../README.md#setup) and [on-demand recording](../../USAGE.md#record-a-session). Verified MP4 capture and playback from a vanilla Temple Entrance session.
 
 Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
 
@@ -50,10 +50,10 @@ Default authoring is waypoint-first: specify semantic start/goal anchors and any
 
 | Gate | State | Remaining |
 |---|---|---|
-| 4A: inputs, exit, combat recovery, door | Partial | Foyer door diagnostic passed; clean vanilla comparison and combat-stop integration remain unverified. |
+| 4A: inputs, exit, combat recovery, door | Partial | Initial spec stopped at the open doorway. Later combat resumed and killed the player after its PASS. Spec now walks to interior candidate tile 24508 and declares Stimpak aid; fresh observation, survival behavior, and clean vanilla comparison remain open. |
 | 4B: skill, inventory, timer, dialogue | Partial | Lockpick and loot diagnostics passed from patched states; timed-use protocol passed but its outcome did not, and a dialogue action proof is open. |
 | 4C: graph-composed executable spec | Not started | Depends on accepted 4A/4B verbs, build-aware outcomes, and profile graph evidence. |
-| 4D: continuous earned opening | Not started | Complete Temple challenges by player-legal actions; the starting equipment/progression gate makes a forced exit invalid. Reach Arroyo in one bounded unmodified New Game run after 4A–4C review. |
+| 4D: continuous earned opening | Not started | Complete Temple challenges by player-legal actions; the starting equipment/progression gate makes a forced exit invalid. Reach Arroyo in one bounded New Game run after 4A–4C review. Declare/report Stimpak survival aid; no AP cheat or hidden state setup. |
 
 Phase 5 can start after shared action/evidence tools are accepted; it does not depend on Phase 4D story-route success. Keep the second quest and wider gate inference after the opening proof.
 
@@ -74,6 +74,7 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 - **Vanilla main-quest route map:** active plan above. Build a reusable reference pack, then author one continuous New Game-to-ending spec from earned state. Focused follow-ups may later use compatible earned checkpoints.
 - **Campaign reference workflow:** `.agents/skills/jookoi-game-route-reference/SKILL.md` defines graph/design-note/source investigation and durable reference outputs. Apply first to vanilla; Mutants Rising follows only after reviewing one continuous vanilla example.
 - **Portable agent workflow:** [`docs/agent-workflow.md`](../../docs/agent-workflow.md) is the durable, game-independent guide for work cards, targeted reading, bounded live/desktop use and handoffs. `AGENTS.md`, README and relevant skills link to it.
+- **Gameplay survival aid:** route policy replenishes a configured consumable and uses it below a declared HP threshold during combat and after field actions; proof records use/refill counts. The Foyer example declares Stimpak PID 40 below 50%, no AP cheat. Live behavior and room entry are not yet verified.
 - **CE follow-up probes:** conditional on a specific scenario need, not a general compatibility campaign. See [retired runner plan](archived-plans/2026-12-16-in-game-test-runner.md) for historical candidates.
 
 ## Rules shared by every phase
@@ -82,7 +83,7 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 - **Keep goals stable; let paths adapt.** Dialogue wording, option order, and coordinates are not durable route identity. Actions may disappear, reorder, or gain prerequisites. Plan toward the requested consequence and replan when possible; require a particular branch, event, or order only when the scenario says so.
 - **Keep specs token-light.** Store IDs and decision-critical basics, not copied graph/path dumps or raw logs. Provide concise summaries and ID-based detail lookup when an agent needs more context.
 - **Scope assertions to the scenario.** Typed events such as combat start/end and dialogue completion are valid evidence when relevant, not mandatory checkpoints in every test. Use post-transition state/effect reads for quest outcomes when available.
-- **Track purpose, state origin/assistance, and outcome separately.** No hidden healing/setup or unknown checkpoint provenance may pass as earned route proof.
+- **Track purpose, state origin/assistance, and outcome separately.** Declared Stimpak survival aid is allowed for gameplay combat and must be reported; no hidden healing/setup or unknown checkpoint provenance may pass as earned route proof.
 - **Preserve uncertainty.** Ambiguous targets/options, incomplete graph coverage, and unavailable observations become explicit unknown/unverified results, never a guessed success.
 - **Keep ownership clear.** Runner/session/evidence work belongs here; test-agent protocol belongs in the CE fork; source graph extraction belongs in the modder workspace. Share runtime primitives only where their contracts match.
 - **Keep suites scoped.** Universal combat/engine matrices stay universal; mod-specific specs stay profile-scoped. Reuse shared actions/evidence, but do not require optional engine APIs to block an existing matrix that can use fixture setup and normal controls.

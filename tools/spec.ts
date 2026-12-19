@@ -1,7 +1,7 @@
 // Runs a written test spec step by step and stops at the first failure.
 // Format: see USAGE.md and specs/.
 
-import { Player, StepFailed, refusal, skillValue, spendOfferedLevel, type Ask, type Leveling, type Skill, type TakenPerk } from './play.ts';
+import { Player, StepFailed, refusal, skillValue, spendOfferedLevel, type Ask, type Leveling, type Skill, type SurvivalAid, type TakenPerk } from './play.ts';
 import { DriverTimeoutError, ManualTakeoverError } from './driver.ts';
 import { diagnoseFailure } from './diagnostics.ts';
 
@@ -26,6 +26,7 @@ export type Step = {
   option?: string | number;
   key?: string;
   sturdy?: boolean;
+  survivalAid?: SurvivalAid;
   limits?: { maxTurns?: number; maxCombatants?: number; maxDamage?: number; maxIdleTurns?: number };
   // `event` matches what the engine did: every given field must be equal.
   reachable?: boolean;
@@ -60,6 +61,7 @@ export type Spec = {
     seed?: number;
     maxStepResumes?: number;
     sturdy?: boolean;
+    survivalAid?: SurvivalAid;
     fightLimits?: Step['limits'];
   };
   start: { map?: string; tile?: number; elevation?: number; character?: number; checkpoint?: string; setup?: object };
@@ -69,7 +71,7 @@ export type Spec = {
 // Where a step runs: which spec file and which step number, for milestone manifests.
 type Context = { file?: string; index: number };
 
-async function runStep(player: Player, step: Step, context: Context, settleCombat: () => Promise<void>) {
+async function runStep(player: Player, step: Step, context: Context, settleCombat: () => Promise<void>, survivalAid?: SurvivalAid) {
   if ((step.do === 'loot') !== (step.expect?.itemGain !== undefined)) throw new StepFailed('loot requires expect.itemGain');
   const unlocking = step.do === 'skill' && step.skill === 'lockpick' && step.kind === 'door' && step.expect?.locked === false;
   if (!unlocking && (step.expect?.locked !== undefined || step.attempts !== undefined)) {
@@ -155,7 +157,7 @@ async function runStep(player: Player, step: Step, context: Context, settleComba
       await player.send('wait', [step.seconds ?? 2]);
       break;
     case 'fight':
-      await player.fight(step.sturdy ?? false, step.limits);
+      proof = await player.fight(step.sturdy ?? false, step.limits, step.survivalAid ?? survivalAid);
       break;
     case 'loot': {
       const gain = step.expect!.itemGain!;
@@ -228,17 +230,20 @@ async function runStep(player: Player, step: Step, context: Context, settleComba
 
 async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, context: Context) {
   const policy = { ...spec.interruptions, combat: spec.interruptions?.combat ?? 'fight' as const, sturdy: spec.interruptions?.sturdy ?? false };
+  if (policy.sturdy && policy.survivalAid) throw new StepFailed('choose either sturdy diagnostics or consumable survivalAid, not both');
   const intentionalDialog = ['talk', 'choose', 'leave'].includes(step.do) || !!step.expect?.dialog;
   const resumable = ['walk', 'exit', 'travel'].includes(step.do);
   const maxResumes = Math.max(0, policy?.maxStepResumes ?? 3);
   let resumes = 0;
   let settlementFailed = false;
+  const interruptedCombat: unknown[] = [];
   const settleDialog = async () => {
     if (policy?.dialog) await player.walkThroughDialog(12, policy.dialog === 'random' ? 'random' : 'exit-first', (policy.seed ?? 1) + context.index);
   };
   const settleCombat = async () => {
     settlementFailed = true;
-    await player.fight(policy.sturdy, policy.fightLimits);
+    const result = await player.fight(policy.sturdy, policy.fightLimits, policy.survivalAid);
+    if (typeof result === 'object') interruptedCombat.push(result);
     settlementFailed = false;
   };
 
@@ -255,12 +260,16 @@ async function runStepWithInterruptions(player: Player, spec: Spec, step: Step, 
     }
 
     try {
-      const proof = await runStep(player, step, context, settleCombat);
+      let proof = await runStep(player, step, context, settleCombat, policy.survivalAid);
       if (!intentionalDialog && player.screen === 'dialog') {
         if (!policy.dialog) throw new StepFailed('step left an unexpected dialog open');
         await settleDialog();
       }
-      return proof;
+      const postStepAid = policy.survivalAid ? await player.applySurvivalAid(policy.survivalAid) : undefined;
+      if (postStepAid) {
+        proof = { ...(proof && typeof proof === 'object' ? proof : {}), survivalAidAfterStep: postStepAid };
+      }
+      return interruptedCombat.length ? { ...(proof && typeof proof === 'object' ? proof : {}), interruptedCombat } : proof;
     } catch (error) {
       if (settlementFailed || !(error instanceof StepFailed)) throw error;
       if (step.do !== 'fight' && player.screen.startsWith('combat') && policy?.combat === 'fight') {

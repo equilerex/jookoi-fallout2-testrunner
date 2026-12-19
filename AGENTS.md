@@ -20,6 +20,8 @@ When a question depends on Fallout 2 behavior, start with `.agents/skills/jookoi
 
 Available game controls include `node tools/f2.ts observe` (structured map, nearby actors, tiles, hostility, distance, and click points), `click`, `point`, `toward`, `center`, `goto`, `key`, `wait`, `setup`, `run` (including the scripted `fight` step), `status`, and `monitor`. Use `observe` to identify a target, then its reported screen point or tile tools to interact. Screenshots are optional visual debugging or evidence. If combat is active, keep advancing opponent turns and player turns until combat ends or a no-progress stall is confirmed. Do not stop because many turns elapsed or the opponent still has a turn. When the player has no useful action/AP, end the turn with `space` and preserve unused AP carryover. Report an actual stall or death clearly; do not imply the fight is over.
 
+For gameplay combat, do not use unlimited AP. Prefer real healing: replenish Stimpaks as needed and use one below 50% health. Declare and report this survival aid in the spec/run provenance; such a run is assisted, not unmodified. Keep AP cheats for isolated action/mechanic probes.
+
 ## First references
 
 - Runner commands, profiles and setup: `USAGE.md`.

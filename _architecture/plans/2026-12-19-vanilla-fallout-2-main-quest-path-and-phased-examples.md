@@ -18,11 +18,11 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 
 ## Current work card
 
-- Objective: create a reusable graph/design-informed Fallout 2 campaign reference pack, then author one continuous vanilla playthrough example.
-- Phase: route-reference workflow and vanilla knowledge pack.
-- Next: finish the mapping plan's retained-edge and viewer checks plus search index/state-copy efficiency work. Then resume the 110-goal survey using the existing graph cache unless its recorded builder/input identity changed.
-- Stop: survey preserves partial results within five minutes; no live campaign run before a continuous section spec is reviewed.
-- Runtime: none.
+- Objective: make the Foyer smoke enter the room after combat, while clearly reporting declared survival aid.
+- Phase: Phase 4 vertical slice; current smoke spec is supporting evidence, not Temple-route acceptance.
+- Next: resolve the candidate interior tile from fresh observation, then make `run` start a fresh New Game in the existing game process. Current `run` stops and relaunches the process; the CE test-agent protocol has no in-process New Game command yet. Only then run one bounded Foyer spec.
+- Stop: require door-open proof, player tile inside the room, combat ended, and survival-aid counts in the report; stop on death/stall or an unreachable tile. Check HP after action completion so delayed trap damage is visible before continuing.
+- Runtime: one vanilla session, fresh game in the existing process; no teleport. Replenish Stimpak (PID 40) and use below 50% HP; no AP modification. Fight capped at 40 turns.
 
 ## Graph provenance
 
