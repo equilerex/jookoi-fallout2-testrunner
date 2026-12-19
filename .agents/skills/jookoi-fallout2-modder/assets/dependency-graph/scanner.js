@@ -375,7 +375,7 @@
       let found = edges.get(id);
       if (!found) edges.set(id, (found = { from: from.id, to: to.id, relation, count: 0, evidence: [] }));
       found.count++;
-      if (evidence && (evidence.message_id !== undefined || found.evidence.length < EVIDENCE_LIMIT)) found.evidence.push(evidence);
+      if (evidence && (evidence.message_id !== undefined || evidence.spatial || found.evidence.length < EVIDENCE_LIMIT)) found.evidence.push(evidence);
     }
     function finding(target, severity, check, message, where) {
       if (RANK[severity] > RANK[target.status]) target.status = severity;
@@ -722,7 +722,7 @@
       sourceManifest.push({ source: file.source || "project", path: file.path, size: file.size, modified: file.modified, ...(file.sha256 ? { sha256: await file.sha256() } : {}) });
     }
     sourceManifest.sort((a, b) => a.source.localeCompare(b.source) || a.path.localeCompare(b.path));
-    return { graph_schema_version: 2, builder_version: "2026-12-19.3", project: options.project || "project", engine, language: options.language || "english", include_base: Boolean(options.includeBase), source_manifest: sourceManifest, coverage, unused_variables: story.unused, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
+    return { graph_schema_version: 2, builder_version: "2026-12-19.4", project: options.project || "project", engine, language: options.language || "english", include_base: Boolean(options.includeBase), source_manifest: sourceManifest, coverage, unused_variables: story.unused, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
   }
 
   const api = { scanProject, parseApiIndex, parseInt2 };

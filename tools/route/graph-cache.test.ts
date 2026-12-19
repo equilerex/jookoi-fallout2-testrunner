@@ -4,6 +4,27 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { resolveProfileGraph } from './graph-cache.ts';
+import { createRequire } from 'node:module';
+
+test('spatial records preserve elevation, radius and disabled state without rotation bits', () => {
+  const { parseMapScripts } = createRequire(import.meta.url)('../../.agents/skills/jookoi-fallout2-modder/assets/dependency-graph/story.js');
+  const bytes = Buffer.alloc(236 + 5 * 4 + 16 * 72 + 8);
+  bytes.writeInt32BE(20, 0);
+  bytes.writeInt32BE(14, 40); // no floor blocks
+  bytes.writeInt32BE(2, 240); // two spatial records in one extent
+  for (let i = 0; i < 16; i++) {
+    const offset = 244 + i * 72;
+    bytes.writeUInt32BE(0x1000000 + i, offset);
+    bytes.writeUInt32BE((2 << 29) | (4 << 26) | (905 + i), offset + 8);
+    bytes.writeInt32BE(i, offset + 12);
+    bytes.writeInt32BE(i === 1 ? 2 : 0, offset + 16);
+    bytes.writeInt32BE(87, offset + 20);
+  }
+  assert.deepEqual(parseMapScripts(bytes).map((s: any) => s.spatial), [
+    { tile: 905, elevation: 2, radius: 0, disabled: false, valid: true },
+    { tile: 906, elevation: 2, radius: 1, disabled: true, valid: true },
+  ]);
+});
 
 test('profile graph cache reuses matching inputs and detects same-size/same-mtime content edits', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'f2-graph-cache-'));

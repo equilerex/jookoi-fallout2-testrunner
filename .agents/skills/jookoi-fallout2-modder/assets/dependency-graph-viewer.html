@@ -4782,10 +4782,18 @@ else globalThis.F2Theme = theme;
       for (let extent = 0; extent * 16 < count; extent++) {
         for (let slot = 0; slot < 16; slot++) {
           const sid = view.getUint32(pos), kind = sid >>> 24;
+          // CE scriptRead and builtTileGet* encode elevation above the rotation and tile bits.
+          let spatial;
+          if (kind === 1 && type === 1 && extent * 16 + slot < count) {
+            const built = view.getUint32(pos + 8);
+            const tile = built & 0x3ffffff, elevation = built >>> 29, radius = view.getInt32(pos + 12);
+            const disabled = Boolean(view.getUint32(pos + 16) & 2);
+            spatial = { tile, elevation, radius, disabled, valid: tile < 40000 && elevation < 3 && radius >= 0 };
+          }
           pos += 8 + (kind === 1 ? 8 : kind === 2 ? 4 : 0);
           const index = view.getInt32(pos + 4);
           pos += 4 * 14;
-          if (extent * 16 + slot < count && index >= 0) found.push({ index, type: types[type], sid: kind === 3 || kind === 4 ? sid : null });
+          if (extent * 16 + slot < count && index >= 0) found.push({ index, type: types[type], ...(spatial ? { spatial } : {}), sid: kind === 3 || kind === 4 ? sid : null });
         }
         pos += 8;
       }
@@ -4875,7 +4883,7 @@ else globalThis.F2Theme = theme;
       try {
         for (const placed of parseMapScripts(await resource.read())) {
           const node = scripts.get(listName(placed.index));
-          if (node) graph.edge(mapNode(file), "has script", node, { placed_as: placed.type });
+          if (node) graph.edge(mapNode(file), "has script", node, { placed_as: placed.type, ...(placed.spatial ? { spatial: placed.spatial } : {}) });
         }
       } catch (error) {
         broken++;
@@ -5353,7 +5361,7 @@ else globalThis.F2Theme = theme;
       let found = edges.get(id);
       if (!found) edges.set(id, (found = { from: from.id, to: to.id, relation, count: 0, evidence: [] }));
       found.count++;
-      if (evidence && (evidence.message_id !== undefined || found.evidence.length < EVIDENCE_LIMIT)) found.evidence.push(evidence);
+      if (evidence && (evidence.message_id !== undefined || evidence.spatial || found.evidence.length < EVIDENCE_LIMIT)) found.evidence.push(evidence);
     }
     function finding(target, severity, check, message, where) {
       if (RANK[severity] > RANK[target.status]) target.status = severity;
@@ -5700,7 +5708,7 @@ else globalThis.F2Theme = theme;
       sourceManifest.push({ source: file.source || "project", path: file.path, size: file.size, modified: file.modified, ...(file.sha256 ? { sha256: await file.sha256() } : {}) });
     }
     sourceManifest.sort((a, b) => a.source.localeCompare(b.source) || a.path.localeCompare(b.path));
-    return { graph_schema_version: 2, builder_version: "2026-12-19.3", project: options.project || "project", engine, language: options.language || "english", include_base: Boolean(options.includeBase), source_manifest: sourceManifest, coverage, unused_variables: story.unused, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
+    return { graph_schema_version: 2, builder_version: "2026-12-19.4", project: options.project || "project", engine, language: options.language || "english", include_base: Boolean(options.includeBase), source_manifest: sourceManifest, coverage, unused_variables: story.unused, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
   }
 
   const api = { scanProject, parseApiIndex, parseInt2 };

@@ -169,7 +169,7 @@ async function main() {
       sourceManifest.sort((a, b) => `${a.source}\0${a.path}`.localeCompare(`${b.source}\0${b.path}`));
       console.log(JSON.stringify({
         graph_schema_version: 2,
-        builder_version: "2026-12-19.3",
+        builder_version: "2026-12-19.4",
         project: path.basename(path.resolve(project)),
         engine,
         language,
