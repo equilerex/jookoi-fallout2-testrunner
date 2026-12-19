@@ -72,14 +72,14 @@
       "id": "enclave-finale",
       "phase": 5,
       "order": 6,
-      "status": "graph-terminal-projection-gap",
+      "status": "design-hypothesis",
       "entry": "earned Enclave access state",
       "exit": "actual ending transition",
       "spec": null
     }
   ],
   "openGraphGaps": [
-    "Terminal producer exists in objective index, but search slice has no map_exit_p_proc action; inspect/fix adapter projection.",
+    "The terminal exit producer is indexed and its adapter projection is verified from the gate state; the normal path to GVAR_ENCLAVE_FRANK_DEAD == 1 remains to be mapped.",
     "Arroyo quest ordering and the departure transition are not established.",
     "Later phase order comes from supplied design notes and requires graph/source validation."
   ]

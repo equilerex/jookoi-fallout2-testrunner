@@ -16,7 +16,7 @@ The graph builder is maintained with the sibling modder skill, not in this runne
 | Player actions, movement, dialogue, combat | `tools/play.ts` |
 | Spec steps, evidence, interruption recovery | `tools/spec.ts` |
 | Protocol timeout and restart policy | `tools/driver.ts` |
-| Route CLI and live attach/actions | `tools/route.ts` |
+| Route CLI, live attach/actions, bulk goal survey | `tools/route.ts`, `tools/route/survey.ts` |
 | Graph cache, adaptation, objectives, route search | `tools/route/graph-cache.ts`, `adapter.ts`, `objectives.ts`, `search.ts` |
 | Procedure path traversal and route proof | `tools/route/paths.ts`, `proof.ts`, `trace.ts` |
 | Durable telemetry filtering | `tools/telemetry-policy.ts`; integration in `tools/f2.ts` |

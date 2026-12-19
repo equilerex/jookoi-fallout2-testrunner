@@ -210,6 +210,7 @@ Start the game explicitly with `node tools/f2.ts start --profile my-mod --sessio
 | [TELEMETRY.md](TELEMETRY.md) | Session folder layout, red flags and script error telemetry |
 | [docs/agent-workflow.md](docs/agent-workflow.md) | Portable agent workflow for plans, targeted reading, live tools and handoffs |
 | [docs/campaign-planning-notes.md](docs/campaign-planning-notes.md) | Campaign-planning lessons and future route-family candidates |
+| [docs/system-lifecycle.md](docs/system-lifecycle.md) | Short profile-to-graph-to-spec-to-evidence lifecycle summary |
 | [jookoi-fallout2-reproduce-issues](.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md) | Agent skill for triaging `FINDINGS.md` and reproducing bugs live |
 
 <sub>No game files or saves are included in this repository. You need your own copy of Fallout 2.</sub>

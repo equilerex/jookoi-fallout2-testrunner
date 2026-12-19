@@ -8,6 +8,8 @@ For multi-deliverable infrastructure plans, follow `.agents/skills/jookoi-infras
 
 Portable work-card, targeted-reading, live-tool, evidence and handoff rules: [`docs/agent-workflow.md`](docs/agent-workflow.md). Skills should link to this shared guide instead of copying generic rules.
 
+Short architecture lifecycle for review: [`docs/system-lifecycle.md`](docs/system-lifecycle.md).
+
 For route-planning frictions, useful evidence and future route-family candidates, update [`docs/campaign-planning-notes.md`](docs/campaign-planning-notes.md). Keep this concise; route facts belong in the campaign map.
 
 ## Required preflight for agents

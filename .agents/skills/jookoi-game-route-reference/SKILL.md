@@ -33,6 +33,8 @@ Store public, reusable material under `specs/campaign/<profile>/`; keep private/
 - `main-quest-map.md`: proposed phase order, joins, endings and section boundaries. Distinguish story gates from optional progression/readiness work.
 - `manifest.json`: profile/source provenance, ordered sections, goals, entry/exit state contracts and unresolved dependencies.
 
+Use `node tools/route.ts survey --work <work-dir> --request <start.json>` for one bounded bulk pass over all indexed goals (or `--goals id,id` for a selected set). It recursively slices producer/guard dependencies per goal and writes compact CSV maps plus JSON candidates; reserve single-goal `search`/`explain` calls for the remaining consequential gaps.
+
 Keep each item evidence-tagged:
 
 | Tag | Meaning |

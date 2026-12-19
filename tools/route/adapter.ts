@@ -91,6 +91,7 @@ const TRIGGER_VERBS: Record<string, string> = {
   use_obj_on_p_proc: 'use-item',
   use_skill_on_p_proc: 'use-skill',
   map_enter_p_proc: 'map-enter',
+  map_exit_p_proc: 'exit',
   map_update_p_proc: 'map-update',
   spatial_p_proc: 'spatial',
   timed_event_p_proc: 'timer',

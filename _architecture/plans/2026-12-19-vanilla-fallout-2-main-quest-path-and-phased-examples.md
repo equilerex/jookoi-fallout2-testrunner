@@ -20,7 +20,7 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 
 - Objective: create a reusable graph/design-informed Fallout 2 campaign reference pack, then author one continuous vanilla playthrough example.
 - Phase: route-reference workflow and vanilla knowledge pack.
-- Next: review the generated skill/reference pack, resolve the map-exit action projection, then derive the first continuous route sections from verified edges.
+- Next: finish and inspect the bulk goal survey on the reused index, then derive continuous route sections from verified edges and research notes.
 - Stop: references distinguish graph evidence, design intent and unresolved claims; no live validation before continuous spec review.
 - Runtime: none.
 
@@ -30,7 +30,7 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 
 ## First search result
 
-The New Game → `goal:terminal:encfite:map_exit_p_proc:endgame_slideshow` search was blocked after one expansion: zero candidates, frontier exhausted. The graph objective index does contain terminal producer `prod:terminal:encfite:map_exit_p_proc:endgame_slideshow`, guarded by `global:499 == 1` (`GVAR_ENCLAVE_FRANK_DEAD`), but the search slice has no action record. `tools/route/adapter.ts` maps `map_enter_p_proc` but not `map_exit_p_proc`; likely adapter gap. Fix and verify this specific projection, then use bounded section goals. Do not repeat the unchanged full-route search. Report: `../_runs/vanilla-main-quest-work/search-result.json` (repo-root-relative local path).
+The New Game → terminal search initially stopped after one expansion because `map_exit_p_proc` was not mapped as a route action. Added `map_exit_p_proc: 'exit'` to the adapter and re-indexed against the same graph cache. A focused search starting with `global:499 = 1` now returns one supported exit candidate with no missing producer. This proves only the terminal projection after Frank is dead, not the normal endgame route. Original report: `../_runs/vanilla-main-quest-work/search-result.json`; focused result: `../_runs/vanilla-main-quest-adapter-fix/search-result.json` (repo-root-relative local paths).
 
 ## Design input
 
@@ -53,15 +53,18 @@ The sibling work reports share the same New Game fingerprint `56a8ba5803d6` and 
 
 - Added `.agents/skills/jookoi-game-route-reference/SKILL.md` for design-doc-only and graph-backed workflows.
 - Added vanilla location catalog, candidate blockage map, phased map/manifest and a compact 110-goal index from the cached graph.
-- Search evidence exposed an adapter omission: `map_exit_p_proc` is not a route trigger although terminal producers are indexed. Fix/verify this before relying on terminal route search.
+- Search evidence exposed and fixed an adapter omission: `map_exit_p_proc` now projects to `exit`; the focused post-gate search passes. Normal route reachability remains unverified.
 - Vanilla execution contract: configured original Fallout 2 folder with the repository's CE engine; no ordinary game-folder copies.
+- Added `tools/route/survey.ts` for one bounded recursive search per selected/all goal, with summary, producer and blocker CSVs plus compact JSON candidates. The first 110-goal offline survey is running from the reused adapter index (600 expansions/1s per goal); no game session is active.
+- Expanded `docs/system-lifecycle.md` into a reviewable system/data/algorithm handoff. The first trial spec can proceed while the user reviews it.
+- Corrected `fight` documentation: sturdy healing is explicit and off by default; earned routes exclude it.
 
 ## Acceptance
 
 - The map links every claimed gate/transition to graph evidence or labels it unknown.
 - The reference pack includes `quest-catalog.md`, `blockage-map.md`, the graph objective index, a phased map and manifest, with provenance and confidence kept visible.
 - At least one continuous spec starts at actual unmodified New Game and reaches the actual ending through earned state; no `goto`, setup or pre-existing save substitutes for required progression.
-- A reviewed, bounded validation run uses the configured vanilla profile, original game folder and repository CE engine; it either proves the named result or preserves the first concrete blocker.
+- A reviewed, bounded validation run uses the configured vanilla profile, original game folder and repository CE engine; it either proves the named result or preserves the first concrete blocker. Earned routes exclude `sturdy` healing and patched state.
 - Focused sections can later reuse an earned checkpoint with compatible profile/engine; they do not replace continuous acceptance.
 - Specs assert decision-relevant outcomes, including quest completion, lockouts, faction/hostility changes, combat, rewards, and resource costs when graph evidence exposes them.
 - Public vanilla examples are runnable with a local vanilla profile; game files and saves stay outside the repository.

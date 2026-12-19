@@ -315,10 +315,12 @@ items:
       2026-12-19: portable live-tool/desktop, source-reading and handoff rules moved to tracked docs/agent-workflow.md; linked from AGENTS.md, README and applicable skills. Campaign planning now consumes developer story/progression notes as hypotheses and graph goals as evidence.
 
       2026-12-19: user clarified future games normally provide prose design docs only; skill now builds initial catalog/blocker map from docs, then refines with graph or targeted investigation. Current Fallout 2 task uses four supplied research docs; Mutants Rising design docs are a later transfer example, after a continuous vanilla example.
+
+      2026-12-19: user requested bulk graph drilldown and a review-grade system lifecycle document. Added `route.ts survey` to recursively search selected/all goals and export goal/producers/blockers CSV plus compact JSON; documented data types and algorithm flow in docs/system-lifecycle.md. Future game workflow defaults to prose design docs; curated quest lists optional.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T20:10:14Z
+    ts_touched: 2026-12-19T20:29:49Z
   n3rp:
     title: Add configurable AI telemetry feed
     status: backlog
@@ -377,7 +379,9 @@ items:
       Added user-provided main-story outline and XP/gear/companion curriculum as design input. Treat sequence, totals, thresholds and rewards as hypotheses; verify via graph and modder references. Avoid extended dependency-only full-route search when linkage is absent; proceed with bounded verified sections.
 
       2026-12-19 checkpoint: added jookoi-game-route-reference skill. User supplied story, progression, quest-catalog and blockage notes are design/research inputs; catalog and blockage map saved as provisional, with graph objective index from reused vanilla cache. Scope now includes one continuous New Game-to-ending spec and one reviewed bounded run; Mutants Rising deferred until vanilla tuning.
+
+      2026-12-19 checkpoint: added map_exit_p_proc→exit adapter action; focused search after global:499=1 returns one supported terminal exit candidate (projection proof only). Added route survey CLI for bounded recursive searches across all/selected goals and CSV/JSON maps; vanilla all-goal offline run is underway. Expanded lifecycle architecture/data/algorithm handoff. No live game validation started.
     ts_created: 2026-12-19T19:43:07Z
     ts_started: 2026-12-19T19:43:07Z
     ts_done: null
-    ts_touched: 2026-12-19T20:10:13Z
+    ts_touched: 2026-12-19T20:29:49Z

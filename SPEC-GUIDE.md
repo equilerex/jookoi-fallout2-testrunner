@@ -40,7 +40,7 @@ Do not treat these as interchangeable. `plan.ts` generates dialog and town-trave
 - `talk` and `use` resolve targets from observations, walk closer when needed, select the interaction cursor, and check the resulting state.
 - `travel` clicks a known world-map area, waits for arrival, clicks the party marker/triangle, enters the first town exit, and verifies the local map. It also handles a bounded number of travel encounters.
 - `exit` walks to an observed exit and confirms the destination map or world map.
-- `fight` chooses a nearby hostile, tries an attack, and moves closer if needed. It heals each player turn by default and has explicit limits.
+- `fight` chooses a nearby hostile, tries an attack, and moves closer if needed. `sturdy` defaults to `false`; set it to `true` only for isolated diagnostics, where it heals the player each turn. Declare limits for bounded runs; default combat has only the no-progress stall guard.
 - For an incidental dialogue during travel or exit, the helper selects a leave option when recognized, otherwise option 1, for a bounded number of turns. `tools/plan.ts` uses graph-derived choices for the planned conversations it generates.
 - `crawl` systematically tries distinct dialogue options in exploration mode; it is not the goal-directed route driver.
 

@@ -16,6 +16,7 @@ import { indexObjectives } from './route/objectives.ts';
 import { formatPredicate } from './route/predicate.ts';
 import { exportReplaySpec } from './route/proof.ts';
 import { searchRoutes } from './route/search.ts';
+import { runGoalSurvey } from './route/survey.ts';
 import { attachRunnerSession, isUsefulTelemetryMessage, readSessionOrigin, type AttachedRunnerSession } from './route/session-adapter.ts';
 import { resolveProfileGraph } from './route/graph-cache.ts';
 import { loadWorkspaceIndex, writeWorkspaceIndex } from './route/deliveries.ts';
@@ -687,6 +688,7 @@ export async function runCli(argv: string[]): Promise<void> {
       '  paths   --graph <graph.json> | --profile <name> [--refresh] --from <script-node-id::procedure> [--to <script-node-id::procedure> | --goal-effect <effect-name> | --mode shortest-exit|coverage] [--forbid-effect <effect-name>] [--request <request.json>] --work <work-dir> [--limit N] [--visits-per-procedure N] [--json]',
       '  goals   --work <work-dir> [--limit <n>] [--json]',
       '  search  --work <work-dir> [--request <request.json>] [--goal <id>] [--top <n>] [--json]',
+      '  survey  --work <work-dir> [--request <request.json>] [--goals all|id,id] [--expansions N] [--seconds N] [--top N] [--out <dir>]',
       '  explain --work <work-dir> [--goal <id>] [--candidate <id>] [--expand <id>] [--tokens <n>]',
       '  auto    --graph <graph.json> [--mod <mod-dir>] | --profile <name> [--refresh] --work <work-dir> [--request <request.json>] [--json]',
       '  auto    ... --live --session <id> [--profile <name>]  attach and run one attempt; never launches or resets',
@@ -701,6 +703,7 @@ export async function runCli(argv: string[]): Promise<void> {
   else if (command === 'paths') cmdPaths(rest);
   else if (command === 'goals') cmdGoals(rest);
   else if (command === 'search') cmdSearch(rest);
+  else if (command === 'survey') runGoalSurvey(rest);
   else if (command === 'explain') cmdExplain(rest);
   else if (command === 'auto') await cmdAuto(rest);
   else if (command === 'export') cmdExport(rest);
@@ -708,7 +711,7 @@ export async function runCli(argv: string[]): Promise<void> {
   else if (command === 'inspect') await cmdInspect(rest);
   else if (command === 'act') await cmdAct(rest);
   else if (command === 'replay') throw new Error('"replay" was a route-spec export alias; use "export". Live route execution is "auto --live --session <id>".');
-  else throw new Error(`unknown command "${command}" (expected: index, goals, search, explain, auto, replay)`);
+  else throw new Error(`unknown command "${command}" (expected: index, goals, search, survey, explain, auto, replay)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
