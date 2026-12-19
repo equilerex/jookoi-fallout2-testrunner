@@ -12,7 +12,8 @@ Status: candidate map based on user-supplied research notes (2026-12-19). These 
 | Vault City → Jet antidote → Redding | Jet sample/data and Dr. Troy produce an antidote used by Dr. Johnson. | Required access and item/state handoffs; whether prerequisites can be bypassed. |
 | Vault City raider investigation → NCR/New Reno | Raiders evidence identifies Bishop; holodisk can be delivered or used as leverage. | Item/quest flags, recipients and whether outcomes exclude each other. |
 | NCR/Vault 15/Vault 13 → GECK → Arroyo return | Vault 15/Vault 13 leads to the GECK; returning it triggers an Arroyo raid/next arc. | Coordinates and access alternatives, Voice Module necessity, GECK acquisition/return and trigger. |
-| San Francisco/Navarro → tanker → Enclave | Fuel, FOB, NavCom and faction/plan branches enable the PMV Valdez trip. | Which elements are strictly required, available substitutes and each faction's branch effects. |
+| San Francisco/Navarro → tanker departure | Candidate graph milestones: fuel `goal:quest:1514-1500-532`, NavComp `goal:quest:1514-1501-533`, use FOB `goal:quest:1514-1502-534`, acquire FOB `goal:quest:1515-1602-512`. | These quest producers do not yet prove the actual departure condition. Link their guards/effects to tanker access; identify strict requirements, substitutes and faction effects. |
+| Enclave access → ending transition | `goal:terminal:encfite:map_exit_p_proc:endgame_slideshow` is the indexed terminal objective; its projection works from the gate state. | Map the normal route to `GVAR_ENCLAVE_FRANK_DEAD == 1`; do not treat terminal producer evidence as proof of route access. |
 
 ## Candidate irreversible or mutually exclusive outcomes
 
@@ -30,7 +31,7 @@ Status: candidate map based on user-supplied research notes (2026-12-19). These 
 
 - Vault 13 computer: Voice Module location/access, alternate acquisition and effect on intelligent deathclaws.
 - Sierra Army Depot: entry methods (skill/password/item) and turret readiness.
-- PMV Valdez: FOB, NavCom and fuel dependencies; verify all alternatives.
+- PMV Valdez: FOB, NavComp and fuel dependencies; verify all alternatives. The three quest goals are candidates until path evidence establishes necessity.
 - Any contested skill/item gate: record skill value, retry/random failure behavior, consumed resources and legal bypasses.
 
 ## Evidence rule

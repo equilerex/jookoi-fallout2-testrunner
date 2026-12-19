@@ -26,7 +26,7 @@ Keep story gates separate from readiness/XP loops. The supplied skill/level/gear
 The location inventory and candidate blocker relationships are tracked separately in [quest catalog](quest-catalog.md) and [blockage map](blockage-map.md). The full ranked graph goal snapshot is [graph objective index](graph-objective-index.md).
 
 - Vanilla profile index: cache key `f28265dd050b3a040a8a94c53eeb72b459ff414bd7f7220f8a7c78995f4caa4b`; builder `2026-12-19.4`; graph schema 2.
-- Terminal projection fix: `map_exit_p_proc` is now indexed as `exit`. A focused search with `global:499 = 1` returns one supported exit candidate and no missing producer. This validates the adapter projection only; it does not prove the normal route can reach `GVAR_ENCLAVE_FRANK_DEAD == 1` or the ending.
+- Terminal projection fix: `map_exit_p_proc` is indexed as `exit`. A focused search with `global:499 = 1` returns one supported exit candidate. This validates the adapter projection only; it does not prove the normal route can reach `GVAR_ENCLAVE_FRANK_DEAD == 1` or the ending.
 - Indexed Arroyo quest goals include Hakunin's garden (`GVAR_KILL_EVIL_PLANTS >= 6`), Mynoc's flint (`GVAR_ARROYO_SPEAR >= 3`), Smoke (`GVAR_ARROYO_DOG >= 5`), and returning the GECK (`GVAR_ARROYO_RETURN_GECK >= 1`). Their main-route relevance and ordering remain to be established from graph paths and gates.
 - Other indexed milestones include freeing Vic in Klamath/Den (`goal:quest:1501-200-100`), solving Gecko's powerplant (`goal:quest:1504-503-82`), fixing the Vault 13 computer (`goal:quest:1511-1200-487`), and the terminal endgame trigger above. Goal presence does not establish mandatory status or phase order.
 - Existing New Game Arroyo searches: dog goal produced 3 speculative candidates in 249 ms, but report status is `needs-observation`; first candidate assumes an NPC conversation guard and unresolved `game_time`. A bounded dog-success variant hit its 8-second budget. Flint search hit its 40,000 frontier limit with no candidate and missing character, item, and local facts. These are model/search limits, not negative game results.
@@ -34,7 +34,7 @@ The location inventory and candidate blocker relationships are tracked separatel
 
 ## Next
 
-Inspect the missing terminal producer and relevant goal/action links in the cached graph. Search section goals independently; do not repeat the unchanged terminal search. Add transitions only with graph evidence. Live validation waits until a reviewed, bounded section spec exists.
+Generate the all-goal graph survey in one bounded batch and retain its durable compact outputs. Review candidate routes and blockers against these phase hypotheses; add transitions only with graph evidence. Use live runs to resolve specific unresolved dialogue/state changes or validate a reviewed section spec, not to manually discover every quest. The ending trigger and the route to its gate are separate questions.
 
 ## Runtime policy
 

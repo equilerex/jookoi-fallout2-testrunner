@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: [`Vanilla Fallout 2 main-quest path and phased examples`](2026-12-19-vanilla-fallout-2-main-quest-path-and-phased-examples.md). Create the reusable route-reference skill and vanilla knowledge pack from the cached graph plus supplied story/progression notes, then author and review one continuous New Game-to-ending spec before a bounded validation run. Mutants Rising is deferred until the vanilla workflow is tuned. The agent-process plan's delivery 6 remains blocked; Phase 4 remains partial/paused.
+Current focus: [`Vanilla Fallout 2 main-quest path and phased examples`](2026-12-19-vanilla-fallout-2-main-quest-path-and-phased-examples.md). The route-reference skill and initial vanilla knowledge pack exist. Complete the graph-first all-goal survey after the current survey-script repair, review candidates and blockers, then author and review one continuous New Game-to-ending spec before a bounded validation run. Mutants Rising is deferred until the vanilla workflow is tuned. The agent-process plan's delivery 6 remains blocked; Phase 4 remains partial/paused.
 
 Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
 

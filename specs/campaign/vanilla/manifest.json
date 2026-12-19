@@ -5,6 +5,21 @@
   "status": "discovery",
   "continuousStart": "new-game",
   "endingGoal": "goal:terminal:encfite:map_exit_p_proc:endgame_slideshow",
+  "goalPolicy": "Graph-listed goals are candidates, not required campaign objectives, until a route gate or design source establishes necessity.",
+  "requiredGoals": [],
+  "candidateGoals": [
+    "goal:quest:1500-100-9",
+    "goal:quest:1500-110-183",
+    "goal:quest:1500-120-191",
+    "goal:quest:1501-200-100",
+    "goal:quest:1504-503-82",
+    "goal:quest:1511-1200-487",
+    "goal:quest:1500-130-480",
+    "goal:quest:1514-1500-532",
+    "goal:quest:1514-1501-533",
+    "goal:quest:1514-1502-534",
+    "goal:quest:1515-1602-512"
+  ],
   "referenceFiles": [
     "quest-catalog.md",
     "blockage-map.md",
@@ -37,7 +52,7 @@
     },
     {
       "id": "klamath-den-leads",
-      "phase": 2,
+      "phase": 1,
       "order": 3,
       "status": "design-hypothesis",
       "entry": "earned departure from Arroyo",
@@ -47,22 +62,28 @@
     },
     {
       "id": "vault-city-gecko-geck",
-      "phase": 3,
+      "phase": 2,
       "order": 4,
       "status": "design-hypothesis",
       "entry": "earned early-game state",
-      "goals": [
-        "goal:quest:1504-503-82",
-        "goal:quest:1511-1200-487",
-        "goal:quest:1500-130-480"
-      ],
-      "exit": "GECK returned to Arroyo",
+      "goals": ["goal:quest:1504-503-82"],
+      "exit": "vehicle/readiness gates assessed; route to the GECK path identified",
+      "spec": null
+    },
+    {
+      "id": "new-reno-ncr-vault-15-vault-13-geck",
+      "phase": 3,
+      "order": 5,
+      "status": "design-hypothesis",
+      "entry": "earned mid-early campaign state",
+      "goals": ["goal:quest:1510-1100-169", "goal:quest:1511-1200-487", "goal:quest:1500-130-480"],
+      "exit": "GECK returned to Arroyo and resulting campaign state recorded",
       "spec": null
     },
     {
       "id": "san-francisco-navarro-access",
       "phase": 4,
-      "order": 5,
+      "order": 6,
       "status": "design-hypothesis",
       "entry": "GECK-return state and resulting world state",
       "exit": "earned tanker/Enclave access state",
@@ -71,7 +92,7 @@
     {
       "id": "enclave-finale",
       "phase": 5,
-      "order": 6,
+      "order": 7,
       "status": "design-hypothesis",
       "entry": "earned Enclave access state",
       "exit": "actual ending transition",
@@ -80,7 +101,8 @@
   ],
   "openGraphGaps": [
     "The terminal exit producer is indexed and its adapter projection is verified from the gate state; the normal path to GVAR_ENCLAVE_FRANK_DEAD == 1 remains to be mapped.",
-    "Arroyo quest ordering and the departure transition are not established.",
-    "Later phase order comes from supplied design notes and requires graph/source validation."
+    "Arroyo quest ordering and the departure transition are not established; listed Arroyo quest goals are candidates, not mandatory requirements.",
+    "Klamath/Den, vehicle/readiness, GECK and endgame phase order comes from supplied design notes and requires graph/source validation.",
+    "San Francisco fuel, FOB, NavComp and faction quest goals are candidate gate components; their necessity and alternatives remain unverified."
   ]
 }

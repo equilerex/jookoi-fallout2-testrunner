@@ -20,8 +20,8 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 
 - Objective: create a reusable graph/design-informed Fallout 2 campaign reference pack, then author one continuous vanilla playthrough example.
 - Phase: route-reference workflow and vanilla knowledge pack.
-- Next: finish and inspect the bulk goal survey on the reused index, then derive continuous route sections from verified edges and research notes.
-- Stop: references distinguish graph evidence, design intent and unresolved claims; no live validation before continuous spec review.
+- Next: retarget the bulk survey at the story set in `docs/campaign-planning-notes.md`. Do not rerun the 110-goal state search. Then author section specs from the producer report plus design notes.
+- Stop: survey preserves partial results within five minutes; no live campaign run before a continuous section spec is reviewed.
 - Runtime: none.
 
 ## Graph provenance
@@ -55,8 +55,11 @@ The sibling work reports share the same New Game fingerprint `56a8ba5803d6` and 
 - Added vanilla location catalog, candidate blockage map, phased map/manifest and a compact 110-goal index from the cached graph.
 - Search evidence exposed and fixed an adapter omission: `map_exit_p_proc` now projects to `exit`; the focused post-gate search passes. Normal route reachability remains unverified.
 - Vanilla execution contract: configured original Fallout 2 folder with the repository's CE engine; no ordinary game-folder copies.
-- Added `tools/route/survey.ts` for one bounded recursive search per selected/all goal, with summary, producer and blocker CSVs plus compact JSON candidates. The first 110-goal offline survey is running from the reused adapter index (600 expansions/1s per goal); no game session is active.
-- Expanded `docs/system-lifecycle.md` into a reviewable system/data/algorithm handoff. The first trial spec can proceed while the user reviews it.
+- Added graph-first all-goal survey, opt-out graph-only mode, five-minute overall cap, per-goal progress/error capture and partial report persistence. Shareable output is under `specs/campaign/vanilla/graph-survey/`.
+- Reran goal diagnostics: dog quest returns `needs-observation`; its cheapest candidate invokes `acdog.destroy_p_proc` and assumes unknown speech/intelligence/game-time guards, so do not export as a rescue spec. Flint quest returns `budget-exhausted` with missing inventory/character/local producers and cycles; this is not a negative gameplay result.
+- Expanded `docs/system-lifecycle.md` and audited the external review: lexicographic score (not blended), no cross-run evidence overlay, build progression gap, and incomplete map/runtime actor identity.
+- Current 110-goal survey writes directly to the repository; graph cache and raw outcomes remain in `_runs/`. No game session is active.
+- Survey implementation repair is in progress under separate ownership; this checkpoint is documentation-only. The manifest now explicitly separates unproven candidate goals from required goals, distinguishes readiness from the GECK route, and keeps tanker-departure evidence separate from the terminal ending trigger.
 - Corrected `fight` documentation: sturdy healing is explicit and off by default; earned routes exclude it.
 
 ## Acceptance
