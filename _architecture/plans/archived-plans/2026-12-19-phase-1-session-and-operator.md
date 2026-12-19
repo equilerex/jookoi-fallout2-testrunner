@@ -1,5 +1,7 @@
 # Phase 1 — Reuse a named live session and prove the operator loop
 
+Status: done.
+
 Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-runner-implementation-plan.md). Requirements: [goals brief](../2026-12-19-test-runner-requirements-and-goals.md).
 
 **Purpose:** make fast repeatable checks possible without launching/closing the game for every stage, and confirm the AI one-off workflow uses the same primitives as authored tests.
@@ -35,6 +37,10 @@ Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-
 - Attempt and ID lookup return scoped summaries/details. Default durable `session.jsonl` filters ambient/protocol noise; verbose mode persists it all. The live viewer's active record endpoint retains the full in-memory stream.
 - The live target action entered an incidental ant encounter. It was cleared with the runner's fight step; follow-up observation confirmed combatants 0, and the same game process remains running. The fight report could not be written outside the workspace sandbox; this did not affect the game or route attempt evidence.
 - `node --test tools/route/*.test.ts tools/telemetry-policy.test.ts`: 29 passed. `git diff --check`: clean.
+
+## Fold-out
+
+Durable session and telemetry policy lives in `AGENTS.md`, `USAGE.md`, `TELEMETRY.md`, and `_architecture/ARCHITECTURE.md`; current phase status lives in the semantic live runner roadmap.
 
 ## Out of scope
 

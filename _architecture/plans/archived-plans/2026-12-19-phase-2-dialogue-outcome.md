@@ -1,8 +1,10 @@
 # Phase 2 — Prove one semantic dialogue consequence
 
+Status: done.
+
 Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-runner-implementation-plan.md). Requirements: [goals brief](../2026-12-19-test-runner-requirements-and-goals.md).
 
-Foundation dependency: [make the dependency graph the semantic source](../archived-plans/2026-12-19-dependency-graph-semantic-source.md). The user requires live acceptance on vanilla Fallout 2 and library input support for both vanilla and mods.
+Foundation dependency: [make the dependency graph the semantic source](2026-12-19-dependency-graph-semantic-source.md). The user requires live acceptance on vanilla Fallout 2 and library input support for both vanilla and mods.
 
 **Purpose:** establish a vertical slice from a requested quest-state effect through automatic branch selection to live post-transition proof.
 
@@ -45,3 +47,8 @@ Graph-to-executor mapping and proof: runner. Missing live menu identity: CE fork
 - **Review verification:** `npm run test:route` passes 55/55; changed TypeScript/JavaScript syntax checks and `git diff --check` pass. Builder viewer HTML rebuilt. The modder demo graph rebuild and browser UI check remain environment-blocked: local `demo_graphs.local.json` and Chrome/Edge are unavailable. Fixture-based builder/cache tests pass, including same-size/same-mtime content change detection.
 - **Review findings fixed:** `run SPEC --instance yes` previously dropped `--instance` when forwarding start options. It is now forwarded. Starting an explicit instance now refuses an existing unmarked folder instead of recursively deleting it, and has a preservation regression test. The outcome writer enforces shard limits including serialization overhead. Runner usage and engine provenance text were reconciled with current behavior/build.
 - Phase 2 is complete. Phase 3 is the next review-gated phase; do not broaden into earned quest completion until its dynamic-world target/navigation gate is met.
+
+## Fold-out
+
+Graph inputs and cache contract live in _architecture/ARCHITECTURE.md and the archived graph-source plan; current phase status lives in the semantic live runner roadmap.
+

@@ -1,5 +1,7 @@
 # Phase 3 — Resolve targets and navigate from current world state
 
+Status: done.
+
 Roadmap: [`semantic live test runner roadmap`](../2026-12-19-semantic-live-test-runner-implementation-plan.md). Requirements: [goals brief](../2026-12-19-test-runner-requirements-and-goals.md).
 
 **Purpose:** keep routes working as actors move or maps are rearranged, without fixing target identity to a tile or pixel.
@@ -49,3 +51,8 @@ Semantic selector/runtime resolution: runner. Enumeration completeness/object id
 - Investigation found this was a stop-ordering bug, not evidence of an engine crash: stop shut the process down before the CLI's ordinary post-command combat settlement could run. In a recovery attempt the fight driver settled one encounter in two player turns at 41/41 HP, then a second delayed encounter began and remained unresolved when stop was requested. Runner stop now checks live combat first, settles automated combat before shutdown, refuses active manual combat unless `--force yes` is supplied, and avoids post-stop settlement against a deleted descriptor. F074 records the still-unresolved second encounter and the unverified live stop integration.
 - Semantic waypoint walking is implemented for spec `walk` steps using `who`, `name`, or `script`, optionally narrowed by `kind`. It resolves the current actor tile after each movement segment and stops after eight attempts or on unreachable/no-progress conditions. Ambiguous names and repeated script identities refuse before movement. A fixture moves the actor after the first click and verifies the second click uses its refreshed tile; the vanilla live demo completed `goto artemple.map` (patched setup) followed by `walk script:751` in 1.9 seconds. Report: `_runs/vanilla/f2-sessions/2026-12-19T13-11-20-916Z/phase3-semantic-walk-demo.report.json`. Startup emitted known probe/script findings F022, F060, F061, F064, and F065; no combat or crash occurred.
 - Phase 3 review passed after fixing the ambiguous semantic-walk target case. Selector rebinding and changed-path navigation have live vanilla evidence; a moving actor is covered by the semantic-walk fixture and followed by a live semantic walk; semantic exits transition maps; partial lists and ambiguity refuse safely. The Klint dialogue option confirmation gap and live stop-during-combat integration remain explicit limitations. Full route suite passes 66/66. Phase 3 acceptance is scoped to target resolution/navigation and the phase is accepted; carry the two integration gaps forward as non-blocking investigations.
+
+## Fold-out
+
+Target identity, enumeration limits, and live action rules live in AGENTS.md, USAGE.md, and _architecture/ARCHITECTURE.md; current phase status and remaining integration gaps live in the semantic live runner roadmap.
+

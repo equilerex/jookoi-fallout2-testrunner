@@ -1,6 +1,6 @@
 # Agent work process, architecture and telemetry
 
-Session: 19-12-2026 19:36. Status: draft.
+Session: 19-12-2026 19:36. Status: in progress.
 
 ## Context
 
@@ -10,10 +10,10 @@ This plan is the prerequisite to further Phase 4 live work. Do not start new gam
 
 ## Current work card
 
-- Objective: provide a compact, configurable AI feed without changing viewer or durable-log behavior.
-- Phase: delivery 2 passed its focused gate; awaiting review.
-- Next: after review, start delivery 3 (run guardrails).
-- Stop: hold at the review gate; no live game needed for this delivery.
+- Objective: reconcile the central roadmap, plan states, and dependencies before further implementation.
+- Phase: delivery 2 complete; review underway.
+- Next: finish plan inventory/archive, then delivery 3 gap audit.
+- Stop: roadmap links/states agree with implementation and the next dependency is explicit; no game run.
 
 ## Design
 
@@ -37,12 +37,12 @@ Use the architecture map and symbol/identifier searches first. Read only the own
 
 1. **Navigation contract — complete.** `AGENTS.md` holds a temporary contract and points to this plan. `_architecture/ARCHITECTURE.md` maps runtime flow, ownership, graph provenance, and question-to-symbol anchors. Targeted `rg` searches confirmed the indexed runner, dialogue/spec, graph, telemetry, and CE protocol anchors. No game run or tests were needed. Gate passed: these owners are findable from read-path docs without a source-tree scan.
 2. **Agent telemetry feed — complete.** `f2.ts listen` projects a bounded live feed from the full in-memory record; `--types` selects message/record categories and event names, `--fields` supports dotted paths and array projection, `--from now|start` controls the cursor, and duration/poll rate are bounded. The live viewer remains full; durable filtering and verbose persistence are unchanged. Five focused fixtures pass: full-stream vs durable vs agent projections, selected state paths, explicit noise opt-in, invalid options, and bounded cursor paging. CLI help is available without a session. No live game run was needed.
-3. **Run guardrails.** Encode the work-card/run contract in the runner workflow, including finite budgets, repeated-state detection, evidence capture, checkpointing, and actionable stop reasons. Gate: a bounded fixture proves the runner stops on budget/repeated state and emits a concise report that distinguishes tool error, uncertainty, failure branch, and pass.
-4. **Build-aware outcomes.** Extend graph/action semantics to represent build applicability, outcome branches, side effects, evidence/confidence, and objective-based alternatives. Identify and repair graph-builder omissions where required; do not fabricate edges. Gate: deterministic fixtures cover unavailable-by-build actions, success/failure/critical failure, side effects, and bounded replan after a changed state.
+3. **Run guardrails — next, gap audit first.** Reuse the bounded live loop in `tools/route/loop.ts` (16 probes, 5 repairs, 12 live replans, 10 minutes, repeated-menu and divergence stops, and per-action attempt limits). Map those controls to the work/run contract and identify only missing cross-workflow behavior; do not add a parallel budget layer or duplicate existing fixtures. Gate: a concise coverage map names the existing evidence and any concrete gap. Add a fixture only for a confirmed uncovered rule.
+4. **Build-aware outcomes — gap audit.** Existing schema has outcome classes, `probability`, retry limits and character facts; route search scores irreversible risk and `survival.ts` bounds chance retries. Audit how builders populate and consumers use these fields. Add only missing build applicability (`available`, `unavailable`, `uncertain`), side-effect coverage or policy handling supported by graph/runtime evidence. Do not duplicate probability/retry infrastructure or infer missing graph edges. Gate: documented field/consumer map plus focused fixtures for genuinely new semantics.
 5. **Reusable workflow extraction.** After the workflow is exercised and its boundaries are stable, extract the generic infrastructure-plan rules into reusable guidance (authoritative source in this workspace; sync/copy elsewhere when requested). Reduce `AGENTS.md` to a pointer plus runner-specific rules, including Fallout run controls. Gate: the reusable guidance applies to a large infrastructure plan without Fallout assumptions, while ordinary runner work still inherits the correct game-specific constraints.
 6. **Focused proof and Phase 4 resumption.** Review deliverables 1–5 together. Only then identify a single unresolved runtime question and run one minimal validation with declared profile, provenance, setup, budgets, and evidence. Continue Phase 4D continuous vanilla acceptance only after the reusable tooling gates pass; retain vanilla and mod profiles as separate supported sources. Gate: reviewer confirms each result answers its stated question and did not depend on manual route construction.
 
-Review each numbered delivery before starting the next. If a gate fails, fix the underlying deliverable and rerun only its fixture; defer live play unless runtime behavior itself is the named unknown. The existing Phase 4B timed-use observation remains diagnostic: no delayed blast or barrier effect is proven.
+Review each numbered delivery before starting the next. If a gate fails, fix the underlying deliverable and rerun only its fixture; defer live play unless runtime behavior itself is the named unknown. The existing Phase 4B timed-use observation remains diagnostic: no delayed blast or barrier effect is proven. Plan review found that deliveries 3 and 4 overlap existing route budgets/outcome fields; both now start with a reuse/gap audit.
 
 ## Acceptance
 
