@@ -12,6 +12,10 @@ test('default telemetry keeps meaningful outcomes and errors while dropping ambi
   assert.equal(isMeaningfulMessage({ type: 'log', text: 'engine exception' }), true);
 
   const policy = new DurableRecordPolicy(false);
+  assert.equal(policy.shouldPersist({ unreadable: '{"type":"log","text":"\\nGsound: playing ambient map sfx: gntlwind"}' }), false);
+  assert.equal(policy.shouldPersist({ unreadable: '{"type":"log","text":"ERROR: invalid script state"}' }), true);
+  assert.equal(policy.shouldPersist({ unreadable: '{"type":"event","name":"script_error","message":"failed"}' }), true);
+  assert.equal(policy.shouldPersist({ unreadable: 'not JSON' }), true);
   assert.equal(policy.shouldPersist({ intent: 'click exit' }), true);
   assert.equal(policy.shouldPersist({ sent: { cmd: 'observe' } }), false);
   assert.equal(policy.shouldPersist({ sent: { cmd: 'click', x: 10, y: 20 } }), true);

@@ -9,11 +9,11 @@ One scenario or a series. Each one needs a trigger and a result this runner can 
 
 Use the shipped scripts when they already expose the behavior. `setup`, `goto`, and an isolated spec are part of that. Edit the run copy when you need to see how a value or a branch behaves and the shipped script will not show it. Record the edit. That result is the edited copy, not the unmodified mod. Do not edit `../fo2-mutantsrising/` or the clean upstream clones. `setup` is the runner command that evals extra SSL. A source edit has no runner command.
 
-The game folder comes from `--game-dir`, `F2_GAME_DIR`, `--profile` (`f2.local.json`), or `gameDir` in `f2.local.json`. On start, `engineExe` (`--engine`, `F2_ENGINE_EXE`, the run folder's `f2-defaults.json`, then `f2.local.json`) is copied over `<game folder>/fallout2-ce.exe` when that source file exists. The runner launches that exe. It does not launch sfall.
+The game folder comes from `--game-dir`, `F2_GAME_DIR`, `--profile` (`f2.local.json`), or `gameDir` in `f2.local.json`. The runner launches the configured `engineExe` from its build/bundle path with the selected game folder as working directory; it never copies over the game's executable. It does not launch sfall.
 
-Pass `--session ID` on start and every later command when more than one session is open. A second start on the same session file fails while the pid is alive.
+Pass `--session ID` on start and every later command when more than one session is open. Only one session may use a game folder. To request a parallel copy, pass `--session ID --instance yes`; the runner preserves and refuses an existing unmarked instance folder.
 
-Unless `--window show`, start rewrites `windowed=0` to `windowed=1` in the run folder's `fallout2.cfg`.
+The runner always starts windowed. It always opens the desktop viewer after a successful start.
 
 ## Start order
 
@@ -70,19 +70,19 @@ A click rests 300ms, then presses for 80ms. The rest calls `look_at_p_proc`. The
 
 `expect` is a case-insensitive regex for `dialog` (current reply plus options) and `heard`. `screen`, `map`, and `tile` are exact. `open` is the `open` field of the object on the acted tile. `event` matches one engine event where every given field is `===`. A refusal line fails the step unless `expect.heard` matches it. Combat that the step did not ask for fails it (`fight`, or `expect.screen` starting with `combat`, is the ask).
 
-`talk` fails with `no dialog opened` when the screen is not `dialog` and the step has no `expect`. `choose` takes an option number (1-based) or a regex. `walk` fails when the player tile is not the tile it stopped on, unless the screen is already combat. `fight` defaults to `sturdy: true` (heal every player turn), advances opponent turns, and has no default turn, combatant, or damage cap. It stops after 8 consecutive player turns with no successful hit or other combat state progress. Explicit `limits` may add scenario-specific caps.
+`talk` fails with `no dialog opened` when the screen is not `dialog` and the step has no `expect`. `choose` takes an option number (1-based) or a regex. `walk` fails when the player tile is not the tile it stopped on, unless the screen is already combat. `fight` defaults to `sturdy: false`; healing is opt-in. It spends available attacks and movement, yields with Space when no useful action remains, advances opponent turns, and resumes on the next player turn. It stops after 8 consecutive player turns with no hit, movement, flee, or target-state change. Explicit `limits` may add scenario-specific turn, combatant, or damage caps.
 
 With `checkpoints` left on, the runner saves before each step while the screen is `field`. The name is `<spec file>-step-<N>`. A failed step prints `node tools/f2.ts start --checkpoint <name>`, writes `fail-step-N.png`, and stops the spec. The report is `<spec file>.report.json` in the session folder. `save` with a `name` is a milestone.
 
 ## Checkpoints
 
-`save` and `load` work only on screen `field`. The name is letters, digits, `.`, and `-`. The copy is `<game folder>/f2-checkpoints/<name>/`, taken from save slot 10. The manifest beside it stores `patched`, the map, a mod hash, and the exe size.
+`save` and `load` work only on screen `field`. The name is letters, digits, `.`, and `-`. The copy is `<game folder>/f2-checkpoints/<name>/`, taken from save slot 10. The manifest beside it stores `patched`, the map, a mod hash, and the engine size plus SHA-256 fingerprint.
 
-`load` copies it back, presses the load key, and warns when the manifest is missing, the mod hash differs, or `fallout2-ce.exe` size differs. The mod hash covers `scripts`, `MAPS` or `maps`, and `proto` under `mods/`. A save keeps its own copy of every map it touched. Patched on the loaded session comes from the manifest, not from this process.
+`load` copies it back, presses the load key, and warns when the manifest is missing, the mod hash differs, or the configured engine fingerprint differs. The mod hash covers `scripts`, `MAPS` or `maps`, and `proto` under `mods/`. A save keeps its own copy of every map it touched. Patched on the loaded session comes from the manifest, not from this process.
 
 ## What a session records
 
-The record is `<game folder>/f2-sessions/<timestamp>/session.jsonl`. `run` prints the digest and writes `digest.json` and `digest.txt` next to it. Exit writes them again.
+The record is `<game folder>/f2-sessions/<timestamp>/session.jsonl`. By default it keeps meaningful events and action evidence; `--verbose yes` on `start` persists the full stream. The active viewer receives the full in-memory stream either way. `run` prints the digest and writes `digest.json` and `digest.txt` next to it. Exit writes them again.
 
 ```text
 node tools/digest.ts SESSION_FOLDER --run GAME_FOLDER

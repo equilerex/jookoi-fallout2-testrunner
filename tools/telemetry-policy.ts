@@ -22,6 +22,10 @@ export class DurableRecordPolicy {
   shouldPersist(entry: any): boolean {
     if (this.verbose) return true;
     if (entry?.received) return isMeaningfulMessage(entry.received);
+    if (typeof entry?.unreadable === 'string') {
+      try { return isMeaningfulMessage(JSON.parse(entry.unreadable)); }
+      catch { return true; }
+    }
     if (entry?.heartbeat) {
       const screen = String(entry.heartbeat.screen ?? '');
       const changed = screen !== this.lastHeartbeatScreen;
