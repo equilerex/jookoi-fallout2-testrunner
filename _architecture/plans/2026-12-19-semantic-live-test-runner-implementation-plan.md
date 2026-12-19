@@ -4,7 +4,9 @@ Date: 2026-12-19. Status: Phases 1–3 accepted; Phase 4 is paused pending the p
 
 Current focus: [`agent work process, architecture and telemetry`](2026-12-19-agent-work-process-architecture-and-telemetry.md), delivery 2 (filtered live agent feed). Delivery 1 (session contract and navigation map) is complete. Resume Phase 4 only after the process plan's review gates pass.
 
-Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. All phases are approved with review between phases.
+Maintenance: this is the central status item. Check it at each checkpoint and update it immediately when work starts, pauses, resumes, completes, or changes focus; update before commits, phase transitions, and handoffs. Keep detours linked here and preserve paused phase status.
+
+Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. All phases are approved with review between phases. Keep status and current focus synchronized when work is added, paused, resumed, completed, or diverted to a cross-cutting plan; a detour changes the focus without erasing phase progress.
 
 ## The three workflows
 

@@ -11,9 +11,9 @@ This plan is the prerequisite to further Phase 4 live work. Do not start new gam
 ## Current work card
 
 - Objective: provide a compact, configurable AI feed without changing viewer or durable-log behavior.
-- Phase: delivery 2, agent telemetry feed.
-- Next: commit bounded cursor paging, then run focused projection/cursor fixtures and CLI help; update the delivery state.
-- Stop: focused fixtures pass and output policies are documented; no live game needed.
+- Phase: delivery 2 passed its focused gate; awaiting review.
+- Next: after review, start delivery 3 (run guardrails).
+- Stop: hold at the review gate; no live game needed for this delivery.
 
 ## Design
 
@@ -36,7 +36,7 @@ Use the architecture map and symbol/identifier searches first. Read only the own
 ## Deliverables and gates
 
 1. **Navigation contract — complete.** `AGENTS.md` holds a temporary contract and points to this plan. `_architecture/ARCHITECTURE.md` maps runtime flow, ownership, graph provenance, and question-to-symbol anchors. Targeted `rg` searches confirmed the indexed runner, dialogue/spec, graph, telemetry, and CE protocol anchors. No game run or tests were needed. Gate passed: these owners are findable from read-path docs without a source-tree scan.
-2. **Agent telemetry feed — implementation in progress.** `f2.ts listen` projects a bounded live feed from the full in-memory record; `--types` selects message/record categories and event names, `--fields` supports dotted paths and array projection, `--from now|start` controls the cursor, and duration/poll rate are bounded. The live viewer remains full; durable filtering and verbose persistence are unchanged. Gate: focused fixture evidence shows full viewer data, filtered durable data, and selected compact agent output from the same records, including selected state fields and explicit noise opt-in.
+2. **Agent telemetry feed — complete.** `f2.ts listen` projects a bounded live feed from the full in-memory record; `--types` selects message/record categories and event names, `--fields` supports dotted paths and array projection, `--from now|start` controls the cursor, and duration/poll rate are bounded. The live viewer remains full; durable filtering and verbose persistence are unchanged. Five focused fixtures pass: full-stream vs durable vs agent projections, selected state paths, explicit noise opt-in, invalid options, and bounded cursor paging. CLI help is available without a session. No live game run was needed.
 3. **Run guardrails.** Encode the work-card/run contract in the runner workflow, including finite budgets, repeated-state detection, evidence capture, checkpointing, and actionable stop reasons. Gate: a bounded fixture proves the runner stops on budget/repeated state and emits a concise report that distinguishes tool error, uncertainty, failure branch, and pass.
 4. **Build-aware outcomes.** Extend graph/action semantics to represent build applicability, outcome branches, side effects, evidence/confidence, and objective-based alternatives. Identify and repair graph-builder omissions where required; do not fabricate edges. Gate: deterministic fixtures cover unavailable-by-build actions, success/failure/critical failure, side effects, and bounded replan after a changed state.
 5. **Reusable workflow extraction.** After the workflow is exercised and its boundaries are stable, extract the generic infrastructure-plan rules into reusable guidance (authoritative source in this workspace; sync/copy elsewhere when requested). Reduce `AGENTS.md` to a pointer plus runner-specific rules, including Fallout run controls. Gate: the reusable guidance applies to a large infrastructure plan without Fallout assumptions, while ordinary runner work still inherits the correct game-specific constraints.

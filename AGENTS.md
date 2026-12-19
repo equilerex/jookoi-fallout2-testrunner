@@ -32,6 +32,11 @@ Available game controls include `node tools/f2.ts observe` (structured map, near
   - `.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md` — campaign route planning.
   - `.agents/skills/jookoi-fallout2-modder/SKILL.md` — SSL, prototypes, scripts, engine behavior and mod data.
 
+## Development roadmap
+
+- `_architecture/plans/2026-12-19-semantic-live-test-runner-implementation-plan.md` is the central, authoritative status item. Read it at task start and each checkpoint; follow its current focus and linked plan.
+- Keep it continuously current: update immediately when work is added, paused, resumed, completed, or focus changes. Update before commits, phase transitions, and handoffs. Link cross-cutting detours and preserve the paused phase's status. Keep details in linked plans.
+
 ## Fast demo workflow
 
 Prefer one session and batch related setup into one call. Use `vanilla` for standard Fallout 2; sessions use the configured game folder directly by default.

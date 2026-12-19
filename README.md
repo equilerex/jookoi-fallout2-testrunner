@@ -32,6 +32,10 @@ Drive scenarios with an AI agent, or play manually side by side with live teleme
 - ✅ **Background windowed mode:** never goes fullscreen and never steals focus.
 - ⚠️ **Long autonomous quest paths:** route tooling is basic and still burns too many tokens to run hands-off end to end.
 
+## Development roadmap
+
+The [semantic live test runner roadmap](_architecture/plans/2026-12-19-semantic-live-test-runner-implementation-plan.md) is the central phase index and authoritative current-work status. It links the requirements brief, phase plans, and active cross-cutting work. Keep it continuously current: update it when work starts, pauses, resumes, completes, or changes focus, and before commits, phase transitions, or handoffs. Keep implementation detail in the linked plan.
+
 <p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
 
 ## Part of a three-repo setup
