@@ -1,0 +1,62 @@
+# Agent work process, architecture and telemetry
+
+Session: 19-12-2026 19:36. Status: draft.
+
+## Context
+
+Repeated scope drift has spent time on live play and route specs when the task was infrastructure. The repository needs an executable work contract: bounded research/validation, compact code navigation, useful agent telemetry, and RPG outcomes that account for character-specific risk. `_architecture/ARCHITECTURE.md` exists but does not yet enforce this workflow.
+
+This plan is the prerequisite to further Phase 4 live work. Do not start new gameplay specs or runs until the plan is reviewed and its run contract is implemented.
+
+## Design
+
+### Work contract
+
+Every task starts with a short work card in the active plan: objective, deliverable, current phase, next action, stop condition, and whether live execution is needed. A live run additionally declares one research or validation question, expected evidence and decision, profile/build and setup provenance, allowed actions, finite time/action/damage/replan budgets, and stop conditions. No question/evidence pair means no run. Manual exploration and static walkthrough specs are out of scope.
+
+On a failed or uncertain result, preserve evidence, update the underlying tool/model offline, then allow one targeted rerun if it can resolve the question. Never repeat an unchanged frontier. Report tool failure, game uncertainty, failure-path outcome, and verified pass distinctly. Long work gets a concise status checkpoint at each stable delivery and at least every 20 minutes; commit each coherent work-in-progress milestone before validation. A failed validation does not prevent committing the WIP.
+
+### Build-aware action planning
+
+Represent each action as available, unavailable for the current build, or uncertain. Derive applicability from known SPECIAL, skills, perks, equipment, consumables, target state, and graph/runtime evidence. Model success, ordinary failure, critical failure, and material side effects, including damage, combat, quest/faction changes, rewards, and lockouts. Store chance only when supported; otherwise retain explicit uncertainty.
+
+After a failure, observe resulting state and replan within budget; never assume success or retry blindly. Rank supported alternatives by configured risk, cost, or coverage objective. Examples such as skill use, shooting an attackable trap, triggering it with a valid explosion, bypassing it, or accepting damage illustrate the model, not universal actions. Do not hardcode Fallout 2 mechanics into generic planning.
+
+### Source and evidence discipline
+
+Use the architecture map and symbol/identifier searches first. Read only the owning file and relevant code slice; avoid whole-file reads for large modules and do not reread unchanged material already established in the current task. Update the map when boundaries or ownership change. Graph results are cached by source/profile identity and refreshed only on changed inputs or explicit request; record graph provenance with conclusions. Missing graph edges are unknown, not inferred outcomes.
+
+## Deliverables and gates
+
+1. **Navigation contract.** Extend `_architecture/ARCHITECTURE.md` with a compact lifecycle/data-flow map, module ownership, command entry points, and a question-to-file/symbol index. Add a short `AGENTS.md` pointer and targeted-reading rule. Gate: a cold agent can locate the owner of runner commands, telemetry, graph, dialogue, and live execution from these read-path files without scanning source trees.
+2. **Agent telemetry feed.** Specify and implement a configurable compact feed for selected event types and state fields. Keep the live viewer's full stream. Durable logs stay meaningful by default with verbose opt-in. Suppress boot chatter, music and repetitive raw object attributes by default; permit explicit opt-in. Gate: fixture evidence shows the same session can serve full viewer output, filtered durable output, and a selected compact agent feed without losing requested facts.
+3. **Run guardrails.** Encode the work-card/run contract in the runner workflow, including finite budgets, repeated-state detection, evidence capture, checkpointing, and actionable stop reasons. Gate: a bounded fixture proves the runner stops on budget/repeated state and emits a concise report that distinguishes tool error, uncertainty, failure branch, and pass.
+4. **Build-aware outcomes.** Extend graph/action semantics to represent build applicability, outcome branches, side effects, evidence/confidence, and objective-based alternatives. Identify and repair graph-builder omissions where required; do not fabricate edges. Gate: deterministic fixtures cover unavailable-by-build actions, success/failure/critical failure, side effects, and bounded replan after a changed state.
+5. **Focused proof and Phase 4 resumption.** Review deliverables 1–4 together. Only then identify a single unresolved runtime question and run one minimal validation with declared profile, provenance, setup, budgets, and evidence. Continue Phase 4D continuous vanilla acceptance only after the reusable tooling gates pass; retain vanilla and mod profiles as separate supported sources. Gate: reviewer confirms each result answers its stated question and did not depend on manual route construction.
+
+Review each numbered delivery before starting the next. If a gate fails, fix the underlying deliverable and rerun only its fixture; defer live play unless runtime behavior itself is the named unknown. The existing Phase 4B timed-use observation remains diagnostic: no delayed blast or barrier effect is proven.
+
+## Acceptance
+
+- Every implementation session has a visible objective, phase, next action, and bounded stop condition.
+- No live run starts without a named question, expected evidence, and decision it will enable.
+- Agents can find relevant code through the compact read-path map and targeted searches.
+- Viewer, durable logs, and agent feed have distinct, documented output policies.
+- Character-dependent options and adverse outcomes remain explicit; unsupported actions/outcomes remain uncertain.
+- Vanilla and mod graph provenance are independent; cached results refresh only on changed inputs or demand.
+- Each milestone is committed before validation, and each phase has a review gate.
+
+## Non-goals
+
+Static walkthrough creation, exhaustive manual map traversal, forced success of probabilistic actions, and a single canonical character/path. Trap-specific tuning remains deferred unless a named proof is blocked by it.
+
+## Fold-out
+
+- Durable task-start, run-budget, and reading rules: `AGENTS.md`.
+- Lifecycle, ownership, query index, and graph provenance: `_architecture/ARCHITECTURE.md`.
+- Agent-feed controls and log/viewer policies: `USAGE.md` and `TELEMETRY.md`.
+- Implementation progress and deviations stay in this plan until completion.
+
+## Implementation deviations
+
+- None.

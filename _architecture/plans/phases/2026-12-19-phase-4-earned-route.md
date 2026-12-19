@@ -18,19 +18,23 @@ The world-map observation was inconclusive. CE classified a Scroll Blocker as an
 
 ### 4B — Required gameplay actions
 
-Each check answers one question, has a finite budget, and records before/after evidence. Use live play only for named research or validation; no manual quest construction. On failure, change the spec or underlying tool before rerunning. Commit work in progress without making tests a commit gate.
+Focused specs prove reusable runner actions; they are not route recipes. Each run names one question, evidence, and finite budget. No manual quest construction. A failed check updates the spec or tool before one targeted rerun. Commit work in progress without a test gate.
 
 **Lockpick:** isolated diagnostic passed. Door 102/SID 26 changed locked→unlocked in one confirmed attempt; same door opened. Fixture covers retry, exhaustion, jam, wrong dispatch, replacement and already-unlocked. Patched start; not earned-route proof.
 
 **Loot:** `specs/vanilla/temple-loot.json` passed 2/2; Pot PID 244 transferred item PID 85 (0→1). Recovery resumes readback after combat; fixture covers interruption. Patched start; diagnostic only.
 
-**Timed use:** the protocol fix passed the 5-step isolated check: loot PID 85 (0→1), set a 60-second timer, move, wait. `useItem` returned in 92 ms. The game reported premature detonation after the Traps roll. The manual confirms failed rolls shorten the fuse and critical failures detonate immediately ([Steam manual, pp. 97–98](https://cdn.akamai.steamstatic.com/steam/apps/38410/manuals/Fallout2_manual_EN.pdf#page=98)). This used a local checkpoint with an engine-version warning and loose probe-script errors; diagnostic only. No delayed blast or barrier change is proven. Next: choose a graph-identified barrier and set an explicit successful-roll fixture for that isolated check.
+**Timed use:** test-agent protocol check passed; `useItem` returned in 92 ms. The game reported premature detonation after the Traps roll. The manual confirms failed rolls shorten the fuse; critical failures detonate immediately ([Steam manual, pp. 97–98](https://cdn.akamai.steamstatic.com/steam/apps/38410/manuals/Fallout2_manual_EN.pdf#page=98)). Patched checkpoint had an engine-version warning and loose probe errors. No delayed blast or barrier change is proven. Next: use a graph-identified barrier and deterministic success fixture for this isolated branch. Route planning must retain failed/critical branches by character build; never assume success.
 
 Defer trap tuning unless it blocks a check. Builder 2026-12-19.4 retains spatial regions; 18 ARCAVES candidates are elevation 1. Public graph rebuild still needs the modder workspace's `demo_graphs.local.json`.
 
+**Barrier candidate:** cached vanilla graph `d0d58fb8` (builder 2026-12-19.3) links ARCAVES to `script:doorl100` / SID 26. The action outcomes are empty; correlate the live target by object ID and state before using it. This is a candidate, not an inferred explosive effect.
+
 ### 4C — Executable route from verified actions
 
-Walkthroughs can clarify an unfamiliar mechanic or suggest a missing capability. Derive prerequisites and paths automatically from game data and verify them in play. Keep guide sequences out of specs. Use cached profile graph placements, exits by elevation, guards, triggers and outcomes. Refresh on changed inputs or demand. Bind planner, live driver and replay to the same action semantics. Preflight every required verb, target, choice and proof before launch. Report unsupported capabilities instead of substituting click, wait or option 1. Check incomplete observations, geometry and alternate exits before suggesting a mandatory gate. Verify with a second fixture using different map IDs and prerequisites.
+Walkthroughs are reference only; derive paths from the cached profile graph. Refresh only on changed inputs or request. Bind planner, live driver and replay to shared action semantics; preflight actions and proofs before launch. Report unsupported capabilities. Verify on a second fixture with different map IDs.
+
+**Build-aware outcomes:** model actions as available, unavailable for this character/build, or uncertain. Use actual stats, skills, perks, gear, and consumables when known. Represent success, ordinary failure, critical failure, and side effects with chance/confidence; failed skill rolls trigger bounded replanning, not assumed success or blind retries. Rank alternatives by configured risk, cost, and coverage. Examples: disarm a trap with a skill, shoot it if attackable, trigger it with another explosion where valid, bypass it, or accept damage. Do not hardcode these options for every game or trap.
 
 ### 4D — Continuous acceptance
 
