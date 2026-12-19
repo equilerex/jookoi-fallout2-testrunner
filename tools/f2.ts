@@ -20,6 +20,7 @@ import { crawl, defaultVerbs, verbs } from './crawl.ts';
 import { sweep } from './sweep.ts';
 import { GameDriver } from './driver.ts';
 import { DurableRecordPolicy, isMeaningfulMessage } from './telemetry-policy.ts';
+import { defaultAgentFeedFields, defaultAgentFeedTypes, parseAgentFeedList, projectAgentFeedPage } from './agent-feed.ts';
 import { settleCombatBeforeStop } from './combat-stop.ts';
 
 const help = `node tools/f2.ts <command>
@@ -41,6 +42,7 @@ const help = `node tools/f2.ts <command>
   crawl [--allow VERBS] [--deny VERBS] [--config FILE.json] [--minutes N] [--maps N] [--seed N]
                        [--stay yes] keep exploring this map until the time limit, without repeating interactions
   status              current CE heartbeat, screen, action and latest telemetry
+  listen              filtered live agent feed; defaults to meaningful events and 30 seconds
   sessions [--prune yes] list all active/stale CE sessions (with sessionId, profile, pid, port, gameDir)
   monitor [--seconds N] poll status during a run; print only progress changes and heartbeat checks
                        chaos monkey over several maps. Verbs: talk use items heal walk maps fight, skills sneak lockpick
@@ -56,6 +58,9 @@ start also takes --label TEXT (what this run is, shown in the viewer; default F2
 1000 or "speed" in f2.local.json; 100 for watching), and --verbose yes to persist all telemetry.
 Only one live session may use a game folder. To explicitly approve a parallel copy, pass --session <id> --instance yes.
 By default session.jsonl keeps meaningful events and action evidence; the live viewer still receives the full feed.
+listen [--types LIST] [--fields LIST] [--from now|start] [--seconds N] [--poll-ms N]
+  types include dialog,event:meaningful,issue,action-done,heartbeat,intent,observe; event selects all events
+  fields are message keys or dotted paths (e.g. map,player.tile,objects[].name); time and type are always included
 The game always runs windowed in the background (windowed=1, --test-window=shown, never hidden or fullscreen).
 The desktop telemetry viewer opens after every session start. There is no per-run opt-out.
   speed PERCENT        change it while running
@@ -776,6 +781,21 @@ async function serve(request: Request) {
           text = `no digest: ${error.message}`;
         }
         outgoing.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end(text);
+      } else if (url.pathname === '/agent-feed') {
+        const cursorParam = url.searchParams.get('cursor') ?? 'now';
+        const cursor = cursorParam === 'now' ? liveEntries.length : cursorParam === 'start' ? 0 : Number(cursorParam);
+        if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > liveEntries.length) {
+          outgoing.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'invalid feed cursor' }));
+          return;
+        }
+        try {
+          const types = parseAgentFeedList(url.searchParams.get('types') ?? undefined, defaultAgentFeedTypes, 'type');
+          const fields = parseAgentFeedList(url.searchParams.get('fields') ?? undefined, defaultAgentFeedFields, 'field');
+          const entries = projectAgentFeedPage(liveEntries.slice(cursor), types, fields);
+          outgoing.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ cursor: liveEntries.length, entries }));
+        } catch (error) {
+          outgoing.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: (error as Error).message }));
+        }
       } else if (url.pathname === '/record') {
         const file = path.join(sessionFolder, 'session.jsonl');
         const from = Math.max(0, Number(url.searchParams.get('from') ?? 0));
@@ -1111,6 +1131,39 @@ async function statusSnapshot() {
   return response.json() as Promise<any>;
 }
 
+async function listenAgentFeed(request: Request) {
+  const session = readSession();
+  if (!session || !isSessionProcessAlive(session, isRunning)) throw new Error('no session, use "start"');
+  const seconds = Number(request.options.seconds ?? 30);
+  const pollMs = Number(request.options['poll-ms'] ?? 500);
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 600) throw new Error('--seconds must be an integer from 1 to 600');
+  if (!Number.isInteger(pollMs) || pollMs < 100 || pollMs > 5000) throw new Error('--poll-ms must be an integer from 100 to 5000');
+  const startFrom = request.options.from ?? 'now';
+  if (startFrom !== 'now' && startFrom !== 'start') throw new Error('--from must be now or start');
+  const types = parseAgentFeedList(request.options.types, defaultAgentFeedTypes, 'type');
+  const fields = parseAgentFeedList(request.options.fields, defaultAgentFeedFields, 'field');
+  let cursor = startFrom;
+  const deadline = Date.now() + seconds * 1000;
+  do {
+    const url = new URL(`http://127.0.0.1:${session.port}/agent-feed`);
+    url.searchParams.set('token', session.token);
+    url.searchParams.set('cursor', cursor);
+    url.searchParams.set('types', types.join(','));
+    url.searchParams.set('fields', fields.join(','));
+    const response = await fetch(url);
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error ?? `agent feed endpoint returned ${response.status}`);
+    }
+    const page = await response.json() as { cursor: number; entries: unknown[] };
+    for (const entry of page.entries) console.log(JSON.stringify(entry));
+    cursor = String(page.cursor);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    await sleep(Math.min(pollMs, remaining));
+  } while (Date.now() < deadline);
+}
+
 async function fightCurrentSession(sturdy = false) {
   const player = new Player(command);
   await player.observe(1);
@@ -1251,7 +1304,7 @@ async function runCrawl(request: Request) {
 const argv = process.argv.slice(2);
 const request = parse(argv);
 if (argv.includes('--help') || argv.includes('-h')) request.command = 'help';
-if (request.command !== 'serve' && request.command !== 'help') {
+if (request.command !== 'serve' && request.command !== 'help' && request.command !== 'listen') {
   process.on('SIGINT', async () => {
     await command('stop').catch(() => {});
     process.exit(130);
@@ -1271,6 +1324,7 @@ try {
     console.log(JSON.stringify(status, null, 1));
   }
   else if (request.command === 'monitor') await runMonitor(Number(request.options.seconds ?? 30));
+  else if (request.command === 'listen') await listenAgentFeed(request);
   else if (request.command === 'run') await runSpecFile(request);
   else if (request.command === 'crawl') await runCrawl(request);
   else if (request.command === 'sweep') await runSweep(request);

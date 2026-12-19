@@ -56,6 +56,7 @@ The helper needs Python 3 and Tkinter. It browses records on Linux, macOS and Wi
 - An existing instance folder without a valid runner marker is preserved and refused; inspect it before choosing a different session id.
 - The configured `engineExe` is launched from its own build/bundle directory while the selected game folder is its working directory. If no engine is configured, the runner launches `<gameDir>/fallout2-ce.exe`. `--shared yes` is retained as a direct-folder alias.
 - `node tools/f2.ts sessions [--prune yes]` lists session id, pid and game folder.
+- `node tools/f2.ts listen [--types LIST] [--fields LIST] [--from now|start] [--seconds N]` streams a compact, filtered NDJSON feed from the named live session; default duration is 30 seconds (max 600).
 - The game window always opens windowed in the background behind your other windows (`--test-window=shown`, `windowed=1` enforced in `fallout2.cfg` and `f2_res.ini`) and cannot take focus while loading. After that, click it to bring it forward. Hidden mode is intentionally disabled so you can always see and monitor running instances.
 
 - Map names are the file names in the mod's `maps` folder.
@@ -90,7 +91,10 @@ Run `node tools/f2.ts help` or add `--help`/`-h` to any command to print the com
 | `wait SECONDS` | collect what the game says |
 | `status` | current screen, heartbeat age, last action and latest meaningful engine event |
 | `monitor [--seconds N]` | watch heartbeat and meaningful progress during a long run; reports changes without reading the raw record |
+| `listen [--types LIST] [--fields LIST] [--from now|start] [--seconds N]` | filtered live agent feed from the full in-memory stream; fields can use dotted paths and `[]` array projection |
 | `stop` | end the game and session |
+
+`listen` starts at the current end by default and polls for 30 seconds. `--from start` replays the current session's in-memory buffer. Default types include dialog, meaningful events, errors, action results, intent and sparse heartbeat; noise such as music and ambient floats is excluded. Select events with `--types event:music,event:door-opened,observe`; `event` selects every event. Select fields with `--fields name,reply,map,player.tile,objects[].name`. `time` and `type` are always emitted. Duration is 1–600 seconds; poll interval is configurable from 100–5000 ms. The agent feed does not change viewer or saved-log policy.
 
 ## Reading the output
 

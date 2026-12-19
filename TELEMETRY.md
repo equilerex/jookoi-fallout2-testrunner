@@ -14,6 +14,14 @@ What a run leaves behind, where, under which names. Read the digest, not the raw
 - `f2-checkpoints/<name>/` slot copy, `<name>.json` manifest. Milestones are checkpoints with `"milestone": true`. Names: letters, digits, dot, dash. Milestones: `<town>-<what-is-done>`, for example `elko-after-corben`. Automatic per-step checkpoints: `<spec file name>-step-<N>`.
 - `FINDINGS.md` (this repository for the mod under work, or the run folder for another) lasting list of distinct flaws, `F001...`, with status. Written automatically from errors seen.
 
+## Live agent feed
+
+`node tools/f2.ts listen [--session ID] [--types LIST] [--fields LIST] [--from now|start] [--seconds N] [--poll-ms N]` writes projected NDJSON to stdout. It defaults to new events and a bounded 30-second listen (1–600 seconds; poll 100–5000 ms). `--from start` replays the current in-memory session buffer.
+
+Default types are dialog, meaningful events, issues/errors/crashes, action results, intent, warnings, timeout/exit and heartbeat. `event:meaningful` excludes ambient/music noise; `event` selects all events; `event:NAME` selects one event. Metadata types include `observe`, `sent`, `sent:COMMAND`, `heartbeat`, and `intent`. `--fields` is an allowlist of message keys or dotted paths; `actors[].name` projects selected array fields. `time` and `type` are always included. Example: `--types dialog,event:door-opened,observe --fields reply,options,map,player.tile,objects[].name`.
+
+The endpoint projects from the live in-memory record before returning data. It does not write another durable file. The viewer continues to receive the full stream; `session.jsonl` remains meaningful-by-default and `--verbose yes` still saves every record.
+
 ## Script-error call sites
 
 The CE test agent emits `event` records named `script_error` at occurrence 1, 2, 4, 8, and so on. Each carries `script`, `proc`, absolute `offset`, `procOffset`, `opcode`, optional `parent`, `message`, cumulative `count`, and engine-relative `first`/`last` milliseconds. On exit it emits `script_error_summary` for repeated errors with the final count. These are sparse updates, not one record per occurrence.

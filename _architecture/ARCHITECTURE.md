@@ -11,6 +11,7 @@ The graph builder is maintained with the sibling modder skill, not in this runne
 | Area | Owner |
 |---|---|
 | Session start, command dispatch, protocol, live service/viewer | `tools/f2.ts` |
+| Filtered live agent feed projection | `tools/agent-feed.ts`; `/agent-feed` endpoint and `listenAgentFeed` in `tools/f2.ts` |
 | Profile and game-directory resolution | `tools/profile.ts`, `tools/f2.ts` |
 | Player actions, movement, dialogue, combat | `tools/play.ts` |
 | Spec steps, evidence, interruption recovery | `tools/spec.ts` |
@@ -35,6 +36,7 @@ Search these anchors first; inspect only the function and its relevant dependenc
 | How are graph snapshots selected or rebuilt? | `tools/route/graph-cache.ts`: `resolveProfileGraph`; builder path above |
 | How are graph nodes and outcomes normalized and searched? | `tools/route/adapter.ts`: `adaptGraph`; `objectives.ts`: `indexObjectives`; `search.ts`: `searchRoutes`; `paths.ts`: `walkProcedurePaths` |
 | Why is an event present in a saved log? | `tools/telemetry-policy.ts`: `isMeaningfulMessage`, `DurableRecordPolicy`; `tools/f2.ts`: message recording and viewer feed |
+| How do I select compact live telemetry? | `tools/agent-feed.ts`: `parseAgentFeedList`, `projectAgentFeedPage`; `tools/f2.ts`: `listenAgentFeed`, `/agent-feed` |
 
 ## Working rules
 
