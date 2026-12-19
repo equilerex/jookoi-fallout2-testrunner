@@ -1,0 +1,15 @@
+{
+  "name": "Temple timed explosive and retreat diagnostic",
+  "profile": "vanilla",
+  "isolated": true,
+  "start": { "checkpoint": "timer-item-start" },
+  "leveling": "ignore",
+  "interruptions": { "sturdy": false, "maxStepResumes": 2, "fightLimits": { "maxTurns": 40, "maxDamage": 120 } },
+  "steps": [
+    { "do": "walk", "kind": "container", "pid": 244, "reachable": true, "expect": { "mapIndex": 3, "elevation": 1 } },
+    { "do": "loot", "pid": 244, "expect": { "itemGain": { "pid": 85, "count": 1 }, "screen": "field" } },
+    { "do": "useItem", "pid": 85, "expect": { "heard": "set the timer" } },
+    { "do": "walk", "tile": 18718, "expect": { "tile": 18718 } },
+    { "do": "wait", "seconds": 8, "expect": { "screen": "field" } }
+  ]
+}
