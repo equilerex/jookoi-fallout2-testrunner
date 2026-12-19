@@ -87,19 +87,22 @@ export class Player {
     return this.heard().flatMap((text) => (text.match(/^SCRIPTTILE (\d+)/) ? [Number(text.slice(11))] : []));
   }
 
-  async find(target: { who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
+  async find(target: { who?: string; name?: string; tile?: number; kind?: string; script?: number; unique?: boolean }) {
     const tiles = target.script === undefined ? undefined : await this.scriptTiles(target.script);
     if (tiles && !tiles.length) throw new StepFailed(`nobody on this map runs script ${target.script}`);
     const view = await this.observe();
-    const found = view.objects.find(
+    const matches = view.objects.filter(
       (object: any) =>
         (tiles === undefined || tiles.includes(object.tile)) &&
         (target.tile === undefined || object.tile === target.tile) &&
         (target.kind === undefined || object.kind === target.kind) &&
         ((target.who ?? target.name) === undefined || object.name === (target.who ?? target.name)),
     );
-    if (!found) throw new StepFailed(`not found nearby: ${JSON.stringify(target)}`);
-    return found;
+    if (!matches.length) throw new StepFailed(`not found nearby: ${JSON.stringify(target)}`);
+    if (target.unique && (matches.length > 1 || (target.script !== undefined && (tiles?.length ?? 0) > 1))) {
+      throw new StepFailed(`semantic target is ambiguous: ${JSON.stringify(target)} matches multiple live actors`);
+    }
+    return matches[0];
   }
 
   // Scrolls to it when it is off screen, and walks closer when the view will
@@ -199,6 +202,32 @@ export class Player {
     await this.cursor(CURSOR.walk);
     this.clearSaid();
     return this.clickTile(tile);
+  }
+
+  // Follow a moving semantic target by resolving its current tile after each
+  // walking action. A route step is bounded so an unreachable or moving-away
+  // actor cannot trap an unattended run.
+  async walkTo(target: { who?: string; name?: string; kind?: string; script?: number }, maxReplans = 8) {
+    for (let attempt = 0; attempt < maxReplans; attempt++) {
+      const object = await this.find({ ...target, unique: true });
+      if (!Number.isFinite(object.steps)) throw new StepFailed(`path length is unknown for ${object.kind} ${object.name} at ${object.tile}`);
+      if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
+      if (object.steps <= 1) return object.tile;
+      const before = await this.observe(1);
+      await this.walk(object.tile);
+      if (this.screen !== 'field') return object.tile;
+      const after = await this.observe(1);
+      if (after.map !== before.map) return object.tile;
+      if (after.player.tile === before.player.tile) {
+        const updated = await this.find({ ...target, unique: true });
+        if (updated.tile === object.tile) throw new StepFailed(`no progress while walking toward ${object.kind} ${object.name} at ${object.tile}`);
+      }
+    }
+    const object = await this.find({ ...target, unique: true });
+    if (!Number.isFinite(object.steps)) throw new StepFailed(`path length is unknown for ${object.kind} ${object.name} at ${object.tile}`);
+    if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
+    if (object.steps > 1) throw new StepFailed(`replan limit ${maxReplans} reached while walking toward ${object.kind} ${object.name} at ${object.tile} (${object.steps} path steps remain)`);
+    return object.tile;
   }
 
   // Advances incidental dialogue: prefer a recognized exit, option 1, or a seeded random choice.

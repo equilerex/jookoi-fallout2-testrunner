@@ -89,9 +89,15 @@ async function runStep(player: Player, step: Step, context: Context = { index: 0
       break;
     }
     case 'walk': {
-      const reached = await player.walk(step.tile!);
-      const tile = (await player.observe(1)).player.tile;
-      if (tile !== reached && !player.screen.startsWith('combat')) throw new StepFailed(`stopped at ${tile}, wanted ${reached}`);
+      if (step.tile !== undefined) {
+        const reached = await player.walk(step.tile);
+        const tile = (await player.observe(1)).player.tile;
+        if (tile !== reached && !player.screen.startsWith('combat')) throw new StepFailed(`stopped at ${tile}, wanted ${reached}`);
+      } else if (step.who || step.name || step.script !== undefined) {
+        await player.walkTo({ who: step.who, name: step.name, script: step.script, kind: step.kind });
+      } else {
+        throw new StepFailed('walk requires tile or semantic target (who, name, or script)');
+      }
       break;
     }
     case 'exit':

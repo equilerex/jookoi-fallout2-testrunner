@@ -1,6 +1,6 @@
 # Semantic live test runner roadmap
 
-Date: 2026-12-19. Status: Phase 2 accepted after review; Phase 3 is next.
+Date: 2026-12-19. Status: Phases 2 and 3 accepted after review; Phase 4 is next.
 
 Requirements and rationale live in [`2026-12-19-test-runner-requirements-and-goals.md`](2026-12-19-test-runner-requirements-and-goals.md). This page is the short roadmap; each phase brief holds its design context, changes, owners, and acceptance gate. Do not treat this as approval to start every phase.
 
@@ -40,7 +40,7 @@ Default authoring is waypoint-first: specify semantic start/goal anchors and any
 4. [Complete one adaptable earned quest route](phases/2026-12-19-phase-4-earned-route.md)
 5. [Measure bounded interactable chaos coverage](phases/2026-12-19-phase-5-chaos-coverage.md)
 
-Work one phase at a time. Review its evidence and gate before starting the next. If a gate fails, stay in that phase and revise only what is needed to satisfy its purpose. Phase 2 passed its scoped live gate; the graph source and live menu identity contract are implemented. Phase 3 is now the active phase.
+Work one phase at a time. Review its evidence and gate before starting the next. If a gate fails, stay in that phase and revise only what is needed to satisfy its purpose. Phase 2 passed its scoped live gate; the graph source and live menu identity contract are implemented. Phase 3 passed review on the scoped target-resolution/navigation gate; the Klint handler-confirmation and live stop-during-combat integration gaps remain tracked without blocking Phase 4.
 
 ## Rules shared by every phase
 

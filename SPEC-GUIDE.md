@@ -72,7 +72,7 @@ Start each action by reading `observe`. Check `screen` first: `worldmap`, `field
 3. For an interaction, switch to pointer (`1`), then click the target's current `at` point. Re-observe after approaching or changing cursor: old points can be stale after the camera or character moves. The click may still walk toward a distant target rather than finish the interaction; confirm the expected dialog, object state, inventory change, script event, or refusal.
 4. If the action is refused, classify why before retrying. Change position, cursor, screen state, or prerequisite as needed; do not resend the identical click unchanged.
 
-The spec runner's `talk` and `use` helpers find the target, approach it when needed, select the interaction cursor, click, and inspect the resulting state. In a hand-written command sequence, the author must do those checks explicitly. A `walk` step targets a tile; it does not assert that a later conversation or use action succeeded.
+The spec runner's `talk` and `use` helpers find the target, approach it when needed, select the interaction cursor, click, and inspect the resulting state. In a hand-written command sequence, the author must do those checks explicitly. A `walk` step may target a fixed tile or a semantic actor (`who`, `name`, or `script`, optionally narrowed by `kind`). Semantic walks re-resolve the actor after each movement segment and have a finite replan bound; they do not assert that a later conversation or use action succeeded.
 
 ### Travel between a town and its local map
 
