@@ -12,7 +12,7 @@ This plan is the prerequisite to further Phase 4 live work. Do not start new gam
 
 - Objective: review deliveries 1–5, then prove automated combat settles before normal stop.
 - Phase: delivery 6, focused validation.
-- Next: start one vanilla diagnostic session, spawn one Rat on `desert1.map`, confirm combat, then issue normal stop.
+- Next: retry once on known-loadable `artemple.map`, spawn one Rat, confirm combat, then issue normal stop.
 - Stop: within 120 seconds; confirm combat-end and ended session. Force-stop if the fight exceeds the budget or player loses 10 HP. This patched diagnostic proves runner stop behavior only, not earned-route gameplay.
 - Runtime: one validation question; no manual exploration or additional targets.
 
@@ -43,7 +43,9 @@ Use the architecture map and symbol/identifier searches first. Read only the own
 5. **Reusable workflow extraction — complete.** `.agents/skills/jookoi-infrastructure-plan-work/SKILL.md` now contains the portable multi-delivery workflow, work-card template, review/commit cadence, bounded runtime protocol, and stall rule. `AGENTS.md` points to it and keeps Fallout controls local. Skill validator passes; trigger is limited to multi-deliverable plans. Gate passed: the skill contains no game-specific assumptions, while repository controls remain available through `AGENTS.md`.
 6. **Focused proof and Phase 4 resumption.** Review deliverables 1–5 together. Only then identify a single unresolved runtime question and run one minimal validation with declared profile, provenance, setup, budgets, and evidence. Continue Phase 4D continuous vanilla acceptance only after the reusable tooling gates pass; retain vanilla and mod profiles as separate supported sources. Gate: reviewer confirms each result answers its stated question and did not depend on manual route construction.
 
-**Delivery 6 question:** does normal `f2.ts stop` settle one active automated combat before closing the session? Use vanilla profile on `desert1.map`, spawn one prototype Rat (PID 16777227) with `attack_setup`, and verify a single encounter. The map jump and actor are patched; this is runner-integration evidence only. Budget: 120 seconds and 10 HP lost; monitor the session record and force-stop at either limit. Pass requires a combat-end event, no player death/crash, and an ended session. It does not certify Phase 4A clean vanilla parity or the earned Temple route.
+**Delivery 6 question:** does normal `f2.ts stop` settle one active automated combat before closing the session? Use vanilla profile on the previously live-proven `artemple.map`, spawn one prototype Rat (PID 16777227) with `attack_setup`, and verify a single encounter. The map jump and actor are patched; this is runner-integration evidence only. Budget: 120 seconds and 10 HP lost; monitor the session record and force-stop at either limit. Pass requires a combat-end event, no player death/crash, and an ended session. It does not certify Phase 4A clean vanilla parity or the earned Temple route.
+
+**Setup attempt 1:** `start --map desert1.map` returned `teleport.ok: true` but the observed screen became `worldmap`; the digest reports `maps: none`. No actor was spawned and no combat began. Normal `stop` ended the session cleanly. The startup self-checks reported 64 passes and no crash, alongside unrelated probe diagnostics; this is setup failure, not a stop-combat result. Retry once with the previously live-proven `artemple.map` target.
 
 ## Integrated review: deliveries 1–5
 
