@@ -286,10 +286,12 @@ items:
       Phase 4B timed-use check is committed but unverified. Loot passed; CE inventory_use timed out before acknowledgment. Next: redesign timer invocation without blocking the protocol, then rerun the bounded spec. Workflow/read map: _architecture/ARCHITECTURE.md; agent-feed work is tracked separately.
 
       Phase 4B: redesign committed next; bounded test-agent timer choice avoids the modal timeout while keeping CE's explosive handler. Run the existing isolated spec only after commit; the earlier player-use attempt was unverified.
+
+      Timed-use WIP: the 5-step check passes protocol and timer scheduling; vanilla Traps roll caused premature detonation, so delayed barrier effect remains unproven. Plan now requires graph-identified barrier plus explicit success fixture. Next runs only after fixture changes.
     ts_created: 2026-12-18T22:53:08Z
     ts_started: 2026-12-19T00:13:03Z
     ts_done: null
-    ts_touched: 2026-12-19T18:23:40Z
+    ts_touched: 2026-12-19T18:29:57Z
   n3rp:
     title: Add configurable AI telemetry feed
     status: backlog

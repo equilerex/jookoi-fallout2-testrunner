@@ -24,7 +24,7 @@ Each check answers one question, has a finite budget, and records before/after e
 
 **Loot:** `specs/vanilla/temple-loot.json` passed 2/2; Pot PID 244 transferred item PID 85 (0→1). Recovery resumes readback after combat; fixture covers interruption. Patched start; diagnostic only.
 
-**Timed use:** `specs/vanilla/temple-timed-item.json` is unverified. The first attempt timed out in CE's modal timer selector. The test-agent now supplies a bounded fuse value at `inventorySetTimer`; CE still runs its normal item-use handler. Next: commit this change, then rerun the bounded spec. No timer or barrier effect is claimed yet.
+**Timed use:** the protocol fix passed the 5-step isolated check: loot PID 85 (0→1), set a 60-second timer, move, wait. `useItem` returned in 92 ms. The game reported premature detonation after the Traps roll. The manual confirms failed rolls shorten the fuse and critical failures detonate immediately ([Steam manual, pp. 97–98](https://cdn.akamai.steamstatic.com/steam/apps/38410/manuals/Fallout2_manual_EN.pdf#page=98)). This used a local checkpoint with an engine-version warning and loose probe-script errors; diagnostic only. No delayed blast or barrier change is proven. Next: choose a graph-identified barrier and set an explicit successful-roll fixture for that isolated check.
 
 Defer trap tuning unless it blocks a check. Builder 2026-12-19.4 retains spatial regions; 18 ARCAVES candidates are elevation 1. Public graph rebuild still needs the modder workspace's `demo_graphs.local.json`.
 
