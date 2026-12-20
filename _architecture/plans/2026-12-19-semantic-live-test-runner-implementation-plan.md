@@ -12,6 +12,8 @@ Runner loop fix: delayed cleanup checks session ownership before removal. Sessio
 
 Opening checkpoint: [generated JSON](../../specs/campaign/vanilla/arroyo-opening.json) and [route input](../../specs/campaign/vanilla/arroyo.route.json) saved. Both sections share one run. Markdown control removed. Smoke auto search exhausted its budget. Regenerate with plan.ts and vanilla f28265dd as in USAGE.md. Monitor compact step verdicts and digest only.
 
+Active follow-up: [generic click targeting and campaign recovery](2026-12-20-generic-click-targeting-and-campaign-recovery.md). Plan records actual-hit telemetry, generic actor-obstruction recovery, route regeneration and bounded validation.
+
 Current focus: verify the generated opening in CE from New Game. Draft failed at step 4 on rejected inventory_use. Combat settled, then use_obj_on_obj consumed one Stimpak (5 to 4, HP 9 to 19). Runner now gates combat use on player inventory access. Verify AP and consumption live, then check lock, charge, dialog, garden, Smoke and spear branches. No earned saves. Temporary instance stopped and removed. Keep Phase 4 paused, use declared Stimpaks only. The previous foyer pass is invalid due to delayed death. Before another vanilla start, finish the probe fixture cleanup/classification correction below; the live vanilla install currently has CE feature fixtures that cause deliberate startup mutations.
 
 Completed documentation detour: [one-off validation](../../AGENTS.md#choose-the-test) now distinguishes direct probes, tiny isolated specs and campaign runs, with profile checks before live actions.
