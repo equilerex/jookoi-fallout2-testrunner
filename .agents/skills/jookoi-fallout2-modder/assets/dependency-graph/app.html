@@ -23,6 +23,7 @@
   <button data-view="text">Dialog</button>
   <button data-view="code">Code</button>
   <button data-view="quest" title="The selected quest, or every quest: its variable, the scripts on it and neighbor quests">Quest</button>
+  <button data-view="route" title="Quests, global blockers, affected scripts and linked dialogue; a mapping adds procedure-level quest writes">Route</button>
   <button id="reset" title="Clear selection, focus, location and search; keeps the view and filters switches">Reset</button>
 </nav>
 
@@ -41,7 +42,7 @@
         <label><input type="radio" name="engine" value="sfall"><span>sfall</span></label>
       </div>
     </fieldset>
-    <label class="switch" title="Also scan scripts inside master.dat and other base game archives"><span>Base game scripts</span><input id="base" type="checkbox" role="switch" checked></label>
+    <label class="switch" title="Referenced and always-run base scripts are scanned by default. Check to include every script in base archives under the selected folder."><span>Include all base archive scripts</span><input id="base" type="checkbox" role="switch"></label>
   </section>
 
   <section class="panel">
@@ -92,7 +93,9 @@
       <button class="btn" data-export="tree.md" title="Select a node first" disabled>Node tree .md</button>
       <button class="btn" data-export="graph.json">Graph .json</button>
     </div>
-    <label class="btn btn--wide" title="route-mapping-*.json from the route tools. Decides which shared variables the story views skip.">Load route mapping…<input id="mapping" type="file" accept=".json" hidden></label>
+    <select id="mapping-options" aria-label="Available route mappings"><option value="">Choose or import a route mapping</option></select>
+    <label class="btn btn--wide" title="Choose a folder containing route-mapping-*.json files.">Open mapping folder…<input id="mapping-folder" type="file" webkitdirectory multiple accept=".json" hidden></label>
+    <label class="btn btn--wide" title="Choose one route-mapping-*.json file.">Load one mapping…<input id="mapping" type="file" accept=".json" hidden></label>
     <p class="dim" id="mapping-state" hidden></p>
     <button class="btn btn--wide" id="save" title="One self-contained HTML with this graph, to send or upload" hidden>Save as HTML</button>
     <label class="switch" id="save-text-label" title="Off: no dialog lines, quest wording or script descriptions. Place names stay." hidden><span>Include dialog text</span><input id="save-text" type="checkbox" role="switch" checked></label>
@@ -114,9 +117,10 @@
   <div id="empty"><div class="card">
     <h2>Open a game or mod</h2>
     <div id="examples" hidden>
-      <label for="example">Default example</label>
-      <select id="example"></select>
-      <p class="dim">Dialogue is copyrighted. Open your own copy to read it.</p>
+      <label for="example">Choose a demo</label>
+      <select id="example"><option value="">Choose a demo…</option></select>
+      <button class="btn btn--wide" id="load-demo" hidden disabled>Import selected demo JSON…</button><input id="demo-file" type="file" accept=".json,.gz,application/json,application/gzip" hidden>
+      <p class="dim">Local files ask you to choose the demo JSON. Dialogue is copyrighted.</p>
       <p><a id="own" hidden>Back to my folder</a></p>
     </div>
     <p>To graph your own game or mod, open its folder. Best is the one with <b>master.dat</b>, your mod installed in <b>mods/</b>.</p>
@@ -125,6 +129,7 @@
     <button class="btn btn--wide" id="pick-files2">Open protected folder</button>
     <p class="dim">For Program Files, where Steam installs. The browser may say "upload": the files stay on your computer.</p>
     <div id="progress"><div id="status">Loading…</div><div id="bar"><i></i></div></div>
+    <button class="btn btn--wide" id="cancel-startup" hidden>Cancel loading</button>
     <button class="btn btn--wide" id="forget" hidden title="Forget the folder you opened and its graph">Clear my folder</button>
     <button class="btn btn--wide" id="card-close" hidden>Close and look around</button>
     <p class="dim narrow-credit">© 2026 Joosep Kõivistik · MIT · <a href="https://github.com/equilerex/jookoi-fallout2-modder" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/equilerex/jookoi-fallout2-modder#credits" target="_blank" rel="noopener">Credits</a> · <a href="https://mutantsrising.info/" target="_blank" rel="noopener" class="mr-link" title="Fallout: Mutants Rising">MR</a></p>

@@ -1,7 +1,6 @@
 /* Scan results as files: issues (.md, .csv), the whole graph (.json), one node's dependency tree. */
 (function (root) {
   "use strict";
-  const HUB = 20;
   const FOLLOW = new Set(["uses message file", "references", "missing ID", "reads", "sets", "tracked by", "registers hook", "includes", "has script", "in town"]);
 
   const isUnused = (node) => node.props.attachment === "no use found" || node.props.attachment === "not in scripts.lst";
@@ -152,8 +151,7 @@
     return [columns.join(","), ...issues(data, everything).map((i) => columns.map((c) => cell(i[c])).join(","))].join("\r\n") + "\r\n";
   }
 
-  /* Indented list of everything the start node is tied to. Each node is expanded once, and things
-   * shared by many are named but not expanded, so the tree ends. */
+  /* Indented dependency tree. Nodes are expanded once, so cycles end; caller-provided depth bounds it. */
   function tree(data, start, depth) {
     const nodes = new Map(data.nodes.map((n) => [n.id, n]));
     const links = new Map(data.nodes.map((n) => [n.id, []]));
@@ -173,7 +171,6 @@
       const next = [];
       for (const id of frontier) {
         const own = links.get(id).filter((l) => FOLLOW.has(l.relation) || (level === 1 && l.relation === "calls"));
-        if (id !== first.id && own.length > HUB) { children.set(id, "shared"); continue; }
         const rows = [];
         for (const link of own) {
           const other = link.from === id ? link.to : link.from;
@@ -191,7 +188,7 @@
       if (!Array.isArray(rows)) return;
       const calls = rows.filter((row) => row.relation === "calls").map((row) => nodes.get(row.id).label);
       for (const row of rows.filter((r) => r.relation !== "calls")) {
-        out.push(indent + "- " + row.relation + ": " + name(nodes.get(row.id)) + (children.get(row.id) === "shared" ? " (more than " + HUB + " links, not expanded)" : ""));
+        out.push(indent + "- " + row.relation + ": " + name(nodes.get(row.id)));
         print(row.id, indent + "  ");
       }
       if (calls.length) out.push(indent + "- calls " + calls.length + " engine functions: " + calls.join(", "));

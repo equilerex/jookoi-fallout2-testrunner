@@ -55,6 +55,17 @@ Open `graph.html` in your browser.
 node build-dependency-graph.js "<mod-dir>" --game-dir "<game-dir>" --out "<output-dir>/graph.html"
 ```
 
+Choose the folder that represents the source you want to inspect. When the mod is installed in the game folder, scanning that full folder is usually the best view of effective files and overrides. A mod folder alone can miss scripts, quests or variables supplied by the base game. The **Everything** view always retains the full selected-folder graph. The **Route** view focuses on quest variables, other variables read or written by quest-related scripts, dialogue files and quest links. It uses base-script attachment data to include referenced, placed and recognized global scripts. If base `scripts.lst`, map or prototype placement inputs are incomplete, Route conservatively keeps all base candidates. **Include all base archive scripts** asks Route to keep every base candidate. Computed runtime references can escape static detection. The skill bundles API and engine symbol indexes, not a local copy of Fallout 2's scripts; the selected game folder supplies those. The browser does not reuse an old graph after a new scan, and imported graphs/mappings stay in memory until the page closes. When opened from `file://`, it starts at the folder picker; selecting a demo opens a human file picker for that demo's JSON or gzip JSON. Use the explicit standalone HTML export when you want a durable copy.
+
+To prepare a mapping for that graph, keep generated files in the runner's ignored `_runs` area (or another work folder outside the mod):
+
+```bash
+node build-dependency-graph.js "<mod-dir>" --engine ce --export "<output-dir>/graph.json"
+node build-route-mapping.js "<output-dir>/graph.json" --out-dir "<output-dir>"
+```
+
+Then use **Open mapping folder…** in the viewer and choose that work folder. The mapping generator writes `route-mapping-<graphHash>-2.json`. The runner's `node tools/route.ts index --graph <graph.json> --mod <mod-dir> --work <work-dir>` also generates the same sidecar automatically.
+
 ---
 
 ## I want to find errors in my mod

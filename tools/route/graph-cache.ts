@@ -43,8 +43,9 @@ const stableManifest = (manifest: BuilderManifest): BuilderManifest => ({
   source_manifest: [...manifest.source_manifest].sort((a, b) => `${a.source}\0${a.path}`.localeCompare(`${b.source}\0${b.path}`)),
 });
 
-function runBuilder(builder: string, project: string, gameDir: string, language: string, excludes: string[], mode: 'manifest' | 'graph', graphOut?: string) {
-  const args = [project, '--game-dir', gameDir, '--include-base', '--language', language];
+function runBuilder(builder: string, project: string, gameDir: string, language: string, excludes: string[], mode: 'manifest' | 'graph', graphOut?: string, includeBase = false) {
+  const args = [project, '--game-dir', gameDir, '--language', language];
+  if (includeBase) args.push('--include-base');
   for (const exclude of excludes) args.push('--exclude', exclude);
   if (mode === 'manifest') args.push('--manifest-only');
   else args.push('--export', graphOut!);
@@ -69,6 +70,7 @@ export function resolveProfileGraph(options: ProfileGraphOptions): ProfileGraphC
   if (!fs.existsSync(gameDir)) throw new Error(`game folder for profile "${options.profileName}" does not exist: ${gameDir}`);
   const language = String(options.language ?? profile.language ?? 'english').toLowerCase();
   const projectMode: 'empty' | 'runtime' = profile.graphProject === 'empty' ? 'empty' : 'runtime';
+  const includeBase = profile.graphIncludeBase === true;
   const excludes = Array.isArray(profile.graphExcludes) ? profile.graphExcludes.map(String) : [];
   const builder = options.builderPath ?? path.join(repoRoot, '.agents', 'skills', 'jookoi-fallout2-modder', 'scripts', 'build-dependency-graph.js');
   if (!fs.existsSync(builder)) throw new Error(`maintained dependency graph builder not found: ${builder}`);
@@ -81,7 +83,7 @@ export function resolveProfileGraph(options: ProfileGraphOptions): ProfileGraphC
   fs.mkdirSync(projectDir, { recursive: true });
   fs.mkdirSync(cacheDir, { recursive: true });
 
-  const manifest = stableManifest(runBuilder(builder, projectDir, gameDir, language, excludes, 'manifest')!);
+  const manifest = stableManifest(runBuilder(builder, projectDir, gameDir, language, excludes, 'manifest', undefined, includeBase)!);
   const key = hash(JSON.stringify({ rootKey, projectMode, excludes, manifest }));
   const metadataPath = path.join(cacheDir, 'current.json');
   let prior: { key?: string; graphFile?: string } | undefined;
@@ -105,7 +107,7 @@ export function resolveProfileGraph(options: ProfileGraphOptions): ProfileGraphC
   const graphFile = `snapshot-${key.slice(0, 24)}-${nonce}.json`;
   const graphPath = path.join(cacheDir, graphFile);
   try {
-    runBuilder(builder, projectDir, gameDir, language, excludes, 'graph', rawTemp);
+    runBuilder(builder, projectDir, gameDir, language, excludes, 'graph', rawTemp, includeBase);
     const graph = JSON.parse(fs.readFileSync(rawTemp, 'utf8')) as BuilderManifest;
     if (hash(JSON.stringify(stableManifest(graph))) !== hash(JSON.stringify(manifest))) {
       throw new Error('builder graph input manifest differs from the pre-build manifest; refusing to cache an inconsistent snapshot');

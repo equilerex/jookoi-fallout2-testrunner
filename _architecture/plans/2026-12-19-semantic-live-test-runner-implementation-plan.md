@@ -1,5 +1,7 @@
 # Semantic live test runner roadmap
 
+Completed viewer follow-up (2026-12-20): Route uses referenced/placed/global base scripts and exposes dialogue and variable blockers; Everything keeps the full graph. Savegame/checkpoint paths are excluded, local file URLs show an explicit import picker without autoplay, and tree expansion has no 20-link cutoff. Viewer sources and generators were synced to the sibling modder skill and both bundles rebuilt. Focused scanner/cache tests passed; the broader route suite retains one lockpick-dispatch failure in `tools/semantic-waypoints.test.ts`, outside this viewer change. Keep Phase 4 paused.
+
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
 Completed detour: [portable setup and repository-local runs](../../USAGE.md). Verified first-run configuration with a mock game folder and the route suite.

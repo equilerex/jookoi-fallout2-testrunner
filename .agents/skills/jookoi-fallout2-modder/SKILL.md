@@ -45,6 +45,7 @@ Commands, flags and setup are in [`setup-and-tools.md`](references/setup-and-too
 | [`audit_mod.py`](scripts/audit_mod.py) | One-command release audit: independent validator and graph scans, with partial outputs retained and joined triage |
 | [`build_sources.py`](scripts/build_sources.py) | Build `.ssl` sources into compiled scripts for a source repository |
 | [`f2graph.py`](scripts/f2graph.py) and [`build-dependency-graph.js`](scripts/build-dependency-graph.js) | Dependency graph data and the graph viewer build |
+| [`build-route-mapping.js`](scripts/build-route-mapping.js) | Build the viewer's quest-variable route mapping from graph JSON |
 | [`dependency-graph-viewer.html`](assets/dependency-graph-viewer.html) | Open in a browser, pick a mod folder |
 | [`validation-profile.example.json`](examples/validation-profile.example.json) | Template for a `--profile` file |
 | [`scripts/README.md`](scripts/README.md) | Running the scripts without an agent |

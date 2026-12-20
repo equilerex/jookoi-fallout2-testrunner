@@ -502,6 +502,8 @@ node tools/route.ts export  --work <dir> [--candidate <id>] [--profile <name>] [
 node tools/route.ts attempt --work <dir> --id <attempt-id> [--action <id>|--target <id>|--goal <id>|--evidence <id>]
 ```
 
+`index` also writes `route-mapping-<graphHash>-2.json`: beside the cached graph for `--profile`, or in `--work` for `--graph`. In the dependency viewer, choose one mapping directly or open its folder to select among several.
+
 | Subcommand | Behavior |
 |---|---|
 | `index` | Validates graph, normalizes owners without merging ambiguous labels, keeps unknown locals/map/script vars as `unknown`, reports absent inputs/ambiguous bindings, indexes terminal effects and quest thresholds (exact operators). Large indexes shard into `outcome-deliveries/` (manifest in `index.json`, auto-reloaded). Revisit-bounded branches still report as coverage gaps. |
@@ -516,7 +518,7 @@ node tools/route.ts attempt --work <dir> --id <attempt-id> [--action <id>|--targ
 | `export` | Writes a route spec without executing it. |
 
 - **Graph cache (`--profile NAME`):** Uses builder copy from `.agents/skills/jookoi-fallout2-modder`.
-  - Scans runtime resources + root archives (excludes save/session folders, `"graphProject": "empty"` is for archive comparison only, loose test scripts can affect vanilla).
+  - Scans runtime resources + root archives. The full graph keeps every script from selected inputs; Route uses referenced/placed/global base scripts by default. Set profile `"graphIncludeBase": true` to make Route include all base archive scripts. Excludes save/session folders; `"graphProject": "empty"` is for archive comparison only, loose test scripts can affect vanilla.
   - Cached under `_runs/f2-graph-cache/` with SHA-256 manifests (catches same-size/same-mtime edits). Pass `--refresh` to force rescan.
 - **Live loop budgets (`auto --live`):** Defaults: `16` fact probes, `5` repairs, `12` dialogue replans, `10` min elapsed. Repeated state + dialogue menu stops as `no-progress-live-dialogue-cycle`. Writes `run-result.json` and `report.json`. Change start state or route before resuming. Never relaunch an unchanged frontier.
 - **Live conversation switching (`auto --live`):** May pick a statically verified neutral empty-handler option to close the first menu, then open a unique visible goal-producing actor without choosing an option, replanning from the live menu. Never picks empty handlers with bad, unknown, or effectful branches.

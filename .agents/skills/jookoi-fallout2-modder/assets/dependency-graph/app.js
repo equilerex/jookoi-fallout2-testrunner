@@ -1,4 +1,4 @@
-/* Dependency graph browser. Needs globals: graphology, Sigma, F2Scan, F2_API_TSV, F2_SNAPSHOT, F2_DEMO. */
+/* Dependency graph browser. Needs globals: graphology, Sigma, F2Scan, F2_API_TSV, F2_SNAPSHOT, F2_MAPPING, F2_DEMO. */
 "use strict";
 /* the page as built, before anything is added to it: "Save as HTML" reuses it */
 const PAGE = document.documentElement.outerHTML;
@@ -30,6 +30,7 @@ const VIEWS = {
   text: { kinds: ["script", "message-file"], relations: ["reads", "sets"] },
   code: { kinds: ["script", "api", "hook", "header"], relations: [] },
   quest: { kinds: ["script", "variable", "quest"], relations: [] },
+  route: { kinds: ["script", "variable", "quest", "message-file", "message-list", "message-id", "town"], relations: [] },
 };
 const STATUS_COLOR = { error: "#ff5468", warning: "#f6bd60" };
 const SEVERITY = ["error", "warning", "not-checked"];
@@ -39,6 +40,7 @@ let nodes = new Map(), links = new Map(), home = new Map();
 let selected = null, focus = null, history = [];
 /* a folder handle from an earlier visit, so engine and base game choices can rescan it */
 let remembered = false, searchTimer = null;
+let loadEpoch = 0, startupCanceled = false;
 let groups = [], shape = "", labels = null, location_ = "", pathStart = null, chain = null;
 const hiddenKinds = new Set(), hiddenRelations = new Set();
 /* Dialog option filters: scripts whose options need these IQ values, or whose conditions mention a text. */
@@ -47,6 +49,7 @@ let dialogInfo = new Map();
 let view = "all";
 /* Optional derived classes from the route tools, and the quest the Quest view is narrowed to. */
 let mapping = null, questPick = null;
+let mappingFiles = [];
 /* Too many to draw at once; shown for the selected node, or all via the toggle. */
 const ON_DEMAND = new Set(["calls", "reads", "sets", "has script"]);
 /* What actually moves a story along. Places are only used when no such route exists. */
@@ -109,6 +112,7 @@ function load(result, keepCard, isExample) {
   view = "all";
   mapping = questPick = null;
   byId("mapping-state").hidden = true;
+  byId("mapping-options").selectedIndex = 0;
   byId("trace").hidden = byId("leave-focus").hidden = true;
   markView("all");
   /* a saved page holds its own graph, there is nothing to forget */
@@ -171,6 +175,44 @@ const otherEnd = (link, id) => (link.from === id ? link.to : link.from);
 const linksOf = (id, ...relations) => links.get(id).filter((l) => relations.includes(l.relation)).length;
 
 const cellOf = (node) => mapping?.cells["global:" + node.props.number];
+const routeVariableIds = () => new Set(mapping
+  ? Object.values(mapping.cells).filter((cell) => cell.class === "quest-variable").map((cell) => cell.nodeId)
+  : data.edges.filter((link) => link.relation === "tracked by").map((link) => link.to));
+function routeProjection() {
+  const questVariables = routeVariableIds();
+  const allowedBase = new Set(data.route_script_ids || []);
+  const routeScripts = new Set();
+  const allowedScript = (id) => {
+    const script = nodes.get(id);
+    return script?.kind === "script" && (!script.props.base_archive || !data.route_script_ids || allowedBase.has(id));
+  };
+  for (const link of data.edges) {
+    if ((link.relation === "reads" || link.relation === "sets") && questVariables.has(link.to) && allowedScript(link.from)) routeScripts.add(link.from);
+  }
+  for (const [owner, cellIds] of Object.entries(mapping?.questWrites || {})) {
+    const split = owner.lastIndexOf("/");
+    if (split > 0 && cellIds.some((cellId) => questVariables.has(mapping.cells[cellId]?.nodeId)) && allowedScript(owner.slice(0, split))) routeScripts.add(owner.slice(0, split));
+  }
+
+  const routeVariables = new Set(questVariables);
+  for (const link of data.edges) if (routeScripts.has(link.from) && (link.relation === "reads" || link.relation === "sets") && nodes.get(link.to)?.kind === "variable") routeVariables.add(link.to);
+  const routeQuests = new Set(data.edges.filter((link) => link.relation === "tracked by" && routeVariables.has(link.to)).map((link) => link.from));
+  const routeMessages = new Set(data.edges.filter((link) => link.relation === "uses message file" && routeScripts.has(link.from)).map((link) => link.to));
+  const routeNodes = new Set([...routeVariables, ...routeQuests, ...routeScripts, ...routeMessages]);
+  for (const link of data.edges) {
+    if (link.relation === "in town" && routeQuests.has(link.from)) routeNodes.add(link.to);
+    if ((link.relation === "missing ID" || link.relation === "references" || link.relation === "uses list") && (routeMessages.has(link.from) || routeScripts.has(link.from))) routeNodes.add(link.to);
+  }
+  const routeLinks = data.edges.filter((link) => {
+    if (link.relation === "tracked by") return routeVariables.has(link.to) && routeQuests.has(link.from);
+    if (link.relation === "reads" || link.relation === "sets") return routeScripts.has(link.from) && routeVariables.has(link.to);
+    if (link.relation === "uses message file" || link.relation === "uses list") return routeScripts.has(link.from) && routeNodes.has(link.to);
+    if (link.relation === "missing ID") return routeMessages.has(link.from) && routeNodes.has(link.to);
+    if (link.relation === "references") return routeScripts.has(link.from) && routeNodes.has(link.to);
+    return link.relation === "in town" && routeQuests.has(link.from) && routeNodes.has(link.to);
+  });
+  return { nodes: routeNodes, links: routeLinks };
+}
 const METER_CLASSES = ["boolean-group-member", "shared-meter", "high-fanout-unclassified"];
 
 /* A variable the story views neither follow nor draw: the route mapping's slice stops, or without a mapping anything heavily shared. */
@@ -267,7 +309,7 @@ function place(result) {
 }
 
 /* Only the links that are drawn live in the renderer, so hidden ones cost nothing. */
-function drawLinks(visible, web) {
+function drawLinks(visible, web, routeLinks) {
   graph.clearEdges();
   const seen = new Set();
   const add = (link) => {
@@ -279,7 +321,17 @@ function drawLinks(visible, web) {
     graph.addEdgeWithKey(key, link.from, link.to, { lit, hidden: false });
   };
   if (chain) return chain.links.forEach(add);
-  if (view === "quest" && !focus) return data.edges.filter((l) => l.relation === "tracked by" || l.relation === "sets" || l.relation === "reads").forEach(add);
+  if (view === "route" && !focus) return routeLinks.forEach(add);
+  if ((view === "quest" || view === "route") && !focus) {
+    const routeCells = view === "route" ? routeVariableIds() : null;
+    return data.edges.filter((l) => {
+    if (l.relation === "tracked by") return view === "quest" || routeCells.has(l.to);
+    if (l.relation !== "sets" && l.relation !== "reads") return false;
+    if (view === "quest") return true;
+    const variable = nodes.get(l.to);
+    return variable?.kind === "variable" && routeCells.has(variable.id);
+    }).forEach(add);
+  }
   if (selected) links.get(selected).forEach(add);
   if (web) for (const link of data.edges) if (LINKED.has(link.relation) && web.has(link.from) && web.has(link.to)) add(link);
   if (selected && !focus) return;
@@ -297,10 +349,11 @@ function apply() {
   const scope = chain ? new Set(chain.ids) : steps ? new Set(steps.keys()) : null;
   const dialogScope = !scope ? dialogMatches() : null;
   const quest_ = view === "quest" && !scope ? questScope() : null;
+  const route = view === "route" ? routeProjection() : null;
   const near = !scope && selected ? (byId("linked").checked ? new Set(walk(selected, Number(chosen("reach")), undefined, LINKED).keys()) : neighborhood(selected, 1)) : null;
   const place_ = location_ && !scope ? around(location_) : null;
   const visible = new Set(data.nodes.filter((node) => (scope ? scope.has(node.id)
-    : (!place_ || place_.has(node.id)) && (!quest_ || quest_.has(node.id)) && !(view === "story" && isMeter(node.id)) && !hiddenKinds.has(node.kind) && !(problems && !statusColor(node)) && !(isolated && links.get(node.id).length > 0) && (!dialogScope || dialogScope.has(node.id)))).map((n) => n.id));
+    : (!place_ || place_.has(node.id)) && (!quest_ || quest_.has(node.id)) && (!route || route.nodes.has(node.id)) && !(view === "story" && isMeter(node.id)) && !hiddenKinds.has(node.kind) && !(problems && !statusColor(node)) && !(isolated && links.get(node.id).length > 0) && (!dialogScope || dialogScope.has(node.id)))).map((n) => n.id));
 
   /* a different set of nodes gets its own layout, so filtering shows structure instead of holes */
   const next = chain ? "chain " + chain.ids.join() : focus ? "focus " + focus.id + " " + focus.depth : [view, questPick, mapping?.graphHash, ...hiddenKinds, problems, isolated, location_, dialogScope && dialogScope.size, ...dialogIq, byId("dialog-text").value, byId("dialog-conditional").checked].join();
@@ -322,7 +375,7 @@ function apply() {
     return a;
   });
   byId("reach").disabled = !byId("linked").checked;
-  drawLinks(visible, byId("linked").checked && near);
+  drawLinks(visible, byId("linked").checked && near, route?.links || []);
   byId("linked-count").textContent = near && byId("linked").checked ? near.size.toLocaleString() + " connected" : "";
   renderer.refresh();
   if (moved) requestAnimationFrame(fit);
@@ -681,6 +734,14 @@ function showCell(box, variable) {
   prop("cell", "global:" + number + " · " + variable.id);
   prop("spelled", [...new Set([variable.label, "global:" + number, ...(cell?.surfaces || [])])].join(", "));
   prop("class", cell ? CLASS_NAMES[cell.class] + (cell.wide ? " (quest-variable-wide)" : "") : "unknown, no route mapping loaded");
+  if (cell?.class === "quest-variable") {
+    const writers = Object.entries(mapping.questWrites || {}).flatMap(([owner, cellIds]) => {
+      if (!cellIds.includes(cell.cellId)) return [];
+      const split = owner.lastIndexOf("/");
+      return split < 0 ? [] : [[owner.slice(0, split), owner.slice(split + 1)]];
+    });
+    section(box, "Quest write procedures", writers, ([scriptId, procedure]) => nodeButton(scriptId, procedure), true);
+  }
   if (cell?.class !== "boolean-group-member") return;
   box.append(make("p", "dim", "Written together with these. A read of one member is not a read of another."));
   for (const member of mapping.groups[cell.groupIndex].members) if (member.cellId !== cell.cellId) {
@@ -1004,19 +1065,39 @@ function stopped(message) {
   byId("card-close").hidden = !data;
 }
 
+function clearCurrentGraph() {
+  if (renderer) renderer.kill();
+  renderer = graph = data = null;
+  nodes = new Map();
+  links = new Map();
+  home = new Map();
+  labels?.remove();
+  labels = null;
+  mapping = questPick = selected = focus = pathStart = chain = null;
+  shape = "";
+  byId("graph").replaceChildren();
+  byId("details").replaceChildren();
+  byId("title").textContent = "";
+  byId("mapping-state").hidden = true;
+  byId("save").hidden = byId("save-text-label").hidden = byId("export").hidden = true;
+}
+
 async function scan() {
   if (!files) return;
+  const epoch = ++loadEpoch;
+  clearCurrentGraph();
   byId("bar").hidden = false;
   try {
     await progress("Found " + files.list.length.toLocaleString() + " game files in " + files.name);
     const result = await F2Scan.scanProject(files.list, {
       apiTsv: F2_API_TSV, project: files.name, engine: chosen("engine"), includeBase: byId("base").checked, progress,
     });
+    if (epoch !== loadEpoch) return;
     if (!result.nodes.length) return stopped("No scripts (.int or .ssl) found in " + files.name + ". Pick the game or mod folder.");
     await progress("Drawing " + result.nodes.length.toLocaleString() + " nodes");
     load(result);
-    remember("graph", result);
   } catch (error) {
+    if (epoch !== loadEpoch) return;
     stopped("Scan failed: " + error.message);
     console.error(error);
   }
@@ -1095,45 +1176,85 @@ function store(mode, run) {
 /* a failure here only costs the convenience, so it is logged and ignored */
 const remember = (key, value) => store("readwrite", (s) => s.put(value, key)).catch((error) => console.log("not remembered:", error.message));
 const recall = (key) => store("readonly", (s) => s.get(key)).catch(() => undefined);
+const forget = (key) => store("readwrite", (s) => s.delete(key)).catch(() => undefined);
 
 /* ?example=<id> in a shared link asks for that example, whatever was opened here before */
 const asked = () => F2_DEMO?.find((example) => example.id === new URLSearchParams(location.search).get("example"));
 
 async function restore() {
+  byId("progress").hidden = true;
+  byId("bar").hidden = true;
+  byId("cancel-startup").hidden = true;
   listExamples();
-  const last = await recall("graph");
-  if (asked() || !last) {
-    byId("own").hidden = !last;
-    if (F2_DEMO) byId("example").value = (asked() || F2_DEMO[0]).id;
+  await forget("graph");
+  if (asked()) {
+    byId("example").value = asked().id;
+    if (location.protocol === "file:") {
+      byId("load-demo").disabled = false;
+      return;
+    }
     return showExample();
   }
-  byId("example").selectedIndex = -1; /* own folder shown: picking any example then counts as a change */
   remembered = Boolean(await recall("folder"));
-  load(last);
   byId("rescan").hidden = !remembered;
 }
 
 function listExamples() {
   if (!F2_DEMO) return;
   const list = byId("example");
+  list.replaceChildren(new Option("Choose a demo…", ""));
   for (const example of F2_DEMO) list.append(new Option(example.title, example.id));
-  list.onchange = () => (location.search = "?example=" + list.value);
+  const localFile = location.protocol === "file:";
+  byId("load-demo").hidden = !localFile;
+  list.onchange = () => {
+    byId("load-demo").disabled = !list.value;
+    if (!localFile && list.value) location.search = "?example=" + list.value;
+  };
   byId("own").href = location.pathname;
   byId("examples").hidden = false;
+  byId("load-demo").onclick = () => byId("demo-file").click();
+  byId("demo-file").onchange = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      await progress("Reading selected demo…");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const gzip = file.name.toLowerCase().endsWith(".gz") || (bytes[0] === 0x1f && bytes[1] === 0x8b);
+      const payload = gzip
+        ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
+        : new TextDecoder().decode(bytes);
+      const example = JSON.parse(payload);
+      if (!Array.isArray(example.nodes) || !Array.isArray(example.edges)) throw new Error("selected file is not a dependency graph JSON");
+      load(example, false, true);
+    } catch (error) {
+      stopped("Could not load the demo file: " + error.message);
+    }
+  };
 }
 
 /* First visit: the card stays open over a finished example. A shared link goes straight to the graph. */
 async function showExample() {
   if (!F2_DEMO) return void (byId("progress").hidden = true);
-  const chosenExample = asked() || F2_DEMO[0];
+  startupCanceled = false;
+  byId("cancel-startup").hidden = false;
+  const chosenExample = asked();
+  if (!chosenExample) {
+    byId("cancel-startup").hidden = true;
+    byId("progress").hidden = true;
+    return;
+  }
   try {
     await progress("Loading the " + chosenExample.title + " example… This can take a while on a phone.");
     const response = await fetch("examples/" + chosenExample.id + ".json.gz");
     if (!response.ok) throw new Error(response.status + " " + chosenExample.id);
     const example = await gunzipJson(await response.arrayBuffer());
     await progress("Drawing the example…");
-    if (!files) load(example, !asked(), true); /* not if a folder was picked meanwhile */
+    if (!files && !startupCanceled) load(example, !asked(), true); /* not if a folder was picked meanwhile */
+    byId("cancel-startup").hidden = true;
   } catch (error) {
+    if (startupCanceled) return;
+    byId("cancel-startup").hidden = true;
     stopped("Could not load the example: " + error.message);
   }
 }
@@ -1161,6 +1282,7 @@ async function unpack(text) {
 async function standalone(withText) {
   const packed = await pack(withText ? data : F2Export.withoutText(data));
   return "<!doctype html>\n" + PAGE.replace(/const F2_SNAPSHOT = [^\n]*;\n/, () => 'const F2_SNAPSHOT = "' + packed + '";\n')
+    .replace(/const F2_MAPPING = [^\n]*;\n/, () => 'const F2_MAPPING = ' + JSON.stringify(mapping) + ';\n')
     .replace(/const F2_DEMO = [^\n]*;\n/, () => "const F2_DEMO = null;\n");
 }
 
@@ -1196,6 +1318,13 @@ byId("pick").onclick = () => {
   byId("card-close").hidden = !data;
 };
 byId("pick2").onclick = chooseFolder;
+byId("cancel-startup").onclick = () => {
+  startupCanceled = true;
+  loadEpoch++;
+  byId("cancel-startup").hidden = true;
+  byId("progress").hidden = true;
+  byId("card-close").hidden = !data;
+};
 byId("pick-files2").onclick = () => {
   /* the browser lists the whole folder before the page hears of it, so say so beforehand */
   progress("Waiting for the folder… the browser lists its files first, this can take a moment.");
@@ -1254,24 +1383,63 @@ byId("fit").onclick = fit;
 byId("linked").onchange = byId("reach").onchange = apply;
 byId("leave-focus").onclick = () => setFocus(null);
 byId("location").onchange = (event) => { location_ = event.target.value; chain = focus = selected = null; F2Ui.closeMenu(); showDetails(); apply(); };
-byId("mapping").onchange = async (event) => {
-  const file = event.target.files[0];
-  event.target.value = "";
-  if (!file || !data) return;
+async function installMapping(loaded, sourceName = "") {
+  if (!data) return;
   const state = byId("mapping-state");
   state.hidden = false;
   try {
-    const loaded = JSON.parse(await file.text());
     if (loaded.mappingSchema !== 2 || !loaded.cells) throw new Error("not a schema 2 route mapping");
-    const stale = Object.values(loaded.cells).filter((cell) => nodes.get(cell.nodeId)?.label !== cell.label).length;
-    if (stale) throw new Error(stale + " variables do not match this graph");
-    mapping = loaded;
-    state.textContent = "Route mapping " + loaded.graphHash + " loaded.";
+    const variablesByNumber = new Map(data.nodes.filter((node) => node.kind === "variable" && Number.isInteger(node.props?.number)).map((node) => ["global:" + node.props.number, node]));
+    const cells = {};
+    for (const [cellId, cell] of Object.entries(loaded.cells)) {
+      const current = variablesByNumber.get(cellId);
+      if (!current) continue;
+      cells[cellId] = { ...cell, nodeId: current.id, label: current.label };
+    }
+    if (!Object.keys(cells).length) throw new Error("no mapped global variables match this graph");
+    mapping = { ...loaded, cells };
+    state.textContent = "Route mapping " + loaded.graphHash + " loaded (" + Object.keys(cells).length + " matched variables)" + (sourceName ? " · " + sourceName : "") + ".";
     showDetails();
     apply();
   } catch (error) {
     state.textContent = "Mapping not loaded: " + error.message;
   }
+}
+async function readMappingFile(file) {
+  try { await installMapping(JSON.parse(await file.text()), file.name); }
+  catch (error) {
+    const state = byId("mapping-state");
+    state.hidden = false;
+    state.textContent = "Mapping not loaded: " + error.message;
+  }
+}
+byId("mapping").onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (file) await readMappingFile(file);
+};
+byId("mapping-folder").onchange = async (event) => {
+  const found = [...event.target.files].filter((file) => /^route-mapping-.*\.json$/i.test(file.name));
+  event.target.value = "";
+  mappingFiles = found;
+  const select = byId("mapping-options");
+  select.replaceChildren(new Option("Choose a route mapping (" + found.length + ")", ""));
+  for (let i = 0; i < found.length; i++) select.append(new Option(found[i].webkitRelativePath || found[i].name, String(i)));
+  select.hidden = false;
+  if (!found.length) {
+    const state = byId("mapping-state");
+    state.hidden = false;
+    state.textContent = "No route-mapping-*.json files found in that folder.";
+  } else if (found.length === 1) {
+    select.value = "0";
+    await readMappingFile(found[0]);
+  } else {
+    select.selectedIndex = 0;
+  }
+};
+byId("mapping-options").onchange = async (event) => {
+  const index = Number(event.target.value);
+  if (event.target.value && mappingFiles[index]) await readMappingFile(mappingFiles[index]);
 };
 for (const button of document.querySelectorAll(".views [data-view]")) button.onclick = () => setView(button.dataset.view);
 /* back to the plain view: whatever was selected, focused or searched is dropped */
@@ -1286,5 +1454,8 @@ byId("reset").onclick = () => {
 };
 
 if (F2_SNAPSHOT) {
-  progress("Unpacking graph").then(() => unpack(F2_SNAPSHOT)).then(load).catch((error) => stopped("Could not unpack: " + error.message));
+  progress("Unpacking graph").then(() => unpack(F2_SNAPSHOT)).then((snapshot) => {
+    load(snapshot);
+    if (F2_MAPPING) installMapping(F2_MAPPING, "embedded in this HTML");
+  }).catch((error) => stopped("Could not unpack: " + error.message));
 } else restore();

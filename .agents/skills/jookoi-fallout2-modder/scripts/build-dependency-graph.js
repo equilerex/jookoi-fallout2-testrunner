@@ -12,7 +12,7 @@
  *   --language <name>   alias --lang, dialogue resource language (default english)
  *   --manifest-only     emit the same selected input manifest with SHA-256 hashes, without scanning
  * Issue lists leave out scripts nothing was found to use; --include-unused keeps them.
- * Options: --engine ce|sfall   --include-base
+ * Options: --engine ce|sfall   --include-base (keep every base archive script; default keeps referenced/global scripts)
  *   --install-hooks   also add git hooks in <project> (a repository) that rebuild --out after
  *                     commit, merge, checkout and rebase; with --pre-commit, rebuild and stage it
  *                     into each commit instead */
@@ -170,7 +170,7 @@ async function main() {
       sourceManifest.sort((a, b) => `${a.source}\0${a.path}`.localeCompare(`${b.source}\0${b.path}`));
       console.log(JSON.stringify({
         graph_schema_version: 2,
-        builder_version: "2026-12-19.5",
+        builder_version: "2026-12-20.2",
         project: path.basename(path.resolve(project)),
         engine,
         language,
@@ -204,7 +204,7 @@ async function main() {
     read(source, "scanner.js"),
     read(source, "export.js"),
     read(source, "layout.js"),
-    "const F2_API_TSV = " + embed(apiTsv) + ";\nconst F2_SNAPSHOT = " + embed(pack(snapshot)) + ";\nconst F2_DEMO = " + embed(examples) + ";",
+    "const F2_API_TSV = " + embed(apiTsv) + ";\nconst F2_SNAPSHOT = " + embed(pack(snapshot)) + ";\nconst F2_MAPPING = null;\nconst F2_DEMO = " + embed(examples) + ";",
     read(source, "ui.js"),
     read(source, "app.js"),
   ].map(script).join("\n");
