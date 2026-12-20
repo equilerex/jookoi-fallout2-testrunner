@@ -302,3 +302,14 @@ summary:hover { color: var(--blue); }
 .proc-modes, .proc-filters { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 100%; }
 .proc-nest { margin: 2px 0 6px 8px; padding-left: 6px; border-left: 2px solid var(--amber-edge); }
 .proc-back { margin: 2px 8px 6px; font-size: 12px; opacity: .8; }
+
+#legend { position: absolute; left: 12px; bottom: 12px; z-index: 4; max-width: 250px; background: #121212; border: 1px solid var(--edge); font-size: 12px; }
+#legend summary { cursor: pointer; padding: 6px 10px; color: var(--amber); }
+.legend-grid { display: grid; gap: 4px; padding: 4px 10px 10px; }
+.legend-grid b { color: var(--dim); font-weight: 600; margin-top: 4px; }
+.legend-grid span { display: flex; align-items: center; gap: 8px; }
+.legend-grid p { margin: 6px 0 0; line-height: 1.4; }
+.swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.swatch.ring { border: 1.5px solid rgba(242, 240, 232, .85); background: #5b8fd6; box-shadow: 0 0 0 2px #121212, 0 0 0 3px rgba(242, 240, 232, .75); }
+.stroke { width: 22px; height: 2px; flex: none; }
+.stroke.dash { height: 0; border-top: 2px dashed currentColor; }

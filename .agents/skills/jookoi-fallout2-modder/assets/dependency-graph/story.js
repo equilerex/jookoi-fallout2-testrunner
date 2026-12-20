@@ -170,6 +170,7 @@
     for (const resource of mapFiles) {
       if (done++ % 20 === 0) await progress("Reading maps " + done + " / " + mapFiles.length);
       const file = resource.key.slice(5, -4);
+      graph.node("map", file, undefined, { base_archive: Boolean(resource.base) });
       try {
         for (const placed of parseMapScripts(await resource.read())) {
           const node = scripts.get(listName(placed.index));
@@ -235,13 +236,18 @@
 
     /* city.txt: entrance_N=state,x,y,map lookup name,... */
     for (const area of parseIni(await text("data/city.txt"))) {
-      const name = area.values.area_name;
+      /* area_name is an internal key, often the vanilla name. The shown name is map.msg line 1500 + area number, as quests use. */
+      const name = townNames.get(1500 + area.number) || area.values.area_name;
       if (!name) continue;
+      /* world_pos is where the town sits on the world map; the layout uses it to place the town's cluster */
+      const worldPos = /^(-?\d+)\s*,\s*(-?\d+)/.exec(area.values.world_pos || "");
       for (const [key, value] of Object.entries(area.values)) {
         if (!key.startsWith("entrance_")) continue;
         const map = mapsByLookup.get((value.split(",")[3] || "").trim().toLowerCase());
         if (map && graph.nodes.has("map:" + map.file)) graph.edge(mapNode(map.file), "in town", towns.get(name.toLowerCase()) || town(name));
       }
+      const shown = towns.get(name.toLowerCase());
+      if (worldPos && shown && shown.props.world_x === undefined) Object.assign(shown.props, { world_x: Number(worldPos[1]), world_y: Number(worldPos[2]) });
     }
 
     /* each script's town, when all its maps agree */

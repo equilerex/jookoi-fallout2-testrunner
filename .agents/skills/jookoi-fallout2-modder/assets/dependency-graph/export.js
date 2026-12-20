@@ -6,7 +6,9 @@
   const isUnused = (node) => node.props.attachment === "no use found" || node.props.attachment === "not in scripts.lst";
 
   /* faults of scripts nothing was found to use are left out unless asked for */
-  const issues = (data, all) => data.nodes.filter((n) => n.kind === "script" && (all || !isUnused(n))).flatMap((node) => node.findings
+  /* a base game script the mod never touches is not the mod's problem */
+  const dormantBase = (data, n) => Boolean(data.hides_unused_base && !data.include_base && n.props.base_archive && !n.props.mod_used);
+  const issues = (data, all) => data.nodes.filter((n) => n.kind === "script" && (all || (!isUnused(n) && !dormantBase(data, n)))).flatMap((node) => node.findings
     .filter((f) => f.severity !== "not-checked")
     .map((f) => ({ severity: f.severity, check: f.check, script: node.label, description: node.title || "", attachment: node.props.attachment || "", procedure: f.procedure || "", offset: f.offset === undefined ? "" : "0x" + f.offset.toString(16), message: f.message, file: node.props.file || "" })))
     .sort((a, b) => a.severity.localeCompare(b.severity) || a.check.localeCompare(b.check) || a.script.localeCompare(b.script));
@@ -199,7 +201,7 @@
 
   /* The same graph without dialog lines, quest wording and script descriptions. Place names stay. */
   function withoutText(data) {
-    const copy = JSON.parse(JSON.stringify(data, (key, value) => (key === "lines" || key === "text" || key === "title" ? undefined : value)));
+    const copy = JSON.parse(JSON.stringify(data, (key, value) => (key === "lines" || key === "text" || key === "title" || key === "message_texts" ? undefined : value)));
     for (const node of copy.nodes) if (node.kind === "quest") node.label = "quest " + node.id.slice(6);
     return copy;
   }

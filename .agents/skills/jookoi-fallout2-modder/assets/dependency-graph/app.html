@@ -34,6 +34,8 @@
     <div class="buttons stack">
       <button class="btn btn--primary" id="pick">Open folder…</button><input id="folder" type="file" webkitdirectory multiple hidden>
       <button class="btn" id="rescan" hidden title="Read the same folder again">Rescan</button>
+      <button class="btn" id="pick-mods" title="Optional. Reads another folder as mods/, for mods kept outside the game folder.">Add mods folder…</button>
+      <p class="hint" id="mods-note" hidden></p>
     </div>
     <fieldset id="engine" class="field">
       <legend>Engine to check against</legend>
@@ -55,6 +57,8 @@
     <label class="switch"><span>Only problems and unchecked</span><input id="problems" type="checkbox" role="switch"></label>
     <label class="switch" title="Scripts with no map, prototype or script call attaching them are usually leftovers. A computed id at run time could still use one."><span>Hide faults in unused scripts</span><input id="hide-unused" type="checkbox" role="switch" checked></label>
     <label class="switch"><span>Only isolated</span><input id="isolated" type="checkbox" role="switch"></label>
+    <label class="switch" title="How long the pointer must rest on a node before its connections show, and how long they stay after it leaves. Moving straight to another node switches at once."><span>Hover delay (ms)</span><input id="hover-delay" type="number" min="0" max="3000" step="100" value="200"></label>
+    <label class="switch" title="Off: the overview draws only quest and main dialogue lines, faintly. Hover a node to see all of its lines. On: every line, faintly."><span>Draw minor lines</span><input id="minor-lines" type="checkbox" role="switch"></label>
   </section>
 
   <section class="panel" id="dialog-panel" hidden>
@@ -67,7 +71,7 @@
 
   <section class="panel">
     <h3>Selection</h3>
-    <label class="switch" title="Selecting a node also follows the connections of what it connects to, until the trail ends. Stops at things half the game shares."><span>Interconnected</span><input id="linked" type="checkbox" role="switch" checked></label>
+    <label class="switch" title="Selecting or hovering a node also follows cause and effect: what sets a variable, what reads it and then sets something else, up to the chosen number of steps. Shared meters (karma and the like) are not followed through."><span>Interconnected</span><input id="linked" type="checkbox" role="switch" checked></label>
     <fieldset id="reach" class="field">
       <legend>How far to follow</legend>
       <div class="segmented">
@@ -109,6 +113,31 @@
   <div id="tip" hidden></div>
   <div id="notice" role="status" hidden title="Click to hide" onclick="this.hidden = true" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;max-width:60%;padding:8px 14px;border-radius:6px;background:#3a2f10;border:1px solid #e3b61a;color:#f3e2a8;cursor:pointer"></div>
   <div id="trace" role="status" hidden></div>
+  <details id="legend">
+    <summary>Legend</summary>
+    <div class="legend-grid">
+      <b>Nodes</b>
+      <span><i class="swatch" style="background:#5b8fd6"></i>script</span>
+      <span><i class="swatch" style="background:#ff9d3c"></i>quest</span>
+      <span><i class="swatch" style="background:#e8d35a"></i>variable</span>
+      <span><i class="swatch" style="background:#f4f4f4"></i>town</span>
+      <span><i class="swatch" style="background:#b08968"></i>map</span>
+      <span><i class="swatch" style="background:#d67bc4"></i>hook</span>
+      <span><i class="swatch" style="background:#7fa86a"></i>message file</span>
+      <span><i class="swatch" style="background:#ff5468"></i>error</span>
+      <span><i class="swatch" style="background:#f6bd60"></i>warning</span>
+      <span><i class="swatch ring"></i>not checked</span>
+      <b>Lines</b>
+      <span><i class="stroke" style="background:#ffd229;height:3px"></i>tracked by (quest to variable)</span>
+      <span><i class="stroke" style="background:#4fd1c5"></i>feeds &#8594; (Dialog: sets a variable the other reads)</span>
+      <span><i class="stroke" style="background:#e8833a"></i>sets &#8594;</span>
+      <span><i class="stroke dash" style="color:#5b8fd6"></i>reads</span>
+      <span><i class="stroke" style="background:#a77bd6"></i>registers hook &#8594;</span>
+      <span><i class="stroke" style="background:#7fa86a"></i>uses message file</span>
+      <span><i class="stroke dash" style="color:#6a6650"></i>placed in a town or map</span>
+      <p class="dim">One line joins two nodes. The strongest relation sets its look. At rest only quest lines show, faintly. Hover a node for its lines, click it to keep only its connections.</p>
+    </div>
+  </details>
   <div class="tools">
     <button class="btn" id="leave-focus" hidden>Show whole graph</button>
     <button class="btn" id="details-toggle" aria-controls="right">Details</button>

@@ -204,7 +204,8 @@ async function main() {
     read(source, "scanner.js"),
     read(source, "export.js"),
     read(source, "layout.js"),
-    "const F2_API_TSV = " + embed(apiTsv) + ";\nconst F2_SNAPSHOT = " + embed(pack(snapshot)) + ";\nconst F2_MAPPING = null;\nconst F2_DEMO = " + embed(examples) + ";",
+    /* names the scanning code, so a saved scan is reused only by a page that would produce the same result */
+    "const F2_BUILD = " + JSON.stringify(require("crypto").createHash("sha1").update(read(source, "scanner.js")).update(read(source, "story.js")).update(apiTsv).digest("hex").slice(0, 12)) + ";\nconst F2_API_TSV = " + embed(apiTsv) + ";\nconst F2_SNAPSHOT = " + embed(pack(snapshot)) + ";\nconst F2_MAPPING = null;\nconst F2_DEMO = " + embed(examples) + ";",
     read(source, "ui.js"),
     read(source, "app.js"),
   ].map(script).join("\n");

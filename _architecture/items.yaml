@@ -627,10 +627,42 @@ items:
       - Tracked CE fork copy retained for standalone clones. Builder 2026-12-19.5 carries upstream language alias and unscanned count, with deterministic embedded TSV. Offline comparison of bcjones exposed an Everything selection flood through reputation. Restored upstream highlight limits independently of explicit path traversal. No graph refresh.
 
       - Stock main and ce-fork share graph sources and builder, with separate API tables, hooks and validators. Each regenerated the four public examples under docs/examples, builder 2026-12-19.5. Offline Fallout 2 save/reopen retained 5,262 nodes on both. Restoration has nine source-only scripts. Check git worktree list before and after generation because switching branch during a build can mix artifacts.
+
+      2026-12-20 viewer calls (user): message lines are never nodes in any view (scanner drops them, missing IDs are findings on script and message file; per-line data = 'uses message file' edge evidence + message_texts). Dialog = one node per script, linked to hooks, maps/towns, variables, quests; shared meters (>20 reads/sets) listed in details, not drawn. Everything keeps all remaining nodes. Focused views (not Everything) hide vanilla scripts with no mod-layer link (props.mod_used) and what only they touch; map nodes carry base_archive. Open: karma/reputation effect overlay (green/red) instead of meter nodes; procedure data (164 MB) still eager; Dialog canvas still dense.
+
+      2026-12-20 viewer UX: selecting a node draws only its own lines (all views, via drawLinks early return); lines coloured by relation (EDGE_LOOK in app.js: tracked by gold/heavy, sets orange, reads blue, hook purple, placement faint); Quest view = quests, variables, scripts only. Ideas not built: karma/meter effect overlay, Dialog grouping by town/map, dashed styles (needs custom sigma edge program), legend.
+
+      2026-12-20 perf: viewer load 7.2s -> 1.5s on forked-mutantsrising-runtime (6.6k nodes). Causes: F2Layout.compute (pairwise force loop, 5s of load, run twice); now typed arrays (identical positions, checked) + home layout lazy (only for Everything; Story opens first). scanner nameNumbers rename() guarded by indexOf. Dialog projection no longer copies all link lists. Lines: Sigma 4.1.1 composable edge primitives; one dashed layer with per-edge gapColor (solid = gapColor equals color) + extremityArrow via head attribute; per-edge dash size via attribute does NOT render (constant pattern only). Profile hotspots left: traceProcedures 1.3s, edge()/node() id string building ~1.4s, GC 2.4s (164 MB procedure data).
+
+      2026-12-20 viewer: (1) saved scan: app.js scan() stores last result in IndexedDB key 'scan' (one entry), reused when signature matches = F2_BUILD (sha1 of scanner.js+story.js+api tsv, injected by build-dependency-graph.js) + engine + base flag + file path|size|mtime list; Rescan button forces fresh. NOT tested end to end (needs folder picker). (2) overview draws only main lines (tracked by, reads/sets of quest-tracked variables or quests) at alpha .32; 'Draw minor lines' switch shows rest at .14; hover = node's own lines full colour (whole connected web when Interconnected on), all others hidden; selection/focus/chain/location draw full colour.
+
+      2026-12-20 saved scan verified in Chrome: IndexedDB write 1.3s, read 1.3s, 38 MB for the 6.6k-node runtime scan; title shows 'scanned <time> (saved)', result.generated_at set at scan time. Still untested: automatic reopen path through the folder picker.
+
+      2026-12-20 BUG fixed: lazy home layout left Sigma's one-time coordinate frame degenerate, so a fresh load drew nodes off screen/squashed (blank page). Fix: reframe(visible) in apply() after every new layout (setCustomBBox + camera reset). Review findings (open): hover with Interconnected on draws 1000+ lines at hubs (unreadable), hovered node not emphasised and others not dimmed; overview lines too faint; label collisions (group titles vs quest/node labels); no colour legend; grey not-checked colour dominates node colours.
+
+      2026-12-20 viewer: one line per node pair (putLine, relation rank), overview lines alpha 0.2 main / 0.1 minor and main lines ignore Links toggles in overview (all views ~900-1250 lines), hover dims non-web nodes and follows Interconnected+reach (one hop when off), click hides every node outside near, not-checked = ring on overlay canvas (fillOf keeps kind colour), legend panel (#legend). Built viewer + tests 5/5.
+
+      Round 3: hover delay (150ms open, configurable close, default 500, instant switch); click keeps all nodes and dims non-connected (hover style sticks); group labels fade when no lit member; focused views draw all their lines at rest (only Everything thins to main lines), overview line width >=1; town names from map.msg 1500+area number (city.txt area_name is internal/vanilla); towns placed by city.txt world_pos (y flipped) then pushed apart, other groups spiral around.
+
+      Folder picker does not follow symlinks/junctions: forked-mutantsrising-runtime/mods is a symlink, so the viewer read base game only. Added 'Add mods folder...' (IndexedDB key mods, files prefixed mods/) and a note when no mods/ files were read.
+
+      Round 4: Add mods folder accepts one mod (has data/text/scripts dir, prefixed mods/<name>/) or a folder of mods; meters (isMeter) hidden in every view but Everything (quest scope also stopped adding them); untouched base maps and maps under 'disused'/'un touched' folders hidden (Everything: only when isolated); hover delay default 200. Karma overlay NOT built: scan has no delta sign (sets value is constant or computed, +N/-N lives in the global_var(N)+c expression; scanner.js argumentGroups/literal would need an add/sub pattern match). Plan: per-script karma effect sign, green/red ring + toggle, meter list stays in details.
+
+      Round 5: shared meters are nodes again in all views (memoised isMeter); their lines draw only when the meter is selected/hovered (meterLine), selecting/hovering a meter highlights one hop, no walk. Issues export skips base-archive scripts the mod does not use (dormantBase in export.js, needs hides_unused_base scan). Supersedes round 4 meter hiding.
+
+      Round 6: Dialog at rest = dialogue scripts only plus 'feeds' lines (script sets a variable another dialogue script reads, non-meter vars); notes (vars, quests, maps, hooks) appear only for hovered/selected node (dialogueProjection.talk/noteLinks, dialogNear, hoverRevealed). Layout: place-by-name for variables (town label in GVAR name), then majority vote of neighbours (reads/sets/tracked by/message file/has script), meters without a place go to one 'karma, reputation and shared counters' cluster. World-map town placement kept (no conflict seen).
+
+      Round 7: Interconnected was undirected co-occurrence (walk over reads/sets/tracked by/message file/hooks both ways). Replaced by flow(start, reach) in app.js: effects forward (script sets var -> readers -> what they set -> tracked quest) plus causes backward; only followed links drawn (web.links). Meters/hub scripts are endpoints, not traversed. Dialog dialogNear is directional over feeds lines (talkOut/talkIn).
+
+      Bug: leaving a clicked node ran unhoverLines and reset dim/edges, undoing the selection. apply() now cancels hover state (timer, hoverActive, hoverRevealed).
+
+      Dialog Interconnected: dialogNear no longer expands through dialogue scripts with more than 15 feeds links (in+out), shown as endpoints only. MORC6c web 209 -> 6 nodes; all-script web p50 4, p90 25, p99 61.
+
+      flow() now always includes the start node's direct neighbours (any shown relation) and their links, so selecting a map/town/hook no longer dims what it is attached to. Weak lines (has script, in town, calls) keep their faint style on purpose; only lines fade, nodes keep their colour.
     ts_created: 2026-12-19T22:35:14Z
     ts_started: null
     ts_done: null
-    ts_touched: 2026-12-19T22:35:14Z
+    ts_touched: 2026-12-20T23:12:16Z
   o65z:
     title: Remove stale CE probe scripts before vanilla validation
     status: now

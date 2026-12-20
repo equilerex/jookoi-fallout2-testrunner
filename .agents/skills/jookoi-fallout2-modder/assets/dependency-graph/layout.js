@@ -32,10 +32,10 @@
     const visible = new Set(nodes.map((n) => n.id));
     const otherEnd = (link, id) => (link.from === id ? link.to : link.from);
 
-    /* message files follow their script, missing ids follow their message file */
+    /* message files follow their script; resolved and missing ids stay beside their script too */
     const anchor = new Map();
     for (const node of nodes) {
-      const relation = node.kind === "message-file" ? "uses message file" : node.kind === "message-id" ? "missing ID" : null;
+      const relation = node.kind === "message-file" ? "uses message file" : node.kind === "message-id" ? "references" : null;
       if (!relation) continue;
       const users = links.get(node.id).filter((l) => l.relation === relation).map((l) => otherEnd(l, node.id)).filter((id) => visible.has(id));
       const own = users.find((id) => all.get(id).label.toLowerCase() === node.label.split("/").pop().replace(/\.msg$/, "")) || users.sort()[0];
@@ -59,7 +59,54 @@
     };
 
     const sizes = new Map();
-    const groupName = (node) => (node.town ? node.town : node.kind === "variable" ? variableGroup(node) : node.kind === "quest" ? "quests" : node.kind === "script" ? prefix(node.label) : node.kind === "api" ? (node.props && node.props.theme) || "engine functions" : node.kind === "message-file" ? prefix(node.label.split("/").pop()) : node.kind);
+    /* karma, reputation and other shared counters sit together instead of scattering over the towns that use them */
+    const isMeter = (node) => node.kind === "variable" && links.get(node.id).length > 20;
+    /* A variable that names a place (GVAR_DAYGLOW_WEAPON_CARAVAN, GVAR_TOWN_REP_LAS_VEGAS) goes with that place */
+    const GENERIC = new Set(["RANDOM", "DESERT", "MOUNTAIN", "COAST", "RANCH", "CAFE", "CHAPEL", "CARAVAN", "PALADINS", "BURROWS", "FARMSTEAD", "ENCOUNTER", "SPECIAL", "AREA", "VAULT", "FORT", "SHADOW", "NORMAN", "ARMOR", "FAKE", "RUINED", "GUARDIAN", "TOXIC", "PARIAHS", "BRAHMIN"]);
+    const upper = (text) => text.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    const placeKeys = new Map();
+    for (const n of all.values()) if (n.kind === "town" && n.props && n.props.world_x !== undefined) {
+      const key = upper(n.label), first = key.split("_")[0];
+      if (key.length >= 4 && !GENERIC.has(key)) placeKeys.set(key, n.label);
+      if (first !== key && first.length >= 5 && !GENERIC.has(first) && !placeKeys.has(first)) placeKeys.set(first, n.label);
+    }
+    const placeList = [...placeKeys].sort((x, y) => y[0].length - x[0].length);
+    const placeMemo = new Map();
+    const placeNamed = (node) => {
+      if (node.kind !== "variable" || !placeList.length) return undefined;
+      if (placeMemo.has(node.id)) return placeMemo.get(node.id);
+      const padded = "_" + upper(node.label) + "_";
+      const found = placeList.find(([key]) => padded.includes("_" + key + "_"));
+      placeMemo.set(node.id, found ? found[1] : undefined);
+      return found ? found[1] : undefined;
+    };
+    /* Where each node belongs: its own town, a place named in its name, then what it is used with.
+     * A variable or script that mostly touches one place's nodes joins that place. */
+    const place = new Map();
+    for (const n of all.values()) { const p = placeNamed(n) || n.town; if (p) place.set(n.id, p); }
+    const SPREAD = new Set(["reads", "sets", "tracked by", "uses message file", "has script", "in town"]);
+    for (let round = 0; round < 2; round++) {
+      const found = [];
+      for (const n of all.values()) {
+        if (place.has(n.id) || !["variable", "script", "message-file"].includes(n.kind) || isMeter(n)) continue;
+        const tally = new Map();
+        let total = 0;
+        for (const l of links.get(n.id)) {
+          if (!SPREAD.has(l.relation)) continue;
+          const other = otherEnd(l, n.id), o = all.get(other);
+          if (!o || isMeter(o) || (o.kind === "message-file" && links.get(other).length > 20)) continue;
+          const p = place.get(other);
+          if (!p) continue;
+          tally.set(p, (tally.get(p) || 0) + 1);
+          total++;
+        }
+        if (!total) continue;
+        const [top, count] = [...tally].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
+        if (count / total >= 0.6) found.push([n.id, top]);
+      }
+      for (const [id, p] of found) place.set(id, p);
+    }
+    const groupName = (node) => (place.get(node.id) || (isMeter(node) ? "karma, reputation and shared counters" : node.town ? node.town : node.kind === "variable" ? variableGroup(node) : node.kind === "quest" ? "quests" : node.kind === "script" ? prefix(node.label) : node.kind === "api" ? (node.props && node.props.theme) || "engine functions" : node.kind === "message-file" ? prefix(node.label.split("/").pop()) : node.kind));
     const members = nodes.filter((n) => !anchor.has(n.id));
     for (const node of members) sizes.set(groupName(node), (sizes.get(groupName(node)) || 0) + 1);
     const groups = new Map();
@@ -84,9 +131,38 @@
       return { name, list, points, functions, radius: radius + SPACING * (functions ? 0.6 : 1) };
     }).sort((a, b) => b.functions - a.functions || b.radius - a.radius || a.name.localeCompare(b.name));
 
-    /* pack the discs along a spiral, first free spot wins */
+    /* Towns go where they sit on the world map (city.txt world_pos), pushed apart only as far as their clusters need. */
     const placed = [];
+    const worldOf = new Map();
+    for (const n of all.values()) if (n.kind === "town" && n.props && n.props.world_x !== undefined) worldOf.set(n.label, [n.props.world_x, n.props.world_y]);
+    const anchored = discs.filter((d) => worldOf.has(d.name));
+    if (anchored.length > 1) {
+      const xs = anchored.map((d) => worldOf.get(d.name)[0]), ys = anchored.map((d) => worldOf.get(d.name)[1]);
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1);
+      const scale = 2.2 * Math.sqrt(anchored.reduce((sum, d) => sum + d.radius * d.radius, 0)) / span;
+      const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+      for (const d of anchored) {
+        const [wx, wy] = worldOf.get(d.name);
+        d.homeX = (wx - cx) * scale; d.homeY = (cy - wy) * scale; d.x = d.homeX; d.y = d.homeY;
+      }
+      for (let pass = 0; pass < 400; pass++) {
+        for (let i = 0; i < anchored.length; i++) for (let j = i + 1; j < anchored.length; j++) {
+          const a = anchored[i], b = anchored[j];
+          let dx = b.x - a.x, dy = b.y - a.y, gap = Math.hypot(dx, dy);
+          const need = a.radius + b.radius + SPACING;
+          if (gap >= need) continue;
+          if (gap < 0.01) { dx = 1; dy = 0; gap = 1; }
+          const push = (need - gap) / 2 / gap;
+          a.x -= dx * push; a.y -= dy * push; b.x += dx * push; b.y += dy * push;
+        }
+        for (const d of anchored) { d.x += (d.homeX - d.x) * 0.02; d.y += (d.homeY - d.y) * 0.02; }
+      }
+      placed.push(...anchored);
+    }
+
+    /* pack the other discs along a spiral, first free spot wins */
     for (const disc of discs) {
+      if (placed.includes(disc)) continue;
       for (let step = 0; ; step++) {
         const angle = step * 0.35, distance = 14 * angle;
         const x = Math.cos(angle) * distance * 1.5, y = Math.sin(angle) * distance;
@@ -146,42 +222,52 @@
     const points = list.map((_, i) => ({ x: SPACING * Math.sqrt(i) * Math.cos(i * GOLDEN), y: SPACING * Math.sqrt(i) * Math.sin(i * GOLDEN) }));
     if (n < 3 || n > SIMILARITY_LIMIT) return points;
     const pairs = [...similar(list, all, links), ...namesakes(list)];
-    const iterations = 250;
+    const iterations = 250, REPEL = SPACING * SPACING;
+    /* flat typed arrays: the pairwise loops below dominate load time, and objects in them are several times slower */
+    const px = new Float64Array(n), py = new Float64Array(n), mx = new Float64Array(n), my = new Float64Array(n);
+    points.forEach((p, i) => { px[i] = p.x; py[i] = p.y; });
     for (let round = 0; round < iterations; round++) {
-      const move = points.map((p) => ({ x: -p.x * 0.04, y: -p.y * 0.04 }));
-      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-        const dx = points[i].x - points[j].x, dy = points[i].y - points[j].y;
-        const force = (SPACING * SPACING) / (dx * dx + dy * dy + 1);
-        move[i].x += dx * force; move[i].y += dy * force;
-        move[j].x -= dx * force; move[j].y -= dy * force;
+      for (let i = 0; i < n; i++) { mx[i] = -px[i] * 0.04; my[i] = -py[i] * 0.04; }
+      for (let i = 0; i < n; i++) {
+        const xi = px[i], yi = py[i];
+        let ax = mx[i], ay = my[i];
+        for (let j = i + 1; j < n; j++) {
+          const dx = xi - px[j], dy = yi - py[j];
+          const force = REPEL / (dx * dx + dy * dy + 1);
+          ax += dx * force; ay += dy * force;
+          mx[j] -= dx * force; my[j] -= dy * force;
+        }
+        mx[i] = ax; my[i] = ay;
       }
       for (const [i, j, score] of pairs) {
-        const dx = points[i].x - points[j].x, dy = points[i].y - points[j].y;
+        const dx = px[i] - px[j], dy = py[i] - py[j];
         const force = (Math.hypot(dx, dy) / SPACING) * score * 0.5;
-        move[i].x -= dx * force; move[i].y -= dy * force;
-        move[j].x += dx * force; move[j].y += dy * force;
+        mx[i] -= dx * force; my[i] -= dy * force;
+        mx[j] += dx * force; my[j] += dy * force;
       }
       const limit = SPACING * (1 - round / iterations) + 1;
-      points.forEach((p, i) => {
-        const length = Math.hypot(move[i].x, move[i].y) || 1;
+      for (let i = 0; i < n; i++) {
+        const length = Math.hypot(mx[i], my[i]) || 1;
         const scale = Math.min(length, limit) / length;
-        p.x += move[i].x * scale; p.y += move[i].y * scale;
-      });
-    }
-    /* minimum distance, so nothing sits on top of anything else */
-    for (let pass = 0; pass < 40; pass++) {
-      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-        const dx = points[j].x - points[i].x || 0.1, dy = points[j].y - points[i].y || 0.1;
-        const distance = Math.hypot(dx, dy);
-        if (distance >= SPACING * 0.8) continue;
-        const push = (SPACING * 0.8 - distance) / (2 * distance);
-        points[i].x -= dx * push; points[i].y -= dy * push;
-        points[j].x += dx * push; points[j].y += dy * push;
+        px[i] += mx[i] * scale; py[i] += my[i] * scale;
       }
     }
-    const cx = points.reduce((s, p) => s + p.x, 0) / n, cy = points.reduce((s, p) => s + p.y, 0) / n;
-    for (const p of points) { p.x -= cx; p.y -= cy; }
-    return points;
+    /* minimum distance, so nothing sits on top of anything else */
+    const MIN = SPACING * 0.8;
+    for (let pass = 0; pass < 40; pass++) {
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const dx = px[j] - px[i] || 0.1, dy = py[j] - py[i] || 0.1;
+        const distance = Math.hypot(dx, dy);
+        if (distance >= MIN) continue;
+        const push = (MIN - distance) / (2 * distance);
+        px[i] -= dx * push; py[i] -= dy * push;
+        px[j] += dx * push; py[j] += dy * push;
+      }
+    }
+    let cx = 0, cy = 0;
+    for (let i = 0; i < n; i++) { cx += px[i]; cy += py[i]; }
+    cx /= n; cy /= n;
+    return points.map((_, i) => ({ x: px[i] - cx, y: py[i] - cy }));
   }
 
   /* Neighbourhood: centre node in the middle, one labelled block per kind around it. Blocks are
