@@ -62,8 +62,9 @@ export class Expectations {
   }
   noScriptErrors(expected: ExpectedErrorRule[] = []) {
     const found = this.rows().filter((row) => {
-      const isErr = (row.received?.type === 'event' && ['script_error', 'script_error_summary'].includes(row.received.name))
-        || (row.received?.type === 'issue' && /script error|error during execution/i.test(String(row.received.text ?? '')));
+      const message = recoverReceived(row);
+      const isErr = (message?.type === 'event' && ['script_error', 'script_error_summary'].includes(message.name))
+        || (['issue', 'log'].includes(String(message?.type ?? '')) && /script error|error during execution/i.test(String(message.text ?? '')));
       return isErr && !matchExpectedError(row, expected);
     });
     if (found.length) throw new Error(`script errors recorded: ${JSON.stringify(found)}`);
@@ -72,7 +73,7 @@ export class Expectations {
     const rows = this.rows();
     for (const rule of rules) {
       const matched = rows.some((row) => {
-        const message = row.received ?? row;
+        const message = recoverReceived(row) ?? row;
         const isErr = (message?.type === 'event' && ['script_error', 'script_error_summary'].includes(message.name))
           || message?.type === 'issue'
           || message?.type === 'log';

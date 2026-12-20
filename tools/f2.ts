@@ -314,9 +314,14 @@ async function serve(request: Request) {
     if (trail.length > 8) trail.shift();
   };
   const finding = (message: string) => {
-    const settings = gameSettings(request.options);
-    const source = describeSource(settings.gameDir, process.env.F2_PROFILE ? `profile:${process.env.F2_PROFILE}` : undefined);
-    return addFinding({ message, map: view?.map ?? 'start', steps: trail, session: path.basename(runDir), source }, settings.findingsFile);
+    try {
+      const settings = gameSettings(request.options);
+      const source = describeSource(settings.gameDir, process.env.F2_PROFILE ? `profile:${process.env.F2_PROFILE}` : undefined);
+      return addFinding({ message, map: view?.map ?? 'start', steps: trail, session: path.basename(runDir), source }, settings.findingsFile);
+    } catch (error) {
+      record({ warning: `could not update FINDINGS.md: ${(error as Error).message}` });
+      return undefined;
+    }
   };
 
   // An execution error names its script on the following line.
