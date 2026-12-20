@@ -1,0 +1,509 @@
+{
+  "name": "Arroyo opening from New Game",
+  "profile": "vanilla",
+  "picker": {
+    "include": true,
+    "label": "Arroyo opening - Temple to bridge (in testing)"
+  },
+  "leveling": "ignore",
+  "checkpoints": false,
+  "start": {
+    "character": 2
+  },
+  "interruptions": {
+    "sturdy": false,
+    "survivalAid": {
+      "itemPid": 40,
+      "healBelowPercent": 50,
+      "replenishTo": 5
+    },
+    "maxStepResumes": 2,
+    "fightLimits": {
+      "maxIdleTurns": 8,
+      "maxTurns": 40
+    },
+    "combat": "fight"
+  },
+  "steps": [
+    {
+      "do": "wait",
+      "seconds": 1,
+      "expect": {
+        "mapIndex": 126,
+        "elevation": 0,
+        "screen": "field"
+      }
+    },
+    {
+      "do": "exit",
+      "to": "Temple: Foyer",
+      "expect": {
+        "mapIndex": 3,
+        "elevation": 0,
+        "map": "Temple: Foyer"
+      }
+    },
+    {
+      "do": "fight",
+      "sturdy": false,
+      "limits": {
+        "maxTurns": 40
+      }
+    },
+    {
+      "do": "walk",
+      "kind": "door",
+      "pid": 33555366,
+      "reachable": true
+    },
+    {
+      "do": "use",
+      "kind": "door",
+      "pid": 33555366,
+      "reachable": true,
+      "beforeOpen": false,
+      "expect": {
+        "open": true,
+        "mapIndex": 3,
+        "elevation": 0,
+        "screen": "field"
+      }
+    },
+    {
+      "do": "walk",
+      "tile": 24508,
+      "expect": {
+        "tile": 24508,
+        "mapIndex": 3,
+        "elevation": 0,
+        "screen": "field"
+      }
+    },
+    {
+      "do": "skill",
+      "kind": "door",
+      "tile": 11108,
+      "skill": "lockpick",
+      "attempts": 10,
+      "expect": {
+        "locked": false
+      }
+    },
+    {
+      "do": "use",
+      "kind": "door",
+      "tile": 11108,
+      "expect": {
+        "open": true
+      }
+    },
+    {
+      "do": "exit",
+      "to": "Temple: Hallway",
+      "expect": {
+        "mapIndex": 3,
+        "elevation": 1
+      }
+    },
+    {
+      "do": "loot",
+      "tile": 19515,
+      "pid": 244,
+      "expect": {
+        "itemGain": {
+          "pid": 85,
+          "count": 1
+        }
+      }
+    },
+    {
+      "do": "walk",
+      "tile": 14522
+    },
+    {
+      "do": "useItem",
+      "pid": 85,
+      "seconds": 20
+    },
+    {
+      "do": "walk",
+      "tile": 16322
+    },
+    {
+      "do": "wait",
+      "seconds": 21
+    },
+    {
+      "do": "exit",
+      "to": "Temple: Inner Sanctum",
+      "expect": {
+        "mapIndex": 3,
+        "elevation": 2
+      }
+    },
+    {
+      "do": "use",
+      "kind": "door",
+      "tile": 19928,
+      "expect": {
+        "open": true
+      }
+    },
+    {
+      "do": "talk",
+      "script": 749,
+      "note": "actemvil::Node015a: Temple challenge person, actemvil"
+    },
+    {
+      "do": "choose",
+      "option": "I've\\s+got\\s+some\\s+questions\\s+for\\s+you\\s+first\\.",
+      "note": "neutral: I've got some questions for you first."
+    },
+    {
+      "do": "choose",
+      "option": "Why\\s+do\\s+we\\s+have\\s+to\\s+fight\\?",
+      "note": "neutral: Why do we have to fight?"
+    },
+    {
+      "do": "choose",
+      "option": "I\\s+disagree\\s+with\\s+you\\.\\s+I\\s+think\\s+that\\s+a\\s+peac",
+      "note": "neutral: I disagree with you. I think that a peaceful solut"
+    },
+    {
+      "do": "choose",
+      "option": "Look,\\s+I\\s+don't\\s+know\\s+all\\s+of\\s+your\\s+strengths",
+      "note": "neutral: Look, I don't know all of your strengths and weakn"
+    },
+    {
+      "do": "choose",
+      "option": "Thanks!\\s+I'll\\s+see\\s+you\\s+back\\s+in\\s+the\\s+village",
+      "note": "neutral: Thanks! I'll see you back in the village.",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 10,
+          "to": 2
+        }
+      }
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "use",
+      "tile": 13528,
+      "kind": "door",
+      "expect": {
+        "open": true
+      }
+    },
+    {
+      "do": "exit",
+      "to": "Village",
+      "expect": {
+        "mapIndex": 4,
+        "elevation": 0
+      }
+    },
+    {
+      "do": "save",
+      "name": "arroyo-village",
+      "note": "milestone arroyo-village"
+    },
+    {
+      "do": "talk",
+      "script": 11,
+      "note": "ahelder::Node015: Elder of Arroyo, ahelder"
+    },
+    {
+      "do": "choose",
+      "option": "Of\\s+course\\.",
+      "note": "good: Of course.",
+      "expect": {
+        "dialog": "flask|Klamath"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "Wish\\s+me\\s+luck,\\s+Elder,\\s+and\\s+I\\s+will\\s+not\\s+fail",
+      "note": "leave: Wish me luck, Elder, and I will not fail you."
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "skill",
+      "tile": 22524,
+      "skill": "repair",
+      "expect": {
+        "heard": "well|experience"
+      }
+    },
+    {
+      "do": "talk",
+      "script": 12,
+      "note": "ahhakun::Node009: Hakunin, Shaman of Arroyo, ahhakun"
+    },
+    {
+      "do": "choose",
+      "option": "I've\\s+come\\s+to\\s+say\\s+goodbye\\.\\s+I'm\\s+leaving\\s+on",
+      "note": "neutral: I've come to say goodbye. I'm leaving on my holy q"
+    },
+    {
+      "do": "choose",
+      "option": "Sure\\.\\s+What\\s+do\\s+you\\s+need\\?",
+      "note": "good: Sure. What do you need?"
+    },
+    {
+      "do": "choose",
+      "option": "I'd\\s+be\\s+honored,\\s+holy\\s+one\\.",
+      "note": "neutral: I'd be honored, holy one.",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 9,
+          "to": 4
+        }
+      }
+    },
+    {
+      "do": "choose",
+      "option": "I\\s+take\\s+it\\s+you\\s+want\\s+to\\s+see\\s+me\\s+again\\s+when\\s+",
+      "note": "leave: I take it you want to see me again when I'm done.."
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "walk",
+      "tile": 11696
+    },
+    {
+      "do": "fight"
+    },
+    {
+      "do": "walk",
+      "tile": 12096
+    },
+    {
+      "do": "fight"
+    },
+    {
+      "do": "talk",
+      "script": 12,
+      "note": "ahhakun::Node018: Hakunin, Shaman of Arroyo, ahhakun",
+      "expect": {
+        "dialog": "powders of healing"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "Thank\\s+you\\.",
+      "note": "leave: Thank you."
+    },
+    {
+      "do": "choose",
+      "option": "Thank\\s+you\\.",
+      "note": "leave: Thank you."
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "talk",
+      "script": 221,
+      "note": "acnagor::Node003a: You cousin who has lost his dog, acnagor"
+    },
+    {
+      "do": "choose",
+      "option": "What\\s+do\\s+you\\s+need\\s+help\\s+with\\?",
+      "note": "neutral: What do you need help with?"
+    },
+    {
+      "do": "choose",
+      "option": "Sure\\.\\s+But\\s+where\\s+are\\s+the\\s+hunting\\s+grounds\\?",
+      "note": "neutral: Sure. But where are the hunting grounds?",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 191,
+          "to": 1
+        }
+      }
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "exit",
+      "to": "Wilderness",
+      "expect": {
+        "mapIndex": 35,
+        "elevation": 0
+      }
+    },
+    {
+      "do": "walk",
+      "tile": 15105,
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 191,
+          "to": 2
+        }
+      }
+    },
+    {
+      "do": "exit",
+      "to": "Village",
+      "expect": {
+        "mapIndex": 4,
+        "elevation": 0
+      }
+    },
+    {
+      "do": "talk",
+      "script": 221,
+      "note": "acnagor::Node009: You cousin who has lost his dog, acnagor",
+      "expect": {
+        "dialog": "found Smoke",
+        "event": {
+          "name": "variable",
+          "id": 191,
+          "to": 5
+        }
+      }
+    },
+    {
+      "do": "choose",
+      "option": "You're\\s+welcome\\.\\s+Goodbye\\.",
+      "note": "leave: You're welcome. Goodbye."
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "exit",
+      "to": "Bridge",
+      "expect": {
+        "mapIndex": 5,
+        "elevation": 0
+      }
+    },
+    {
+      "do": "talk",
+      "script": 10,
+      "note": "acmynoc::Node021: Mynoc, Bridge Guard of Arroyo, acmynoc"
+    },
+    {
+      "do": "choose",
+      "option": "Yes,\\s+but\\s+I\\s+was\\s+wondering\\s+about\\s+your\\s+spea",
+      "note": "neutral: Yes, but I was wondering about your spear. It look"
+    },
+    {
+      "do": "choose",
+      "option": "Where\\s+would\\s+I\\s+get\\s+some\\s+of\\s+this\\s+flint\\?",
+      "note": "neutral: Where would I get some of this flint?",
+      "expect": {
+        "event": {
+          "name": "variable",
+          "id": 183,
+          "to": 2
+        }
+      }
+    },
+    {
+      "do": "choose",
+      "option": "Thanks\\.\\s+Goodbye\\.",
+      "note": "leave: Thanks. Goodbye."
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "exit",
+      "to": "Village",
+      "expect": {
+        "mapIndex": 4,
+        "elevation": 0
+      }
+    },
+    {
+      "do": "talk",
+      "script": 214,
+      "note": "acmorlis::Node018: Aunt Morlis. Has flint to give player, acmorlis"
+    },
+    {
+      "do": "choose",
+      "option": "Ummm,\\s+Mynoc\\s+said\\.\\.\\.",
+      "note": "neutral: Ummm, Mynoc said..."
+    },
+    {
+      "do": "choose",
+      "option": "That,\\s+umm,\\s+you\\s+might\\s+have\\s+some\\s+flint\\.",
+      "note": "neutral: That, umm, you might have some flint."
+    },
+    {
+      "do": "choose",
+      "option": "Well,\\s+yeah\\.",
+      "note": "neutral: Well, yeah."
+    },
+    {
+      "do": "choose",
+      "option": "Aunt\\s+Morlis,\\s+I'm\\s+on\\s+a\\s+perilous\\s+quest\\s+for",
+      "note": "neutral: Aunt Morlis, I'm on a perilous quest for the salva",
+      "expect": {
+        "dialog": "Here is the flint"
+      }
+    },
+    {
+      "do": "choose",
+      "option": "Yes,\\s+Aunt\\s+Morlis\\.",
+      "note": "leave: Yes, Aunt Morlis."
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "exit",
+      "to": "Bridge",
+      "expect": {
+        "mapIndex": 5,
+        "elevation": 0
+      }
+    },
+    {
+      "do": "talk",
+      "script": 10,
+      "note": "acmynoc::Node024: Mynoc, Bridge Guard of Arroyo, acmynoc"
+    },
+    {
+      "do": "choose",
+      "option": "Yes,\\s+I\\s+have\\s+some\\s+right\\s+here\\.",
+      "note": "neutral: Yes, I have some right here."
+    },
+    {
+      "do": "choose",
+      "option": "Here\\s+you\\s+go\\.",
+      "note": "neutral: Here you go.",
+      "expect": {
+        "dialog": "pieces"
+      }
+    },
+    {
+      "do": "leave"
+    },
+    {
+      "do": "save",
+      "name": "arroyo-departure",
+      "note": "milestone arroyo-departure"
+    },
+    {
+      "do": "exit",
+      "to": "world map",
+      "expect": {
+        "screen": "worldmap"
+      }
+    }
+  ]
+}

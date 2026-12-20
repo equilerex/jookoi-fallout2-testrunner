@@ -2,6 +2,7 @@
 // Respects the 4095-byte inbound line limit, fixed field order, capability negotiation,
 // and leaves unsupported/invalid reads as unknown.
 
+import { bundledEngine } from '../runtime-paths.ts';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -840,9 +841,9 @@ export interface LiveCeLaunchOptions {
 export async function launchLiveCeSession(options: LiveCeLaunchOptions): Promise<TcpCeSession> {
   const gameDir = path.resolve(options.gameDir);
   const speed = options.speed ?? 1000;
-  const gameExe = options.engineExe ? path.resolve(options.engineExe) : path.join(gameDir, 'fallout2-ce.exe');
+  const gameExe = options.engineExe ? path.resolve(options.engineExe) : bundledEngine;
   if (!fs.existsSync(gameExe)) {
-    throw new Error(options.engineExe ? `configured engine executable not found: ${gameExe}` : `fallout2-ce.exe not found in ${gameDir}`);
+    throw new Error(options.engineExe ? `configured engine executable not found: ${gameExe}` : `bundled engine not found: ${gameExe}`);
   }
 
   // Always enforce windowed mode (never fullscreen, never hidden).

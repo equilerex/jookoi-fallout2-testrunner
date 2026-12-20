@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "engine": "ce",
-  "release_dir": "../Fallout2-release",
-  "mod_dir": "../MyMod",
-  "game_dir": "../Fallout2-Steam-reference",
+  "release_dir": "Fallout2-release",
+  "mod_dir": "MyMod",
+  "game_dir": "Fallout2-Steam-reference",
   "languages": [
     "english"
   ]

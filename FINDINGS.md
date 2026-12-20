@@ -948,3 +948,13 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
   - the second encounter was active when the stop request ended the process; its outcome is unresolved and must not be reported as a completed fight
   - runner now preflights stop: automated combat is settled before shutdown; manual combat refuses unless `--force yes` is supplied
   - pure stop-policy tests and full route suite pass (64/64); live stop-during-combat integration remains unverified
+
+## F075 Error during execution: add_trait() - invalid trait id.
+
+- status: seen
+- sessions: 2026-12-20T00-19-35-449Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: Fallout 2 | path:C:\Program Files (x86)\Steam\steamapps\common\Fallout 2 | profile:vanilla
+- map: Temple Entrance
+- steps:

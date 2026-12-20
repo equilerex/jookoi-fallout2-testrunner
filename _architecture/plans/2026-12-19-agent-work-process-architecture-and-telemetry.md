@@ -10,11 +10,11 @@ This plan is the prerequisite to further Phase 4 live work. Do not start new gam
 
 ## Current work card
 
-- Objective: validate that normal stop settles automated combat before shutdown.
-- Phase: delivery 6 blocked after setup failure; integrated review of deliveries 1–5 passed.
-- Next: offline-review a startup `--setup` encounter that avoids the post-command auto-fight path and keeps the player within the declared safety budget.
-- Stop: no further live retry until setup and damage/time controls are concrete. The attempts below do not prove normal stop behavior.
-- Runtime: one named validation question; no manual exploration or additional targets.
+- Objective: clean probe-built global scripts from the currently active vanilla install before route validation.
+- Phase: cross-cutting maintenance; code cleanup/classification changes are in place, but the live `manual` session is still running. Phase 4 remains paused and delivery 6 remains blocked.
+- Next: after that session ends, remove only `.int` files byte-identical to this repo's `probe-build` artifacts, then confirm the install is clean.
+- Stop: do not stop the live session or remove files while it is active; no gameplay run is part of this cleanup.
+- Runtime: one existing session observed read-only; no new session or gameplay actions.
 
 ## Design
 
@@ -80,4 +80,4 @@ Static walkthrough creation, exhaustive manual map traversal, forced success of 
 
 ## Implementation deviations
 
-- None.
+- Expected negative-test handling needed a cross-cutting correction: probe fixtures could remain installed in the vanilla game folder, their rules were recorded too late in the suite, and unattributed engine log lines and recoverable `unreadable` records were still treated as unexpected. Source fix is in place; cleanup of the currently active install remains open as item `o65z`.

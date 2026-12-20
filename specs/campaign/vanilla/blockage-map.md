@@ -1,5 +1,7 @@
 # Fallout 2 vanilla blockage map
 
+See [first-visit Arroyo](arroyo-opening.md) for the Temple gates, optional village outcomes and bridge exit.
+
 Status: candidate map based on user-supplied research notes (2026-12-19). These edges are hypotheses until graph/source evidence is attached. No route should infer a hard gate solely from narrative order or this document.
 
 ## Main-story and cross-town candidates

@@ -2,32 +2,17 @@
 
 Status: discovery. Graph paths are candidates; this map is not an executable walkthrough.
 
-## Opening seed
+## Opening through Arroyo
 
-1. **Temple of Trials:** New Game → complete the mandatory challenge → use the actual exit. The exit/progression gate makes forcing it an invalid earned route.
-2. **Arroyo:** continue from the earned arrival; resolve route-relevant quests and determine the graph-supported departure. Optional town quests stay separate unless they affect readiness or a later gate.
+Follow [the opening route and acceptance checks](arroyo-opening.md) from New Game through all three Temple levels, the village, hunting grounds and bridge. Stop on the world map with the Vic lead recorded. The next section owns travel to Klamath.
 
-This is the continuous opening required by full-playthrough acceptance. Focused later sections may use an earned post-Arroyo checkpoint with an explicit state contract.
-
-The first Temple spec is one substantial continuous run, not a series of tiny door or room checks. It must start at New Game, cover the required Temple areas/challenges, pass the Foyer door as one milestone, complete the final trial, use the actual exit, and verify arrival in Arroyo. Keep optional rooms/loot out unless needed for the chosen build. The separate Foyer door diagnostic is only a target/action probe and is not route evidence.
-
-### Temple route skeleton (candidate)
-
-The first executable section should cover the mandatory path end to end:
-
-1. **Entrance / foyer:** reach the interior and pass the initial critter encounter; side rooms and loot stay optional unless needed for readiness.
-2. **Passage:** resolve the locked door by an available legal method, then traverse the trapped hallway. Detect delayed damage at turn/action boundaries; do not make disarming every trap mandatory.
-3. **Sanctuary:** open the explosive barrier by a graph-supported method and continue into the final trial area.
-4. **Final trial:** resolve Cameron by a build-feasible dialogue, theft, or combat path; recover any items moved during the trial.
-5. **Completion:** use the actual exit, confirm the earned Temple-complete state and Arroyo arrival, then save the opening checkpoint.
-
-These are milestones inside one route, not separate acceptance chunks. This is a route outline, not an action recipe. The [GameBanshee Temple reference](https://www.gamebanshee.com/fallout2/locations/templeoftrials.php) describes the mandatory trial and Cameron. The [GameFAQs walkthrough](https://gamefaqs.gamespot.com/pc/63576/fallout-2/faqs/16657) and [Gamer Walkthroughs](https://gamerwalkthroughs.com/fallout-2/temple-of-trials/) are background only. Bind each gate, alternative and outcome to the vanilla graph and runner observations before making it executable.
+The **story route** earns the Temple exit and takes the Elder's assignment. The **extended route** also fixes the well, clears Hakunin's garden, brings Smoke back alive and upgrades the spear. These are coverage objectives for this run. No evidence makes them prerequisites for leaving. The GECK return belongs to a later visit.
 
 ## Run model
 
 - **Full campaign:** one continuous run from New Game, including the full Temple route; save earned milestones as it proceeds.
 - **Section run:** start from a compatible milestone produced by a successful full/preceding run and verify that section's incoming state contract.
-- **Current status:** the manifest has planned sections, but no executable Temple/full-campaign spec or earned checkpoints exist yet. The widget must not present them as runnable. Do not split the Temple acceptance route into door-only/room-only specs.
+- **Current status:** [Generated opening](arroyo-opening.json) from [planner input](arroyo.route.json). Both opening sections share one New Game run. No earned checkpoint yet.
 
 ## Working references
 
@@ -55,14 +40,14 @@ The location inventory and candidate blocker relationships are tracked separatel
 
 - Vanilla profile index: cache key `f28265dd050b3a040a8a94c53eeb72b459ff414bd7f7220f8a7c78995f4caa4b`; builder `2026-12-19.4`; graph schema 2.
 - Terminal projection fix: `map_exit_p_proc` is indexed as `exit`. A focused search with `global:499 = 1` returns one supported exit candidate. This validates the adapter projection only; it does not prove the normal route can reach `GVAR_ENCLAVE_FRANK_DEAD == 1` or the ending.
-- Indexed Arroyo quest goals include Hakunin's garden (`GVAR_KILL_EVIL_PLANTS >= 6`), Mynoc's flint (`GVAR_ARROYO_SPEAR >= 3`), Smoke (`GVAR_ARROYO_DOG >= 5`), and returning the GECK (`GVAR_ARROYO_RETURN_GECK >= 1`). Their main-route relevance and ordering remain to be established from graph paths and gates.
+- Indexed Arroyo quest goals include Hakunin's garden (`GVAR_KILL_EVIL_PLANTS >= 6`), Mynoc's flint (`GVAR_ARROYO_SPEAR >= 3`), Smoke (`GVAR_ARROYO_DOG >= 5`), and returning the GECK (`GVAR_ARROYO_RETURN_GECK >= 1`). See the opening route for exact success states and the distinction between first visit and return.
 - Other indexed milestones include freeing Vic in Klamath/Den (`goal:quest:1501-200-100`), solving Gecko's powerplant (`goal:quest:1504-503-82`), fixing the Vault 13 computer (`goal:quest:1511-1200-487`), and the terminal endgame trigger above. Goal presence does not establish mandatory status or phase order.
 - Existing New Game Arroyo searches: dog goal produced 3 speculative candidates in 249 ms, but report status is `needs-observation`; first candidate assumes an NPC conversation guard and unresolved `game_time`. A bounded dog-success variant hit its 8-second budget. Flint search hit its 40,000 frontier limit with no candidate and missing character, item, and local facts. These are model/search limits, not negative game results.
 - Graph dossier reports 3 partial gaps, including dynamic script assignments and route expansion capped at 58,231 frames; 66,223 repeated callsite contexts were not expanded. Retain uncertainty for dynamic calls and repeated paths.
 
 ## Next
 
-Generate the all-goal graph survey in one bounded batch and retain its durable compact outputs. Review candidate routes and blockers against these phase hypotheses; add transitions only with graph evidence. Use live runs to resolve specific unresolved dialogue/state changes or validate a reviewed section spec, not to manually discover every quest. The ending trigger and the route to its gate are separate questions.
+Use the [existing survey](graph-survey/goal-survey.csv) alongside the opening route. Verify Temple movement, barrier and trial in one earned run before continuing through the village. Review candidate routes and blockers against these phase hypotheses; add transitions only with graph evidence. Use live runs to resolve specific unresolved dialogue/state changes or validate a reviewed section spec, not to manually discover every quest. The ending trigger and the route to its gate are separate questions.
 
 ## Runtime policy
 

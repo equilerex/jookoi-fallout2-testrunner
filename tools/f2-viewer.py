@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 import zlib
 from datetime import datetime, timezone
 import tkinter as tk
@@ -777,9 +778,16 @@ class F2Viewer:
         test_row = ttk.Frame(run_bar, style="Plate.TFrame")
         test_row.pack(fill="x", pady=(px(6), 0))
         ttk.Label(test_row, text="Test", width=7, style="Plate.TLabel").pack(side="left")
-        self.test_box = ttk.Combobox(test_row, textvariable=self.test_choice, state="readonly", width=36, font=UI_FONT, postcommand=self._load_tests)
+        self.test_box = ttk.Combobox(test_row, textvariable=self.test_choice, state="readonly", width=44, font=UI_FONT, postcommand=self._load_tests)
         self.test_box.pack(side="left")
-        ttk.Button(test_row, text="Run test", command=self.run_test).pack(side="left", padx=(px(6), 0))
+        self.run_button = ttk.Button(test_row, text="Run test", command=self.run_test)
+        self.run_button.pack(side="left", padx=(px(6), 0))
+        ttk.Button(test_row, text="Runner usage", command=self.open_runner_usage).pack(side="left", padx=(px(6), 0))
+        self.video_speed = tk.StringVar(value="100%")
+        self.video_button = ttk.Button(test_row, text="Record video", command=self.toggle_video)
+        self.video_button.pack(side="left", padx=(px(12), 0))
+        ttk.Combobox(test_row, textvariable=self.video_speed, width=7, values=("100%", "200%", "400%", "1000%")).pack(side="left", padx=px(6))
+        self.launch_choice.trace_add("write", lambda *_: self._load_tests())
         self._load_tests()
 
         mode_row = ttk.Frame(self.root, style="Plate.TFrame", padding=(px(10), 0, px(10), px(8)))
@@ -1035,6 +1043,11 @@ class F2Viewer:
             self.speed_choice.set("400%")
         self.send_request({"command": "manual", "arguments": ["on" if on else "off"], "options": {}})
 
+    def toggle_video(self) -> None:
+        action = "off" if self.session and self.session.get("video") else "on"
+        speed = self.video_speed.get().strip().rstrip("%")
+        self.send_request({"command": "video", "arguments": [action], "options": {"speed": speed}})
+
     def apply_speed(self) -> None:
         raw = self.speed_choice.get().strip().rstrip("%").strip()
         if not raw.isdigit() or not 100 <= int(raw) <= 1000:
@@ -1075,9 +1088,12 @@ class F2Viewer:
             local = self._read_local_config()
         except (OSError, ValueError) as exc:
             return f"f2.local.json cannot be read, fix it first: {exc}"
-        local.setdefault("profiles", {})[name] = {"gameDir": Path(game_dir).as_posix(), "engineExe": Path(engine).as_posix()}
+        workspace = self._local_config_file().parent.resolve()
+        engine_path = Path(engine).resolve()
+        saved_engine = (engine_path.relative_to(workspace) if engine_path.is_relative_to(workspace) else engine_path).as_posix()
+        local.setdefault("profiles", {}).setdefault(name, {}).update(gameDir=Path(game_dir).as_posix(), engineExe=saved_engine)
         local.setdefault("gameDir", Path(game_dir).as_posix())
-        local.setdefault("engineExe", Path(engine).as_posix())
+        local.setdefault("engineExe", saved_engine)
         if compiler:
             local["compiler"] = Path(compiler).as_posix()
         if headers:
@@ -1111,7 +1127,7 @@ class F2Viewer:
         def show(*_args) -> None:
             profile = profiles.get(name.get(), {})
             game.set(absolute(profile.get("gameDir", "")))
-            engine.set(absolute(profile.get("engineExe") or local.get("engineExe", "")))
+            engine.set(absolute(profile.get("engineExe") or local.get("engineExe") or "engine/fallout2-ce.exe"))
 
         def browse(variable: tk.StringVar, folder: bool) -> None:
             pick = filedialog.askdirectory if folder else filedialog.askopenfilename
@@ -1186,24 +1202,69 @@ class F2Viewer:
             profiles = []
         self.launch_box.configure(values=[LAUNCH_LAST, *(profiles or ["vanilla"])])
 
+    @staticmethod
+    def _record_run(record: Path) -> dict:
+        try:
+            with record.open(encoding="utf-8", errors="replace") as stream:
+                return json.loads(stream.readline()).get("run") or {}
+        except (OSError, ValueError, AttributeError):
+            return {}
+
+    def _selected_profile(self) -> str:
+        choice = self.launch_choice.get()
+        if choice != LAUNCH_LAST:
+            return choice
+        record = self._last_record()
+        if not record:
+            return "vanilla"
+        run = self._record_run(record)
+        if run.get("profile"):
+            return run["profile"]
+        game = run.get("gameDir") or str(record.parents[2])
+        return next((name for name in self._read_local_config().get("profiles", {})
+                     if self._session_matches_profile({"gameDir": game}, name)), "")
+
     def _load_tests(self) -> None:
+        selected = self._selected_profile()
         folder = Path(self.workspace.get()).expanduser() / "specs"
         specs = []
-        for path in folder.glob("*.json"):
+        for path in folder.rglob("*.json"):
             try:
                 spec = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if spec.get("start") != {}:  # an empty start is a step another test runs inside its own game
-                specs.append((str(spec.get("profile") or "vanilla"), f"specs/{path.name}"))
-        # label -> (mod, what to run), grouped by mod
-        self.tests = {f"vanilla · {SUITE_TEST}": ("vanilla", SUITE_TEST)}
-        self.tests.update({f"vanilla · suite stage: {stage}": ("vanilla", f"{SUITE_TEST}{STAGE_MARK}{stage}") for stage in self._suite_stages(folder.parent)})
-        self.tests[f"vanilla · {MATRIX_TEST}"] = ("vanilla", MATRIX_TEST)
-        self.tests.update({f"{mod} · {name}": (mod, name) for mod, name in sorted(specs)})
+            if not isinstance(spec, dict):
+                continue
+            picker = spec.get("picker")
+            if isinstance(picker, dict) and picker.get("include") and isinstance(spec.get("start"), dict) and spec.get("steps"):
+                profile = str(spec.get("profile") or "vanilla")
+                if profile != selected:
+                    continue
+                label = str(picker.get("label") or spec.get("name") or path.stem)
+                relative = path.relative_to(folder.parent).as_posix()
+                specs.append((profile, label, relative))
+        # Only explicitly curated specs appear; diagnostic status is made clear in its label.
+        self.tests = {f"{mod} · {label}": (mod, path) for mod, label, path in sorted(specs)}
+        if selected == "vanilla":
+            self.tests[f"vanilla · {SUITE_TEST}"] = ("vanilla", SUITE_TEST)
+            self.tests[f"vanilla · {MATRIX_TEST}"] = ("vanilla", MATRIX_TEST)
+        self.run_button.configure(state="normal" if self.tests else "disabled")
         self.test_box.configure(values=list(self.tests))
         if self.test_choice.get() not in self.tests:
-            self.test_choice.set(next(iter(self.tests)))
+            self.test_choice.set(next(iter(self.tests), "No tests for this game"))
+
+    def open_runner_usage(self) -> None:
+        self._open_workspace_doc("USAGE.md", "Runner usage")
+
+    def _open_workspace_doc(self, relative_path: str, title: str) -> None:
+        path = Path(self.workspace.get()).expanduser() / relative_path
+        if not path.is_file():
+            messagebox.showerror(title, f"File not found:\n{path}")
+            return
+        try:
+            webbrowser.open(path.resolve().as_uri())
+        except OSError as exc:
+            messagebox.showerror(title, f"Could not open the file:\n{exc}")
 
     @staticmethod
     def _suite_stages(workspace: Path) -> list[str]:
@@ -1218,8 +1279,11 @@ class F2Viewer:
     def run_test(self) -> None:
         """Start the picked test. A test that is still running is ended first, in any mode."""
         workspace = Path(self.workspace.get()).expanduser()
+        choice = self.test_choice.get()
         self._load_tests()
-        mod, test = self.tests[self.test_choice.get()]
+        if choice not in self.tests:
+            return
+        mod, test = self.tests[choice]
         if self._needs_folder(["--profile", mod]):
             return
         suite, _, stage = test.partition(STAGE_MARK)
@@ -1325,7 +1389,7 @@ class F2Viewer:
             actual = Path(session.get("gameDir", "")).resolve()
             if actual == expected:
                 return True
-            # Profile sessions are private copies under ../_runs/f2-instances/<profile>/<session>.
+            # Profile sessions are private copies under _runs/f2-instances/<profile>/<session>.
             return actual.parent.name.casefold() == expected.name.casefold() and actual.parent.parent.name.casefold() == "f2-instances"
         except (OSError, ValueError, TypeError, AttributeError):
             return False
@@ -1458,7 +1522,8 @@ class F2Viewer:
                 state = data["status"] = "ended"
             entry["session"], entry["metadata"] = data, metadata
             label = self._run_label(record) or data.get("sessionId") or record.name
-            name = f"{label} · {record.parent.name}"
+            scope = data.get("profile") or Path(data.get("gameDir", "")).name
+            name = f"{label} · {scope} · {record.parent.name}"
             found.append((f"{name} · {state}", record))
         found.sort(key=lambda item: (item[1].parent.name, str(item[1])), reverse=True)
         self._found_sessions = found
@@ -1510,7 +1575,11 @@ class F2Viewer:
     def select_session(self) -> None:
         index = self.session_box.current()
         if 0 <= index < len(self._found_sessions):
-            self._use_session(self._found_sessions[index][1])
+            record = self._found_sessions[index][1]
+            self._use_session(record)
+            profile = (self.session or {}).get("profile") or self._record_run(record).get("profile")
+            if profile:
+                self.launch_choice.set(profile)
             self.stream.focus_set()
 
     def _use_session(self, record: Path) -> None:
@@ -1519,6 +1588,9 @@ class F2Viewer:
             return
         live = not entry.get("offline")
         self.session = entry["session"] if live else None
+        self.video_button.configure(text="Stop video" if self.session and self.session.get("video") else "Record video")
+        if self.session and self.session.get("videoSpeed"):
+            self.video_speed.set(str(self.session["videoSpeed"]) + "%")
         self.session_metadata_path = entry["metadata"]
         replacing = str(record.resolve()) in self._replacing_records
         is_manual = bool(self.session and self.session.get("manual") and self.session.get("status") != "ended" and not replacing)
@@ -1766,7 +1838,7 @@ class F2Viewer:
         msg_type = str(message.get("type", "")).casefold()
         msg_name = str(message.get("name", "")).casefold()
         is_script_err = msg_type == "event" and msg_name in ("script_error", "script_error_summary")
-        is_log_err = msg_type == "log" and bool(UNEXPECTED_LOG_RE.search(str(message.get("text", ""))))
+        is_log_err = msg_type in ("log", "issue") and bool(UNEXPECTED_LOG_RE.search(str(message.get("text", ""))))
         if not (is_script_err or is_log_err):
             return None
         script = str(message.get("script", "")).casefold()
@@ -1774,10 +1846,10 @@ class F2Viewer:
         text = str(message.get("message") or message.get("text") or "")
         for rule in self._expected_errors:
             rule_script = str(rule.get("script") or "").casefold()
-            if rule_script and rule_script not in script:
+            if rule_script and (script and rule_script not in script or not script and not rule.get("matchUnattributed")):
                 continue
             rule_proc = str(rule.get("proc") or "").casefold()
-            if rule_proc and rule_proc not in proc:
+            if rule_proc and (proc and rule_proc not in proc or not proc and not rule.get("matchUnattributed")):
                 continue
             pattern = str(rule.get("pattern") or "")
             if not pattern:
@@ -2615,29 +2687,23 @@ class F2Viewer:
         if not session or session.get("status") == "ended" or not session.get("port") or not session.get("token"):
             return False
         try:
-            with socket.create_connection(("127.0.0.1", session["port"]), timeout=0.3):
-                return True
-        except OSError:
+            request = Request(f"http://127.0.0.1:{session['port']}/status?token={session['token']}")
+            with urlopen(request, timeout=0.8) as response:
+                status = json.loads(response.read().decode("utf-8"))
+            return status.get("status") == "running"
+        except (OSError, URLError, ValueError, KeyError, TypeError):
             return False
 
     def _use_live_session(self) -> bool:
-        """Keep the selected session when it runs, else switch to any other running one."""
-        if self._is_reachable(self.session):
-            return True
-        for _label, record in self._found_sessions:
-            entry = self.known_sessions.get(str(record.resolve()))
-            if entry and not entry.get("offline") and self._is_reachable(entry["session"]):
-                self._use_session(record)
-                self.session_choice.set(_label)
-                return True
-        return False
+        """Use only the selected session; never redirect controls into another game."""
+        return self._is_reachable(self.session)
 
     def _last_record(self) -> Path | None:
         """Newest session record on disk, also from runs that ended before the viewer opened."""
         workspace = Path(self.workspace.get()).expanduser()
         records = [record for _label, record in self._found_sessions]
-        for pattern in ("_runs/f2-instances/*/*/f2-sessions/*/session.jsonl", "_runs/*/f2-sessions/*/session.jsonl"):
-            records.extend(workspace.parent.glob(pattern))
+        for pattern in ("_runs/games/*/f2-sessions/*/session.jsonl", "_runs/f2-instances/*/*/f2-sessions/*/session.jsonl", "_runs/*/f2-sessions/*/session.jsonl"):
+            records.extend(workspace.glob(pattern))
         records = [record for record in records if record.parent.parent.name == "f2-sessions" and record.exists()]
         return max(records, key=lambda record: record.stat().st_mtime, default=None)
 
@@ -2657,7 +2723,9 @@ class F2Viewer:
         if not record:
             return ["--profile", "vanilla" if choice == LAUNCH_LAST else choice]
         game_map = self._last_map(record)
-        return ["--game-dir", str(record.parents[2])] + (["--map", game_map] if game_map else [])
+        run = self._record_run(record)
+        game = run.get("gameDir") or str(record.parents[2])
+        return ["--game-dir", game] + (["--map", game_map] if game_map else [])
 
     def start_requested(self) -> None:
         if self._use_live_session():
@@ -2728,12 +2796,17 @@ class F2Viewer:
         threading.Thread(target=work, daemon=True).start()
 
     def send_request(self, payload: dict) -> None:
-        if not self._use_live_session():
+        if payload["command"] == "video":
+            if not self._is_reachable(self.session) or self.session.get("status") != "ready":
+                messagebox.showinfo("Video", "Select a running game to record.")
+                return
+        elif not self._use_live_session():
             self.start_game(lambda: self.send_request(payload))
             return
         session = dict(self.session)
         # Tells the runner a person is using the session, so it stops ending it on its own.
-        payload = {**payload, "options": {**payload["options"], "manual": "yes"}}
+        if payload["command"] != "video":
+            payload = {**payload, "options": {**payload["options"], "manual": "yes"}}
         # Acting on the game is a takeover: switch first, so a running test stops.
         take_over = payload["command"] in ("key", "click", "setup") and self.mode.get() != "manual"
         if take_over:
@@ -2800,6 +2873,10 @@ class F2Viewer:
         try:
             while True:
                 ok, result, command = self.worker_results.get_nowait()
+                if command == "video":
+                    self.refresh_sessions()
+                    if not ok or not result.get("ok"):
+                        messagebox.showerror("Video", result.get("error") if ok else result)
                 if ok and command == "observe":
                     self._update_targets(result)
                 rendered = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2)

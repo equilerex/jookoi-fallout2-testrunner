@@ -1,5 +1,7 @@
 # Fallout 2 vanilla quest catalog
 
+See [first-visit Arroyo](arroyo-opening.md) for the Temple gates, optional village outcomes and bridge exit.
+
 Status: research seed; not yet a complete graph-derived quest inventory. Names below come from the user's location-grouped research notes (2026-12-19). Verify objectives and branch consequences against the graph/source before using them as test requirements. See [graph objective index](graph-objective-index.md) and [blockage map](blockage-map.md).
 
 ## Main story labels

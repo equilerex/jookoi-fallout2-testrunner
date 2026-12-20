@@ -1,13 +1,50 @@
 ---
 name: jookoi-fallout2-reproduce-issues
-description: Use when driving this Fallout 2 runner to reproduce or probe a scenario, one or a batch. Shipped scripts first. A temporary edit of the run copy is allowed when they will not show the behavior. Not campaign planning.
+description: Use for a quick live check, pasted SSL fix, one-off reproduction, tiny isolated regression spec or batch of independent Fallout 2 probes. Default to direct runner control.
 ---
 
 # Reproduce scenarios
 
-One scenario or a series. Each one needs a trigger and a result this runner can see. A later scenario may reuse the session and a checkpoint an earlier one saved.
+## Select the game before driving
 
-Use the shipped scripts when they already expose the behavior. `setup`, `goto`, and an isolated spec are part of that. Edit the run copy when you need to see how a value or a branch behaves and the shipped script will not show it. Record the edit. That result is the edited copy, not the unmodified mod. Do not edit `../fo2-mutantsrising/` or the clean upstream clones. `setup` is the runner command that evals extra SSL. A source edit has no runner command.
+After [preflight](../../../AGENTS.md#required-preflight-for-agents), run `node tools/f2.ts sessions`. For **Mutants Rising** match a live `mutants-rising` session and its `gameDir` against `profiles.mutants-rising.gameDir` in `f2.local.json`. Reuse that ID. Leave any vanilla session alone. If MR is absent, check for a conflicting `F2_GAME_DIR` or `--game-dir` override and start with a free ID. Never substitute vanilla.
+
+```powershell
+# Only when no matching MR session exists
+node tools/f2.ts start --profile mutants-rising --session mr-check --speed 1000
+node tools/f2.ts sessions
+```
+
+Confirm the live profile and folder before actions. If they disagree, resolve the mismatch first. A window behind others, the FALLOUT II title and vanilla intro audio before teleport are normal. Keep the game open for [viewer recovery](../../../USAGE.md#start-a-session). For standard Fallout 2 use `--profile vanilla` instead.
+
+## Quick check of a pasted fix
+
+Use direct control unless the user wants a repeatable [tiny spec](#tiny-spec). Run only the requested positive case by default.
+
+1. Name the procedure, its condition and the observable change that would prove it ran.
+2. Use the supplied map or look up the script's map index and adjacent `MAPSTR_*` entry. Alternatively use the existing dependency graph or `node tools/route.ts search --work WORK --goal ID --json` for an indexed goal. End the lookup once you have the map. Skip campaign planning, map headers, timer internals, engine opcodes and Git history.
+3. Use the verified session above. Pass its actual `--session ID` throughout.
+4. Use `goto` and `observe` to confirm map, elevation, player tile and existing actors. For entry guards set globals before the jump. Set map variables only on their owning map.
+5. Batch the minimum inputs in `setup`. Give items, change variables, teleport or spawn one missing actor as needed. Never script the expected outcome. Earlier spawns can survive another jump and consume the trigger first.
+6. Fire the interaction or wait for the real update. At speed 1000 try `wait 12` for a timed map update. Timing varies with speed. Check the result before retrying.
+7. Observe the same actor and read back relevant variables with a read-only setup if needed. In `move_to(obj, tile, elevation)` check both destination fields. If evidence is missing, check the specific unmet condition or report inconclusive. No speculative cleanup or wider investigation.
+8. Reply with patched setup, trigger, expected and actual change, and verdict. Finish driving once proved. Leave the session and viewer open unless asked to close or instance cleanup applies. No extra files, second map or negative control unless requested.
+
+Use the installed scripts. If the runtime INT is known stale, say so in one line. Use an already configured fixed copy if available. Replacing even one file requires explicit permission, including through a symlink. Respect instructions against preparing files. Without a fixed runtime report the patch unverified. Never sync or rebuild the install as probe setup.
+
+Example for the MR Elko dummy visibility check in PowerShell 7.3+. Replace `mr-check` with the verified ID. Compare before and after for the Debug Dummy on elevation 1. This tests debug visibility only. A save-loading guard needs evidence during loading.
+
+```powershell
+node tools/f2.ts goto --map ELKmain.map --elevation 1 --session mr-check
+node tools/f2.ts observe --session mr-check
+node tools/f2.ts setup --json '{"globals":{"100":1}}' --session mr-check
+node tools/f2.ts wait 12 --session mr-check
+node tools/f2.ts observe --session mr-check
+```
+
+## Tiny spec
+
+For a requested mock-up or repeatable check, create one JSON file based on the [small example](../../../USAGE.md#test-specs). Set the profile, `"isolated": true`, one start map and only necessary setup. Keep one trigger and one meaningful `expect` on its step. Run `node tools/f2.ts run SPEC.json --session ID --profile NAME` and check the verdict. A successful wait alone proves nothing. `expect.tile` checks the player. For NPC movement use direct observation if the spec cannot assert it. Leave checkpoints off by default.
 
 The game folder comes from `--game-dir`, `F2_GAME_DIR`, `--profile` (`f2.local.json`), or `gameDir` in `f2.local.json`. The runner launches the configured `engineExe` from its build/bundle path with the selected game folder as working directory; it never copies over the game's executable. It does not launch sfall.
 
@@ -26,9 +63,8 @@ The runner always starts windowed. It always opens the desktop viewer after a su
 A guard that reads state as the map loads does not see a setup passed on the same `start --map`. Set it first, then jump:
 
 ```text
-node tools/f2.ts start --profile NAME
-node tools/f2.ts setup setup.json --profile NAME
-node tools/f2.ts goto --map MAP.map --profile NAME
+node tools/f2.ts setup setup.json --session ID
+node tools/f2.ts goto --map MAP.map --session ID
 ```
 
 `setup` needs `compiler` in `f2.local.json`. It writes `setup-N.ssl`, compiles it, and evals the int. The script is `procedure start` plus:
@@ -52,9 +88,9 @@ For isolated weapon hit tests, cap the player's SPECIAL stats at 10, relevant we
 
 ## Specs
 
-`node tools/f2.ts run SPEC.json [--keep yes] [--profile NAME]`
+`node tools/f2.ts run SPEC.json --session ID --profile NAME`
 
-If no session is running, it starts one with `start.map`, `tile`, `elevation`, `character`, and `checkpoint` only. Setup is a separate command after that start, so the same order as above applies. `--keep yes` leaves the game up. Otherwise the runner stops it.
+If no session is running, it starts one with `start.map`, `tile`, `elevation`, `character`, and `checkpoint` only. Setup is a separate command after that start, so the same order as above applies. The current CLI leaves the session open by default.
 
 If a session is already running, it does not start a new game. It `load`s `start.checkpoint`, or `goto`s `start.map`, then applies `start.setup`, then runs the steps.
 
@@ -76,13 +112,13 @@ With `checkpoints` left on, the runner saves before each step while the screen i
 
 ## Checkpoints
 
-`save` and `load` work only on screen `field`. The name is letters, digits, `.`, and `-`. The copy is `<game folder>/f2-checkpoints/<name>/`, taken from save slot 10. The manifest beside it stores `patched`, the map, a mod hash, and the engine size plus SHA-256 fingerprint.
+`save` and `load` work only on screen `field`. The name is letters, digits, `.`, and `-`. The copy is `_runs/games/<id>/f2-checkpoints/<name>/`, taken from save slot 10. The manifest beside it stores `patched`, the map, a mod hash, and the engine size plus SHA-256 fingerprint.
 
 `load` copies it back, presses the load key, and warns when the manifest is missing, the mod hash differs, or the configured engine fingerprint differs. The mod hash covers `scripts`, `MAPS` or `maps`, and `proto` under `mods/`. A save keeps its own copy of every map it touched. Patched on the loaded session comes from the manifest, not from this process.
 
 ## What a session records
 
-The record is `<game folder>/f2-sessions/<timestamp>/session.jsonl`. By default it keeps meaningful events and action evidence; `--verbose yes` on `start` persists the full stream. The active viewer receives the full in-memory stream either way. `run` prints the digest and writes `digest.json` and `digest.txt` next to it. Exit writes them again.
+The record is `_runs/games/<id>/f2-sessions/<timestamp>/session.jsonl`. By default it keeps meaningful events and action evidence; `--verbose yes` on `start` persists the full stream. The active viewer receives the full in-memory stream either way. `run` prints the digest and writes `digest.json` and `digest.txt` next to it. Exit writes them again.
 
 ```text
 node tools/digest.ts SESSION_FOLDER --run GAME_FOLDER
@@ -102,7 +138,7 @@ When you edited the run copy, add a note with the file and the change. A CE sess
 
 ## Route search
 
-Use this only to pick a candidate when the guards are unknown. It does not run the game and it is not the reproduction.
+For unknown guards or locations use an existing index first. Building an index is optional. Search results are leads until verified live.
 
 ```text
 node .agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js MOD --export GRAPH.json --engine ce

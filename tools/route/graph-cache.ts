@@ -73,7 +73,7 @@ export function resolveProfileGraph(options: ProfileGraphOptions): ProfileGraphC
   const builder = options.builderPath ?? path.join(repoRoot, '.agents', 'skills', 'jookoi-fallout2-modder', 'scripts', 'build-dependency-graph.js');
   if (!fs.existsSync(builder)) throw new Error(`maintained dependency graph builder not found: ${builder}`);
 
-  const cacheRoot = path.resolve(options.cacheRoot ?? path.join(repoRoot, '..', '_runs', 'f2-graph-cache'));
+  const cacheRoot = path.resolve(options.cacheRoot ?? path.join(repoRoot, '_runs', 'f2-graph-cache'));
   const rootKey = hash(`${options.profileName}\0${gameDir.toLowerCase()}`).slice(0, 20);
   const cacheDir = path.join(cacheRoot, `${options.profileName.replace(/[^a-zA-Z0-9_-]/g, '-')}-${rootKey}`);
   const emptyProject = path.join(cacheDir, 'empty-project');

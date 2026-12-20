@@ -10,14 +10,16 @@
 // Usage: node tools/probe-fork-suite.ts [--only s1,s2] [--list] [--keep] [--reuse]
 //   --only <stages>  Run only the named comma-separated stages (default: all)
 //   --list           Print available stages and exit
-//   --keep           Keep the game session running afterwards (default; --close opts out)
+//   --keep           Keep the game session and temporary scripts for inspection
 //   --reuse          Attach to an already-running session instead of starting/stopping the game
-//   --close          Explicitly close the game session after the suite
+//   --close          Close the game session even when --keep was supplied
 
+import { runRoot } from './runtime-paths.ts';
 import './profile.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { f2, install, recordPath, run, start, stop } from './probe-lib.ts';
+import { matchExpectedError, recoverReceived } from './expect.ts';
+import { featureProbeExpectedErrors } from './probe-expected-errors.ts';
 
 const ALL_STAGES = [
   ['combat', 'One fight: every gun and fire mode in turn, a new enemy per shot, AP refilled, and combat hooks'],
@@ -39,6 +41,7 @@ if (argv.includes('--list')) {
   for (const [name, desc] of ALL_STAGES) console.log(`${name.padEnd(13)} ${desc}`);
   process.exit(0);
 }
+const { f2, install, recordPath, run, start, stop } = await import('./probe-lib.ts');
 const onlyIdx = argv.indexOf('--only');
 const selectedStages = new Set<StageName>(
   onlyIdx >= 0 && argv[onlyIdx + 1]
@@ -50,7 +53,7 @@ if (unknownStages.length > 0) {
   console.error(`Unknown stage(s): ${unknownStages.join(', ')}. Use --list to see valid stages.`);
   process.exit(1);
 }
-const keepOpen = !argv.includes('--close');
+const keepOpen = argv.includes('--keep') && !argv.includes('--close');
 const reuseSession = argv.includes('--reuse');
 const hasStage = (name: StageName) => selectedStages.has(name);
 
@@ -59,11 +62,11 @@ const config = JSON.parse(fs.readFileSync(path.join(root, 'f2.local.json'), 'utf
 const gameDir = path.resolve(root, process.env.F2_GAME_DIR ?? config.gameDir);
 const windowArgs = process.env.PROBE_WINDOW ? ['--window', process.env.PROBE_WINDOW] : [];
 
-// When --reuse is active, find the latest session.jsonl in gameDir instead of starting a new session.
+// When --reuse is active, find the latest session.jsonl for this game instead of starting a new session.
 const activeRecordPath = (): string => {
   const fromLib = recordPath();
   if (fromLib) return fromLib;
-  const sessionsDir = path.join(gameDir, 'f2-sessions');
+  const sessionsDir = path.join(runRoot(gameDir), 'f2-sessions');
   if (!fs.existsSync(sessionsDir)) return '';
   const dirs = fs
     .readdirSync(sessionsDir)
@@ -154,7 +157,8 @@ const readRecord = () => {
     .filter(Boolean)
     .flatMap((line) => {
       try {
-        return [JSON.parse(line).received];
+        const received = recoverReceived(JSON.parse(line));
+        return received ? [received] : [];
       } catch {
         return [];
       }
@@ -373,7 +377,6 @@ const originalDdraw = hadDdraw ? fs.readFileSync(ddrawPath) : null;
 
 const tempFiles = [
   path.join(gameDir, 'f2_probe_tmp.ini'),
-  path.join(gameDir, 'probe-shot.png'),
 ];
 
 try {
@@ -402,6 +405,9 @@ try {
 
     // ONE game start on DESERT2.MAP (safe empty map for all stages).
     start('--character', '1', '--map', 'DESERT2.MAP', ...windowArgs);
+  }
+  if (hasStage('features')) {
+    f2('note', '--json', JSON.stringify({ 'expected-errors': featureProbeExpectedErrors }));
   }
 
   // =========================================================================
@@ -618,12 +624,6 @@ try {
   // =========================================================================
   if (hasStage('features')) {
     beginStage('features');
-    f2('note', '--json', JSON.stringify({
-      'expected-errors': [
-        { script: 'gl_f2nullprobe', proc: 'null_probe_target', pattern: 'op_obj_pid: obj is NULL', reason: 'intentional negative test: script_error telemetry probe' },
-        { script: 'gl_f2features', pattern: 'add_trait\\(\\) - invalid trait id', reason: 'intentional negative test: invalid trait id returns -1' },
-      ],
-    }));
     banner('Features: Load-time SSL feature checks & script_error telemetry');
     for (let waited = 0; waited < 20; waited++) {
       const text = fs.readFileSync(activeRecordPath(), 'utf8');
@@ -638,7 +638,7 @@ try {
       if (m?.name === 'script_error' && m.script?.includes('gl_f2nullprobe')) scriptErrors.push(m);
       const text: string = (m?.text ?? '').trim();
       if (m?.type === 'monitor' && text.startsWith('TEST ')) featureLines.set(text, text);
-      else if (/Error during execution|Script Error|Undefined opcode/.test(text) && !text.includes('gl_f2nullprobe')) {
+      else if (/Error during execution|Script Error|Undefined opcode/.test(text) && !matchExpectedError({ received: m }, featureProbeExpectedErrors)) {
         featureLines.set(text, `TEST FAIL script error: ${text}`);
       }
     }
@@ -730,8 +730,8 @@ try {
     const slotRes = raw({ cmd: 'slot', slot: 1 }, 'slot');
     add('protocol v1: speed and slot commands succeed', spd?.type === 'speed' && slotRes?.type === 'slot', `speed=${spd?.type}, slot=${slotRes?.type}`);
 
-    const shotPath = path.join(gameDir, 'probe-shot.png');
-    f2('screenshot', 'probe-shot.png');
+    const shotPath = path.join(path.dirname(activeRecordPath()), 'probe-shot.png');
+    f2('evidence', 'probe-shot.png');
     add('protocol v1: screenshot writes PNG', fs.existsSync(shotPath) && fs.statSync(shotPath).size > 1000, fs.existsSync(shotPath) ? `${fs.statSync(shotPath).size} bytes` : 'missing');
 
     // Verify protocol v3 sid/instance on script events (or presence of any script event in record)
@@ -1306,7 +1306,7 @@ try {
   console.error(err?.message ?? String(err));
   process.exitCode = 1;
 } finally {
-  if (!keepOpen) {
+  if (!keepOpen && (!reuseSession || argv.includes('--close'))) {
     stop();
     for (const file of tempFiles) fs.rmSync(file, { force: true });
     if (hadDdraw && originalDdraw) fs.writeFileSync(ddrawPath, originalDdraw);

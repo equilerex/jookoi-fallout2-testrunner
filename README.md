@@ -36,6 +36,8 @@ Drive scenarios with an AI agent, or play manually side by side with live teleme
 
 The [semantic live test runner roadmap](_architecture/plans/2026-12-19-semantic-live-test-runner-implementation-plan.md) is the central phase index and authoritative current-work status. It links the requirements brief, phase plans, and active cross-cutting work. Keep it continuously current: update it when work starts, pauses, resumes, completes, or changes focus, and before commits, phase transitions, or handoffs. Keep implementation detail in the linked plan.
 
+Select **vanilla** and **Arroyo opening** to run [the generated opening](specs/campaign/vanilla/arroyo-opening.json) from New Game. Live validation is incomplete. Regenerate with `node tools/plan.ts specs/campaign/vanilla/arroyo.route.json --graph <vanilla-snapshot.json> --out specs/campaign/vanilla/arroyo-opening.json`. The [campaign map](specs/campaign/vanilla/main-quest-map.md) provides context. **Runner usage** opens USAGE.md. The test picker shows only specs for the selected profile with `picker.include: true`, a start object (including `{}` for New Game) and steps. Unmarked diagnostics stay hidden.
+
 <p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
 
 ## Setup
@@ -59,7 +61,7 @@ The Windows engine is included at [`engine/fallout2-ce.exe`](engine/README.md). 
    |---|---|
    | **Target** | Keep `vanilla` for the base game or enter a name for the mod, such as `my-mod`. |
    | **Game folder** | Browse to the game installation containing `master.dat` and your installed mod files. Select the root folder, one level above `data`. |
-   | **Engine (fallout2-ce)** | Browse to `engine/fallout2-ce.exe` inside this runner repo. If an old build path appears, replace it. |
+   | **Engine (fallout2-ce)** | Setup preselects `engine/fallout2-ce.exe`. If an old build path appears, replace it. |
    | **SSL compiler** and **sfall script headers** | Leave both blank for ordinary play. To compile test scripts, select `compile.exe` and the sfall `artifacts/scripting/headers` folder. |
 
 5. Click **Save**. The helper selects the target and stores its paths in the gitignored `f2.local.json`.
@@ -69,11 +71,11 @@ The Windows engine is included at [`engine/fallout2-ce.exe`](engine/README.md). 
 
 ```json
 {
-  "gameDir": "../my-mod-runtime",
+  "gameDir": "_runs/my-mod-runtime",
   "engineExe": "engine/fallout2-ce.exe",
   "profiles": {
     "my-mod": {
-      "gameDir": "../my-mod-runtime",
+      "gameDir": "_runs/my-mod-runtime",
       "engineExe": "engine/fallout2-ce.exe"
     }
   }
@@ -91,7 +93,15 @@ In **F2 Runner**, select your saved target and click **Start game**. For later s
 | **MANUAL (no AI)** | Play the game yourself while watching live telemetry, spawning items or enemies, and running quick actions |
 | **OBSERVE (tests / agents)** | Watch automated probes, specs or an AI agent drive the game. Hit **MANUAL** anytime to interrupt and take over |
 
-Run built-in checks from a terminal:
+### Record a session
+
+Recording is optional and starts only on request. For Windows video support, run `python -m pip install imageio-ffmpeg` once if you don't already have FFmpeg with `gdigrab` window handle support on PATH.
+
+Select a running session in the desktop helper. Choose a speed beside **Record video** (default **100%**), then click **Record video**. Keep the game window open and unminimized. Click **Stop video** to restore the previous speed and save a silent MP4 beside `session.jsonl`. [CLI recording commands](USAGE.md#record-a-session) work during manual play and automated tests.
+
+### Built-in checks
+
+Run these from a terminal.
 
 ```powershell
 npm run test:route           # offline synthetic route tests (no game install needed)
@@ -99,6 +109,8 @@ npm run test:ce              # full CE probe suite on the vanilla target
 npm run test:fork:combat     # one stage: every gun and fire mode in one fight
 npm run test:ce:list         # list available probe stages
 ```
+
+CE probe suites remove their temporary global scripts and close the session by default. Use `--keep` only when intentionally inspecting generated probe scripts; clean them before another vanilla run.
 
 <p align="center"><img src="docs/divider.svg" alt="" width="100%"></p>
 
@@ -135,7 +147,7 @@ npm run f2 -- start --profile my-mod --session agent-a    # launch CE against th
 npm run f2 -- observe --profile my-mod --session agent-a  # read map, actors, tiles and click points
 npm run f2 -- sessions                                    # list active sessions
 npm run f2 -- stop --profile my-mod --session agent-a     # stop session
-npm run digest -- latest --run ..\my-mod-runtime --json yes
+npm run digest -- latest --run _runs\my-mod-runtime --json yes
 ```
 
 > [!TIP]
@@ -146,23 +158,23 @@ npm run digest -- latest --run ..\my-mod-runtime --json yes
 
 ```powershell
 # Export dependency graph from a mod copy
-node .agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js ..\my-mod-runtime --engine ce --export ..\work\graph.json
+node .agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js _runs\my-mod-runtime --engine ce --export _runs\work\graph.json
 
 # Index objectives and inspect ranked goals
-npm run route:index -- --graph ..\work\graph.json --mod ..\my-mod-runtime --work ..\work --findings ..\my-mod-runtime\FINDINGS.md
-npm run route:goals -- --work ..\work --limit 15
+npm run route:index -- --graph _runs\work\graph.json --mod _runs\my-mod-runtime --work _runs\work --findings _runs\my-mod-runtime\FINDINGS.md
+npm run route:goals -- --work _runs\work --limit 15
 
 # Search routes and build a token-bounded dossier
-npm run route:search -- --work ..\work --goal <goal-id> --top 3
-npm run route:explain -- --work ..\work --tokens 1200 --json
+npm run route:search -- --work _runs\work --goal <goal-id> --top 3
+npm run route:explain -- --work _runs\work --tokens 1200 --json
 
 # Offline discovery, named-session inspection and live execution
-npm run route:auto -- --graph ..\work\graph.json --mod ..\my-mod-runtime --profile my-mod --work ..\work --findings ..\my-mod-runtime\FINDINGS.md --json
+npm run route:auto -- --graph _runs\work\graph.json --mod _runs\my-mod-runtime --profile my-mod --work _runs\work --findings _runs\my-mod-runtime\FINDINGS.md --json
 node tools/route.ts inspect --session my-live-session --profile my-mod --json
-node tools/route.ts act --session my-live-session --verb wait --work ..\work --profile my-mod
-npm run route:auto -- --live --session my-live-session --graph ..\work\graph.json --mod ..\my-mod-runtime --profile my-mod --work ..\work --json
-npm run route:export -- --work ..\work --candidate cand:1 --profile my-mod
-node tools/route.ts attempt --work ..\work --id <attempt-id>
+node tools/route.ts act --session my-live-session --verb wait --work _runs\work --profile my-mod
+npm run route:auto -- --live --session my-live-session --graph _runs\work\graph.json --mod _runs\my-mod-runtime --profile my-mod --work _runs\work --json
+npm run route:export -- --work _runs\work --candidate cand:1 --profile my-mod
+node tools/route.ts attempt --work _runs\work --id <attempt-id>
 ```
 
 Start the game explicitly with `node tools/f2.ts start --profile my-mod --session my-live-session` before inspecting or running a route. Live route auto attaches to the exact session descriptor, records an attempt window, and detaches without starting, stopping, resetting, or loading a checkpoint. `export` creates a route spec only; use `f2.ts load` explicitly when a checkpoint is needed before a later attached attempt.

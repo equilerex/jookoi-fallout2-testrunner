@@ -1,16 +1,18 @@
 // Shared by the probes: drive f2.ts, install throwaway compiled scripts, read what they printed.
 
+import { runRoot } from './runtime-paths.ts';
 import './profile.ts';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { matchExpectedError, recoverReceived, type ExpectedErrorRule } from './expect.ts';
 
 const root = path.join(import.meta.dirname, '..');
 // Errors are expected in probes: keep them out of FINDINGS.md.
 process.env.F2_FINDINGS = path.join(root, '.probe-findings.md');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'f2.local.json'), 'utf8'));
 const gameDir = path.resolve(root, process.env.F2_GAME_DIR ?? config.gameDir);
-const build = path.join(gameDir, 'f2-sessions', 'probe-build');
+const build = path.join(runRoot(gameDir), 'f2-sessions', 'probe-build');
 const installed: string[] = [];
 let record = '';
 let seen = 0;
@@ -59,9 +61,15 @@ export const run = (...script: string[]) => f2('setup', '--json', JSON.stringify
 // PROBE lines and script errors since the last report, each repeated line once with a count.
 export const report = (what: string, also = /(?!)/) => {
   const lines = fs.readFileSync(record, 'utf8').split('\n').slice(0, -1);
+  const rows = lines.map((line) => JSON.parse(line));
+  const expectedErrors: ExpectedErrorRule[] = rows.flatMap((row) => [
+    ...(Array.isArray(row['expected-errors']) ? row['expected-errors'] : []),
+    ...(Array.isArray(row['step-start']?.expectedErrors) ? row['step-start'].expectedErrors : []),
+  ]);
   const found = new Map<string, number>();
-  for (const line of lines.slice(seen)) {
-    const received = JSON.parse(line).received;
+  for (const row of rows.slice(seen)) {
+    if (matchExpectedError(row, expectedErrors)) continue;
+    const received = recoverReceived(row);
     const text: string = (received?.text ?? '').trim().slice(0, 200);
     const wanted = (received?.type === 'monitor' && (text.includes('PROBE') || also.test(text))) || /Error during execution|Script Error|does not compile/.test(text);
     if (wanted) found.set(text, (found.get(text) ?? 0) + 1);
@@ -71,12 +79,19 @@ export const report = (what: string, also = /(?!)/) => {
 };
 
 export const stop = () => {
-  if (!record) return;
-  // In manual mode the stop is refused. The files still have to go.
-  try {
-    f2('stop');
-  } catch (error) {
-    console.error((error as Error).message);
+  if (record) {
+    // In manual mode the stop is refused. The files still have to go.
+    try {
+      f2('stop');
+    } catch (error) {
+      console.error((error as Error).message);
+    }
   }
-  for (const file of installed) fs.rmSync(file, { force: true });
+  for (const file of installed) {
+    const built = path.join(build, path.basename(file));
+    if (fs.existsSync(file) && fs.existsSync(built) && fs.readFileSync(file).equals(fs.readFileSync(built))) {
+      fs.rmSync(file, { force: true });
+    }
+  }
+  installed.length = 0;
 };

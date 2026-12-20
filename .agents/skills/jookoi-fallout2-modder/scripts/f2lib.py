@@ -83,15 +83,15 @@ CONFIG_HELP = """\
 Local config file (JSON, never committed). Searched in this order:
   1. --config FILE
   2. environment variable F2_CONFIG
-  3. {name} next to the scripts (skill folder: scripts/{name})
+  3. runner workspace f2.local.json (modder section)
   4. {name} in the current folder
   5. ~/.config/jookoi-fallout2-modder/{name}
 Keys (all optional, relative paths are relative to the config file):
 {keys}
 Example:
-  {{"compiler": "C:/tools/sslc/compile.exe", "decompiler": "C:/tools/int2ssl/int2ssl.exe",
-    "headers": "C:/tools/sfall/scripting/headers", "game_dir": "C:/Games/Fallout 2",
-    "mod_dir": "C:/Games/Fallout 2/mods/mymod"}}
+  {{"compiler": "<tools-dir>/sslc/compile.exe", "decompiler": "<tools-dir>/int2ssl/int2ssl.exe",
+    "headers": "<tools-dir>/sfall/scripting/headers", "game_dir": "<game-dir>",
+    "mod_dir": "<game-dir>/mods/mymod"}}
 Order for every path: command line, environment variable ({envs}), config file, auto-detect.
 """.format(
     name=CONFIG_FILE_NAME,
@@ -107,7 +107,8 @@ def config_candidates(explicit: str | None) -> list[Path]:
     env = os.environ.get("F2_CONFIG")
     if env:
         cands.append(Path(env))
-    cands.append(SCRIPTS_DIR / CONFIG_FILE_NAME)
+    if SKILL_DIR.parent.name == "skills" and SKILL_DIR.parent.parent.name == ".agents":
+        cands.append(SKILL_DIR.parent.parent.parent / "f2.local.json")
     cands.append(Path.cwd() / CONFIG_FILE_NAME)
     cands.append(Path.home() / ".config" / "jookoi-fallout2-modder" / CONFIG_FILE_NAME)
     return cands
@@ -130,6 +131,13 @@ def load_config(explicit: str | None = None) -> tuple[dict, str | None, list[str
             if not isinstance(raw, dict):
                 problems.append("config file %s must hold a JSON object" % cand)
                 continue
+            if cand.name == "f2.local.json":
+                overrides = raw.get("modder", {})
+                if not isinstance(overrides, dict):
+                    problems.append("modder must be an object in %s" % cand)
+                    continue
+                raw = {"compiler": raw.get("compiler"), "headers": raw.get("headers"),
+                       "game_dir": raw.get("gameDir"), **overrides}
             cfg = {}
             for key, value in raw.items():
                 if key not in CONFIG_KEYS:
@@ -189,7 +197,7 @@ def _autodetect(key: str) -> str | None:
         for env in ("ProgramFiles(x86)", "ProgramFiles"):
             if os.environ.get(env):
                 roots.append(Path(os.environ[env]) / "Steam" / "steamapps" / "common" / "Fallout 2")
-        roots += [Path("C:/GOG Games/Fallout 2"), Path("C:/Games/Fallout 2"), Path.home() / "GOG Games" / "Fallout 2"]
+        roots += [Path.home() / "GOG Games" / "Fallout 2"]
         for r in roots:
             if (r / "master.dat").is_file():
                 return str(r)

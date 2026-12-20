@@ -2,12 +2,12 @@
 
 What a run leaves behind, where, under which names. Read the digest, not the raw record.
 
-## Folders (inside the run folder, never in this repository)
+## Folders (under the ignored _runs/games/<id>/ directory)
 
 - `f2-sessions/<UTC timestamp>/` one folder per game session, name `2026-12-17T03-02-08-076Z`.
   - `session.jsonl` durable record. By default it keeps meaningful game responses, state/effect events, action intents, warnings, failures, checkpoints, and sparse heartbeat samples. Music/hook noise, ambient floats, routine observations, and polling replies are omitted. Start with `--verbose yes` to persist every entry. The active viewer reads the full in-memory stream before this filter, so it remains complete during the run.
   - `digest.json` and `digest.txt` summary of the record, written when a spec run ends and when the game exits. `node tools/digest.ts [latest|FOLDER]` rebuilds it.
-  - On command or screen timeout, the runner requests `f2-timeouts/timeout-<time>.png` before terminating the CE process; the timeout record and digest link to it. If the agent cannot answer the screenshot request, that is recorded as unavailable.
+  - On command or screen timeout, the runner requests `timeout-<time>.png` before terminating the CE process; the timeout record and digest link to it. If the agent cannot answer the screenshot request, that is recorded as unavailable.
   - `<spec file name>.report.json` step results of a spec run.
   - `fail-step-N.png` screenshot of a failed step.
   - `setup-N.ssl/.int` generated setup scripts.
@@ -27,6 +27,8 @@ The endpoint projects from the live in-memory record before returning data. It d
 The CE test agent emits `event` records named `script_error` at occurrence 1, 2, 4, 8, and so on. Each carries `script`, `proc`, absolute `offset`, `procOffset`, `opcode`, optional `parent`, `message`, cumulative `count`, and engine-relative `first`/`last` milliseconds. On exit it emits `script_error_summary` for repeated errors with the final count. These are sparse updates, not one record per occurrence.
 
 The driver adds one `FINDINGS.md` entry per distinct script, offset, and message, including the procedure and bytecode location in the title. The live panel updates one row per call site and the final summary replaces its sampled count. Its status line shows the current screen, heartbeat age and progress age; `errors only` and `engine log` filters keep the event list focused. `node tools/f2.ts status` reads a point-in-time status; `node tools/f2.ts monitor --seconds N` reports screen, action, meaningful engine events, and heartbeat health as they change. `digest.json` keeps the structured call-site fields and final count under `flags`; `digest.txt` includes the location, finding ID, and recorded heartbeat count. The raw record remains available for a specific trace question.
+
+Intentional negative-test errors are declared in the session record and shown as `EXPECTED ERROR`; they do not create findings or digest red flags. A `matchUnattributed: true` rule is required when the engine's paired log line omits script/procedure fields. Probe scripts are temporary: the fork suite closes and removes them by default; `--keep` deliberately leaves the session and generated scripts for inspection.
 
 ## Severity of a red flag
 

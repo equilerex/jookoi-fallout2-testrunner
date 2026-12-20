@@ -215,7 +215,7 @@ export function writeRouteMapping(cacheDir: string, graph: { nodes: any[]; edges
   return mapping;
 }
 
-const DEFAULT_CACHE_ROOT = path.resolve(import.meta.dirname, '..', '..', '..', '_runs', 'f2-graph-cache');
+const DEFAULT_CACHE_ROOT = path.resolve(import.meta.dirname, '..', '..', '_runs', 'f2-graph-cache');
 
 /**
  * Mapping for an already built route index. Reads the derived file, or builds it from the

@@ -1,21 +1,22 @@
-// One command: build the fork engine, run the consolidated fork test flows, check the results.
-// Usage: node tools/run-fork-probes.ts [--no-build] [--with-parity] [--only s1,s2] [--list] [--keep] [--reuse]
+// One command: use the bundled engine or optionally rebuild, run the consolidated fork test flows, check the results.
+// Usage: node tools/run-fork-probes.ts [--build] [--with-parity] [--only s1,s2] [--list] [--keep] [--reuse]
 //   Default: runs probe-fork-suite.ts (single-session flow covering all stages).
 //   --only s1,s2:  run only the selected stage(s) without re-running the whole suite.
 //   --list:        list available stages and exit.
-//   --close:       explicitly close the game session after the suite.
+//   --keep:        leave the game session and temporary scripts for inspection.
+//   --close:       close a reused session too; otherwise reuse remains open.
 //   --reuse:       attach to an already-running session (no restart).
 //   --with-parity: also runs tools/parity.ts --label ce-fork (upstream CE sfall_testing/ batch in 1 start).
 // Exit code 1 when a check fails. Runs the "vanilla" profile unless F2_PROFILE says otherwise, with the fork build via F2_ENGINE_EXE.
 
+import { bundledEngine } from './runtime-paths.ts';
 import './profile.ts';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const forkDir = path.resolve(root, '../jookoi-fallout2-ce-forked');
-const buildDir = path.join(forkDir, 'out/build/windows-x64');
+
 const argv = process.argv.slice(2);
 
 if (argv.includes('--list')) {
@@ -42,12 +43,16 @@ if (!saved) {
   }
 }
 // A build of this fork is what gets tested after building it. Without a build, use the saved engine.
-const built = path.join(buildDir, 'RelWithDebInfo/fallout2-ce.exe');
-const engineExe = argv.includes('--no-build') && saved.engineExe ? path.resolve(root, saved.engineExe) : built;
+const local = JSON.parse(fs.readFileSync(path.join(root, 'f2.local.json'), 'utf8'));
+let engineExe = path.resolve(root, process.env.F2_ENGINE_EXE ?? saved.engineExe ?? local.engineExe ?? bundledEngine);
 
-if (!argv.includes('--no-build')) {
+if (argv.includes('--build') && !argv.includes('--no-build')) {
+  const configured = process.env.F2_BUILD_DIR ?? local.buildDir;
+  if (!configured) throw new Error('Set F2_BUILD_DIR or buildDir in f2.local.json to a configured CMake build directory');
+  const buildDir = path.resolve(root, configured);
+  engineExe = path.join(buildDir, 'RelWithDebInfo/fallout2-ce.exe');
   console.log('Building the fork engine (RelWithDebInfo)...');
-  const build = spawnSync('cmake', ['--build', buildDir, '--config', 'RelWithDebInfo'], { cwd: forkDir, encoding: 'utf8' });
+  const build = spawnSync('cmake', ['--build', buildDir, '--config', 'RelWithDebInfo'], { cwd: buildDir, encoding: 'utf8' });
   const errors = `${build.stdout}${build.stderr}`.split('\n').filter((line) => / error |FAILED/.test(line));
   if (build.status !== 0) {
     console.log(`BUILD FAILED\n${errors.slice(0, 20).join('\n')}`);
@@ -57,8 +62,9 @@ if (!argv.includes('--no-build')) {
 }
 
 const env = { F2_PROFILE: 'vanilla', F2_RUN_LABEL: 'test:ce', ...process.env, F2_ENGINE_EXE: engineExe };
-const keepOpen = !argv.includes('--close');
 const reuseSession = argv.includes('--reuse');
+const keepOpen = argv.includes('--keep') && !argv.includes('--close');
+const shouldClose = !reuseSession || argv.includes('--close');
 
 const stopSession = () => {
   spawnSync(process.execPath, [path.join(root, 'tools/f2.ts'), 'stop'], { cwd: root, encoding: 'utf8', windowsHide: true, env });
@@ -75,7 +81,7 @@ const runProbe = (file: string, extraArgs: string[] = [], manageLifecycle = true
     env,
     timeout: 1_200_000,
   });
-  if (manageLifecycle && !keepOpen) stopSession();
+  if (manageLifecycle && shouldClose && !keepOpen) stopSession();
   const sec = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`[${file}] finished in ${sec}s (exit ${probe.status}${probe.signal ? `, signal ${probe.signal}` : ''})`);
   const output = `${probe.stdout ?? ''}${probe.stderr ?? ''}`;
@@ -87,6 +93,7 @@ const suiteArgs: string[] = [];
 const onlyIdx = argv.indexOf('--only');
 if (onlyIdx >= 0 && argv[onlyIdx + 1]) suiteArgs.push('--only', argv[onlyIdx + 1]);
 if (keepOpen) suiteArgs.push('--keep');
+if (argv.includes('--close')) suiteArgs.push('--close');
 if (reuseSession) suiteArgs.push('--reuse');
 
 const suiteOutput = runProbe('probe-fork-suite.ts', suiteArgs);

@@ -2,6 +2,14 @@
 
 Standalone Fallout 2 test runner and CE behavior-probe workspace.
 
+## Choose the test
+
+1. **“Verify this fix” or “show me quickly”** defaults to [direct control](.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md). After preflight, find the map, reuse or start the right game, teleport, set only the inputs, fire the positive case and observe. Reply with the patched result. Skip specs, extra reports, negative cases and campaign research unless requested.
+2. **“Make a tiny test” or “mock this up”** uses the [same skill's tiny spec](.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md#tiny-spec). Write and run one isolated JSON case with a meaningful assertion.
+3. **“Play through the quest” or “prove reachability”** uses [campaign planning](.agents/skills/jookoi-fallout2-e2e-test-planning/SKILL.md) and earned actions. A quest mentioned in a bug report alone does not require this path.
+
+**Mutants Rising uses `--profile mutants-rising`.** Check `node tools/f2.ts sessions` for the intended live ID, profile and game folder before driving. Keep unrelated sessions untouched. Use that ID on every command. See [startup](USAGE.md#start-a-session). Runtime shortcuts do not authorize game file edits.
+
 ## Infrastructure plan work
 
 For multi-deliverable infrastructure plans, follow `.agents/skills/jookoi-infrastructure-plan-work/SKILL.md`. The active workflow plan is `_architecture/plans/2026-12-19-agent-work-process-architecture-and-telemetry.md`; runner and game-specific controls remain in this file.
@@ -42,7 +50,7 @@ For gameplay combat, do not use unlimited AP. Prefer real healing: replenish Sti
 
 ## Fast demo workflow
 
-Prefer one session and batch related setup into one call. Use `vanilla` for standard Fallout 2; sessions use the configured game folder directly by default.
+The example below is for standard Fallout 2 only. For Mutants Rising follow [direct control](.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md). Batch related setup into one call. Leave a live probe and its viewer open. Only use the final stop for a disposable demo you intend to close.
 
 ```powershell
 node tools/f2.ts start --profile vanilla --session quick-demo --speed 1000 --map desert1.map
@@ -60,13 +68,12 @@ node tools/f2.ts stop --session quick-demo
 - Paper-trail rehydrate is a machine-level session-start hook. Check whether it is already wired before changing hook configuration; do not add a repo hook that duplicates a global one.
 - Flaws the runner cannot detect go in `FINDINGS.md`.
 - Keep `USAGE.md` current with changes to `tools/f2.ts` or the engine agent.
-- Never edit clean upstream clones `../fallout2-ce/`, `../sfall/` or `../mutantsrising/`.
+- Never edit clean upstream clones of fallout2-ce, sfall or mutantsrising.
 - Do not copy sfall code into CE; read behavior and write new code.
 - Keep game files and saves out of this repository. The fork engine is bundled under `engine/` and runs with the configured game folder as its working directory. The runner uses that game folder directly; it never creates copies unless `--instance yes` is explicitly supplied for a parallel run.
 - After a probe that used `--instance yes`, stop its session and remove that named `_runs/f2-instances/<profile>/<session>` folder unless the user asks to preserve it for follow-up.
+- CE probes may install temporary global scripts into the selected game folder. `test:fork` closes and removes them by default; `--keep` intentionally leaves them. After an interrupted probe, remove only confirmed probe-built `.int` files before treating the folder as clean vanilla.
 - Use walkthroughs as background for unfamiliar mechanics. Derive routes from the selected profile graph and live observations. Keep published walkthrough sequences out of scenario specs.
 - Unattended route runs must have finite time, probe, repair, and live-replan budgets. Stop on repeated observed state/menu combinations, save the run report and evidence, and resume from that checkpoint instead of retrying an unchanged frontier. A long run without a new verified fact is not progress.
 - `.claude/skills` is a symlink to `.agents/skills`; edit skills under `.agents/` only. On Windows, clone with `git clone -c core.symlinks=true` (needs Developer Mode), otherwise the link checks out as a text file.
-- `.agents/skills/jookoi-fallout2-modder/` is a copy; update its source in `../jookoi-fallout2-modder-ce-fork/.agents/skills/jookoi-fallout2-modder` and recopy. Do not use the legacy `../jookoi-fallout2-modder` workspace for this CE-fork project.
-
-Sibling workspaces: `../jookoi-fallout2-ce-forked` (test-agent branch), `../forked-mutantsrising` (private mod work), and `../fo2-mutantsrising/` (test install; copy it before use).
+- `.agents/skills/jookoi-fallout2-modder/` is a copy. For maintenance, use the CE-fork modder skill source configured locally and recopy changed files. The runner uses the included copy.

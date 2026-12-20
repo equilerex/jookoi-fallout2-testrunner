@@ -17,22 +17,23 @@ import type { Spec, Step } from './spec.ts';
 
 const [routeFile, ...rest] = process.argv.slice(2);
 const option = (name: string) => rest[rest.indexOf(name) + 1];
-if (!routeFile || !rest.includes('--graph') || !rest.includes('--mod')) throw new Error('usage: node tools/plan.ts <route.json> --graph <graph.json> --mod <folder> [--out <spec.json>]');
-const mod = path.resolve(option('--mod'));
+if (!routeFile || !rest.includes('--graph')) throw new Error('usage: node tools/plan.ts <route.json> --graph <graph.json> [--mod <folder>] [--out <spec.json>]');
+const mod = rest.includes('--mod') ? path.resolve(option('--mod')) : '';
 const route = JSON.parse(fs.readFileSync(routeFile, 'utf8'));
 const graph = JSON.parse(fs.readFileSync(option('--graph'), 'utf8'));
 
-const files = fs.readdirSync(mod, { recursive: true, encoding: 'utf8' });
+const files = mod ? fs.readdirSync(mod, { recursive: true, encoding: 'utf8' }) : [];
 const listFile = files.filter((file) => path.basename(file).toLowerCase() === 'scripts.lst').sort((a, b) => fs.statSync(path.join(mod, b)).size - fs.statSync(path.join(mod, a)).size)[0];
-const listed = fs.readFileSync(path.join(mod, listFile), 'latin1').split(/\r?\n/);
-const lineOf = (script: string) => listed.findIndex((line) => line.toLowerCase().startsWith(`${script.toLowerCase()}.int`)) + 1;
+const listed = listFile ? fs.readFileSync(path.join(mod, listFile), 'latin1').split(/\r?\n/) : [];
+const lineOf = (script: string) => !listFile ? Number(scriptNode(script)?.props.scriptListIndex ?? 0) : listed.findIndex((line) => line.toLowerCase().startsWith(`${script.toLowerCase()}.int`)) + 1;
 
 const scriptNode = (script: string) => graph.nodes.find((node: any) => node.id === `script:${script.toLowerCase()}`);
 const variableNode = (number: number) => graph.nodes.find((node: any) => node.kind === 'variable' && node.props.number === number);
 
 const messages = (script: string) => {
   const file = files.find((candidate) => path.basename(candidate).toLowerCase() === `${script}.msg`.toLowerCase() && /english/i.test(candidate));
-  const text = new Map<number, string>();
+  const embedded = graph.nodes.find((node: any) => node.id === 'message-file:text/english/dialog/' + script.toLowerCase() + '.msg');
+  const text = new Map<number, string>(embedded?.lines ?? []);
   if (file) for (const match of fs.readFileSync(path.join(mod, file), 'latin1').matchAll(/\{(\d+)\}\{[^}]*\}\{([^}]*)\}/g)) text.set(Number(match[1]), match[2]);
   return text;
 };
@@ -45,7 +46,10 @@ for (const [number, value] of Object.entries<number>(route.start?.state ?? {})) 
 const character: Record<string, number> = { intelligence: 5, ...(route.character ?? {}) };
 
 // true, false, or undefined when the condition reads something that is not known here.
+const visitedScripts = new Set<string>();
+let revisiting = false;
 function holds(condition: string): boolean | undefined {
+  if (revisiting && /local_var\(/.test(condition)) return undefined;
   let unknown = false;
   const text = condition
     .replace(/global_var\((\w+)\)/g, (_all, name) => (state.has(name) ? String(state.get(name)) : ((unknown = true), '0')))
@@ -85,7 +89,7 @@ function search(procedures: Record<string, any>, start: string, done: (name: str
       ...(entry.options ?? []).filter((candidate: any) => !blocked(candidate.when)).map((candidate: any) => ({ from: name, to: procedures[candidate.to] ? candidate.to : END, msg: candidate.msg, reaction: candidate.reaction, iq: candidate.iq, when: candidate.when })),
     ];
     for (const move of moves) {
-      const next = cost.get(name)! + (move.call ? 0.001 : move.reaction === 'bad' ? 50 : 1) + (move.iq !== null && move.iq !== undefined && move.iq !== 4 ? 20 : 0);
+      const next = cost.get(name)! + (move.call ? 0.001 : move.reaction === 'bad' ? 50 : 1) + (!move.call && move.iq !== 4 ? 20 : 0);
       if (next < (cost.get(move.to) ?? Infinity)) {
         cost.set(move.to, next);
         came.set(move.to, move);
@@ -108,6 +112,8 @@ let talking: string | undefined;
 function converse(script: string, goal: (name: string) => boolean, label: string, expectEvent?: Record<string, number>, stateAfter?: { label: string; value: number }) {
   const node = scriptNode(script)!;
   const procedures = node.props.procedures;
+  revisiting = visitedScripts.has(script);
+  visitedScripts.add(script);
   const hops = search(procedures, 'talk_p_proc', goal);
   if (!hops) throw new Error(`${label}: no way through the dialog of ${script} (${node.title})`);
   const text = messages(script);
@@ -117,6 +123,7 @@ function converse(script: string, goal: (name: string) => boolean, label: string
   } else if (node.town && !town) {
     town = node.town;
   }
+  if (!lineOf(script)) throw new Error('missing scripts.lst entry for ' + script);
   if (talking !== script) steps.push({ do: 'talk', script: lineOf(script), note: `${label}: ${node.title}, ${script}` });
   talking = script;
   const chosen = hops.filter((hop) => !hop.call);
@@ -143,7 +150,29 @@ function converse(script: string, goal: (name: string) => boolean, label: string
   if (stateAfter) state.set(stateAfter.label, stateAfter.value);
 }
 
-for (const entry of route.nodes as (string | { save: string })[]) {
+for (const entry of route.nodes as (string | { save: string } | Step | { procedure: string; state?: Record<string, number>; expect?: Step['expect'] })[]) {
+  if (typeof entry === 'object' && 'do' in entry) {
+    steps.push(entry);
+    continue;
+  }
+  if (typeof entry === 'object' && 'procedure' in entry) {
+    const [script, target] = entry.procedure.split('::');
+    const procedures = scriptNode(script)?.props.procedures;
+    if (!procedures?.[target]) throw new Error('missing graph procedure ' + entry.procedure);
+    // Incoming facts from physical actions guide search only. Never patch the game.
+    for (const [id, value] of Object.entries(entry.state ?? {})) {
+      const variable = variableNode(Number(id));
+      if (!variable) throw new Error('missing graph variable ' + id);
+      state.set(variable.label, value);
+    }
+    const first = steps.length;
+    converse(script, (name) => name === target, entry.procedure);
+    if (entry.expect) {
+      const action = steps.slice(first).filter(step => step.do !== 'leave' && !step.note?.startsWith('leave:')).at(-1)!;
+      action.expect = entry.expect;
+    }
+    continue;
+  }
   // { "save": "name" }: a milestone here. Later specs start from it with start.checkpoint.
   if (typeof entry === 'object') {
     if (!/^[\w.-]+$/.test(entry.save ?? '')) throw new Error(`a save node needs a name of letters, digits, dot, dash: ${JSON.stringify(entry)}`);
@@ -212,6 +241,10 @@ for (const entry of route.nodes as (string | { save: string })[]) {
 
 const spec: Spec = {
   name: route.name ?? path.basename(routeFile),
+  profile: route.profile,
+  picker: route.picker,
+  leveling: route.leveling,
+  checkpoints: route.checkpoints,
   start: route.start,
   interruptions: route.interruptions ?? { dialog: 'advance', combat: 'fight', maxStepResumes: 3 },
   steps,

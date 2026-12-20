@@ -1,5 +1,7 @@
 # Writing tests: specs, long walkthroughs, gated places
 
+For a one-off check use [direct control](.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md). For a tiny repeatable case start with [isolated JSON](USAGE.md#test-specs). Teleport and set prerequisites freely in isolated checks. Reserve the playthrough guidance below for proving progression.
+
 ## Generated playthroughs and explicit gates
 
 For TypeScript driven playthroughs, use `tools/harness.ts` and describe every action as a step with an observable postcondition where one is available. The step wrapper records a start marker, applies a watchdog, checks crash/death/script/animation failure gates, evaluates declared expectations against only that step's telemetry, and records a structured result.

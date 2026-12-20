@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { bundledEngine, runRoot } from './runtime-paths.ts';
 import { instancePath, resolveSessionGameDir } from './instance.ts';
 
 test('default sessions use the configured folder and refuse a busy folder', () => {
@@ -29,4 +30,14 @@ test('explicit instance start refuses an existing unmarked folder without deleti
     try { fs.rmdirSync(path.dirname(destination)); } catch { /* Parent may contain other named sessions. */ }
     fs.rmSync(source, { recursive: true, force: true });
   }
+});
+
+test('runtime defaults stay in the checkout and separate same-name installs', () => {
+  const root = path.resolve(import.meta.dirname, '..');
+  assert.equal(bundledEngine, path.join(root, 'engine', 'fallout2-ce.exe'));
+  assert.ok(fs.statSync(bundledEngine).isFile());
+  assert.equal(path.dirname(runRoot('one/game')), path.join(root, '_runs', 'games'));
+  assert.notEqual(runRoot('one/game'), runRoot('two/game'));
+  assert.equal(instancePath('one/game', 'demo'), path.join(root, '_runs', 'f2-instances', 'game', 'demo'));
+  assert.throws(() => instancePath('one/game', '..'), /invalid/);
 });

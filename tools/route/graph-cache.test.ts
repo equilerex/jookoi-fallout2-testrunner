@@ -31,7 +31,6 @@ test('profile graph cache reuses matching inputs and detects same-size/same-mtim
   const repoRoot = path.join(root, 'repo');
   const gameDir = path.join(repoRoot, 'runtime');
   const builderPath = path.resolve(import.meta.dirname, '../../.agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js');
-  const cacheRoot = path.join(root, 'cache');
   const messageFile = path.join(gameDir, 'text', 'english', 'dialog', 'fixture.msg');
   fs.mkdirSync(path.dirname(messageFile), { recursive: true });
   fs.writeFileSync(messageFile, '{100}{}{Gate opens}\n');
@@ -45,9 +44,10 @@ test('profile graph cache reuses matching inputs and detects same-size/same-mtim
   fs.writeFileSync(path.join(repoRoot, 'f2.local.json'), JSON.stringify({ profiles: { vanilla: { gameDir: 'runtime' } } }));
 
   try {
-    const options = { repoRoot, profileName: 'vanilla', builderPath, cacheRoot };
+    const options = { repoRoot, profileName: 'vanilla', builderPath };
     const first = resolveProfileGraph(options);
     assert.equal(first.reused, false);
+    assert.equal(path.dirname(path.dirname(first.graphPath)), path.join(repoRoot, '_runs', 'f2-graph-cache'));
     const second = resolveProfileGraph(options);
     assert.equal(second.reused, true);
     assert.equal(second.graphPath, first.graphPath);

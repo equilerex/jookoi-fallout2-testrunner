@@ -28,7 +28,8 @@
     "quest-catalog.md",
     "blockage-map.md",
     "graph-objective-index.md",
-    "main-quest-map.md"
+    "main-quest-map.md",
+    "arroyo-opening.md"
   ],
   "sections": [
     {
@@ -39,22 +40,29 @@
       "entry": "fresh New Game; declared Stimpak survival aid only; no AP or state cheats",
       "exit": "earned completion of the required Temple route, actual exit, and Arroyo arrival",
       "scope": "one continuous substantial route spec across the required Temple areas; milestones are internal checkpoints, not separate tiny specs",
-      "milestones": ["entrance-and-foyer-encounter", "foyer-door-and-passage", "trapped-hallway", "sanctuary-barrier", "Cameron-final-trial", "actual-exit-and-Arroyo-arrival"],
-      "spec": null
+      "milestones": ["entrance-and-foyer-encounter", "foyer-door-and-passage", "trapped-hallway", "passage-explosive-barrier", "Cameron-final-trial", "actual-exit-and-Arroyo-arrival"],
+      "spec": "arroyo-opening.json",
+      "continuousFrom": "new-game",
+      "validation": "pending"
     },
     {
       "id": "arroyo-opening",
       "phase": 1,
       "order": 2,
-      "status": "partial-graph-evidence",
+      "status": "route-design-in-progress",
+      "plan": "arroyo-opening.md",
+      "milestones": ["elder-vic-lead", "repair-well", "garden-turn-in", "return-smoke-alive", "mynoc-morlis-exchange", "bridge-to-world-map"],
+      "goalPolicy": "Extended coverage only. Require a live rescue (191 = 5), not the death report.",
       "entry": "earned Arroyo arrival from Temple section",
       "goals": [
         "goal:quest:1500-100-9",
         "goal:quest:1500-110-183",
         "goal:quest:1500-120-191"
       ],
-      "exit": "route-relevant town outcomes and graph-supported departure",
-      "spec": null
+      "exit": "earned bridge exit to world map with Vic lead, flask and Klamath marker recorded",
+      "spec": "arroyo-opening.json",
+      "continuousFrom": "new-game",
+      "validation": "pending"
     },
     {
       "id": "klamath-den-leads",
@@ -107,7 +115,7 @@
   ],
   "openGraphGaps": [
     "The terminal exit producer is indexed and its adapter projection is verified from the gate state; the normal path to GVAR_ENCLAVE_FRANK_DEAD == 1 remains to be mapped.",
-    "Arroyo quest ordering and the departure transition are not established; listed Arroyo quest goals are candidates, not mandatory requirements.",
+    "Static Arroyo exits and optional objectives mapped. Verify physical traversal, dialogue availability and checkpoint compatibility live.",
     "Klamath/Den, vehicle/readiness, GECK and endgame phase order comes from supplied design notes and requires graph/source validation.",
     "San Francisco fuel, FOB, NavComp and faction quest goals are candidate gate components; their necessity and alternatives remain unverified."
   ]

@@ -9,6 +9,8 @@ Create a compact, reusable knowledge pack before authoring long campaign specs. 
 
 For portable work cards, source reading and bounded live-tool use, follow [`docs/agent-workflow.md`](../../../docs/agent-workflow.md). Record reusable process lessons in [`docs/campaign-planning-notes.md`](../../../docs/campaign-planning-notes.md).
 
+For runner commands, sessions, profiles, supported spec steps and evidence output, use [`USAGE.md`](../../../USAGE.md). Use [`SPEC-GUIDE.md`](../../../SPEC-GUIDE.md) for executable scenario rules; this skill defines route-reference content and does not duplicate runner command syntax.
+
 ## 1. Establish inputs
 
 - Read `AGENTS.md`, central roadmap, active plan/item and the relevant game/mod skill.

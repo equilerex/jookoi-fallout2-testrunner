@@ -4,8 +4,8 @@ No AI needed. Open a terminal **in this folder** and copy a command.
 
 In every command, swap in your own paths:
 
-- `C:/mods/mymod` = your mod
-- `C:/mods/out` = where results go (keep it outside your mod)
+- `<mod-dir>` = your mod
+- `<output-dir>` = where results go (keep it outside your mod)
 
 ---
 
@@ -21,13 +21,13 @@ In every command, swap in your own paths:
 - `compile.exe` from [sslc](https://github.com/sfall-team/sslc)
 - `int2ssl.exe`
 
-**3. Tell the scripts where those are.** Create `f2_local.json` in this folder:
+**3. Tell the scripts where those are.** In the runner, add the following object under `modder` in the workspace `f2.local.json`. Standalone users can pass this object in a file with `--config FILE`.
 
 ```json
 {
-  "compiler": "C:/tools/sslc/compile.exe",
-  "decompiler": "C:/tools/int2ssl/int2ssl.exe",
-  "headers": "C:/tools/sfall/scripting/headers"
+  "compiler": "<tools-dir>/sslc/compile.exe",
+  "decompiler": "<tools-dir>/int2ssl/int2ssl.exe",
+  "headers": "<tools-dir>/sfall/scripting/headers"
 }
 ```
 
@@ -42,7 +42,7 @@ python f2_info.py
 ## I want to see my mod as a graph
 
 ```bash
-node build-dependency-graph.js "C:/mods/mymod" --out "C:/mods/out/graph.html"
+node build-dependency-graph.js "<mod-dir>" --out "<output-dir>/graph.html"
 ```
 
 Open `graph.html` in your browser.
@@ -52,7 +52,7 @@ Open `graph.html` in your browser.
 **Text or quests missing?** Your mod uses files from the base game. Point to your game too:
 
 ```bash
-node build-dependency-graph.js "C:/mods/mymod" --game-dir "C:/Program Files (x86)/Steam/steamapps/common/Fallout 2" --out "C:/mods/out/graph.html"
+node build-dependency-graph.js "<mod-dir>" --game-dir "<game-dir>" --out "<output-dir>/graph.html"
 ```
 
 ---
@@ -60,7 +60,7 @@ node build-dependency-graph.js "C:/mods/mymod" --game-dir "C:/Program Files (x86
 ## I want to find errors in my mod
 
 ```bash
-python validate_mod.py --mod-dir "C:/mods/mymod" --engine sfall --report-md "C:/mods/out/report.md"
+python validate_mod.py --mod-dir "<mod-dir>" --engine sfall --report-md "<output-dir>/report.md"
 ```
 
 Open `report.md`. Use `--engine ce` for Community Edition, or `dual` for both.
@@ -68,7 +68,7 @@ Open `report.md`. Use `--engine ce` for Community Edition, or `dual` for both.
 For a release-aware sweep plus graph placement triage in one command:
 
 ```bash
-python audit_mod.py --mod-dir "C:/mods/mymod" --release-dir "C:/Games/Fallout2" --engine ce --out-dir "C:/mods/out/audit"
+python audit_mod.py --mod-dir "<mod-dir>" --release-dir "<game-dir>" --engine ce --out-dir "<output-dir>/audit"
 ```
 
 In this skill variant, `ce` targets the sfall-aligned CE fork. This writes validator JSON/Markdown, graph JSON and a joined `audit-triage.md`. Each scan runs even if the other fails; successful outputs are retained and the triage report marks incomplete steps. Exit code 2 means at least one scan could not complete. The graph pass uses static placement information and does not prove runtime reachability.
@@ -80,13 +80,13 @@ In this skill variant, `ce` targets the sfall-aligned CE fork. This writes valid
 **See what needs compiling** (changes nothing):
 
 ```bash
-python build_sources.py "C:/mods/mymod" --list
+python build_sources.py "<mod-dir>" --list
 ```
 
 **Compile into your mod's own scripts folder:**
 
 ```bash
-python build_sources.py "C:/mods/mymod" --in-place
+python build_sources.py "<mod-dir>" --in-place
 ```
 
 This overwrites compiled files of scripts you changed. It deletes nothing.
@@ -94,13 +94,13 @@ This overwrites compiled files of scripts you changed. It deletes nothing.
 **Compile somewhere else instead:**
 
 ```bash
-python build_sources.py "C:/mods/mymod" --output "C:/mods/out/build"
+python build_sources.py "<mod-dir>" --output "<output-dir>/build"
 ```
 
 **Compile and check one script:**
 
 ```bash
-python check_ssl.py "C:/mods/mymod/scripts_src/guard.ssl" --engine sfall -o "C:/mods/out/guard.int"
+python check_ssl.py "<mod-dir>/scripts_src/guard.ssl" --engine sfall -o "<output-dir>/guard.int"
 ```
 
 ---
@@ -110,13 +110,13 @@ python check_ssl.py "C:/mods/mymod/scripts_src/guard.ssl" --engine sfall -o "C:/
 **Broken lines and duplicate IDs:**
 
 ```bash
-python msg_lint.py "C:/mods/mymod/text" --report-md "C:/mods/out/messages.md"
+python msg_lint.py "<mod-dir>/text" --report-md "<output-dir>/messages.md"
 ```
 
 **Missing translations:**
 
 ```bash
-python msg_compare.py "C:/mods/mymod/text" --locale french --report-md "C:/mods/out/translations.md"
+python msg_compare.py "<mod-dir>/text" --locale french --report-md "<output-dir>/translations.md"
 ```
 
 ---
@@ -124,7 +124,7 @@ python msg_compare.py "C:/mods/mymod/text" --locale french --report-md "C:/mods/
 ## I want to read a compiled script
 
 ```bash
-python decompile.py "C:/mods/mymod/scripts" -o "C:/mods/out/decompiled"
+python decompile.py "<mod-dir>/scripts" -o "<output-dir>/decompiled"
 ```
 
 You get rebuilt code, not the author's original.

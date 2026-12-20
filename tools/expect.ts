@@ -4,18 +4,31 @@ export type ExpectedErrorRule = {
   proc?: string;
   pattern: string;
   reason?: string;
+  /** Match an unattributed engine log line by its specific pattern. */
+  matchUnattributed?: boolean;
 };
+
+export function recoverReceived(row: RecordRow): RecordRow | undefined {
+  if (row.received && typeof row.received === 'object') return row.received;
+  if (typeof row.unreadable !== 'string') return undefined;
+  try {
+    const message = JSON.parse(row.unreadable.trim());
+    return message && typeof message === 'object' && typeof message.type === 'string' ? message : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function matchExpectedError(row: RecordRow, rules: ExpectedErrorRule[]): ExpectedErrorRule | undefined {
   if (!rules.length) return undefined;
-  const message = row.received ?? row;
+  const message = recoverReceived(row) ?? row;
   if (!message || typeof message !== 'object') return undefined;
   const script = String(message.script ?? '').toLowerCase();
   const proc = String(message.proc ?? '').toLowerCase();
   const text = String(message.message ?? message.text ?? '');
   return rules.find((rule) => {
-    if (rule.script && !script.includes(rule.script.toLowerCase())) return false;
-    if (rule.proc && !proc.includes(rule.proc.toLowerCase())) return false;
+    if (rule.script && (script ? !script.includes(rule.script.toLowerCase()) : !rule.matchUnattributed)) return false;
+    if (rule.proc && (proc ? !proc.includes(rule.proc.toLowerCase()) : !rule.matchUnattributed)) return false;
     try {
       return new RegExp(rule.pattern, 'i').test(text);
     } catch {

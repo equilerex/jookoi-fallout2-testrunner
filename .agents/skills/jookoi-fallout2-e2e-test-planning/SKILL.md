@@ -5,6 +5,8 @@ description: "Use when asked to plan a long Fallout 2 story route, main quest pl
 
 # Campaign route planning
 
+Use this workflow when the journey itself needs proof. For a single quest condition, pasted fix or tiny mock-up, switch directly to [reproduce issues](../jookoi-fallout2-reproduce-issues/SKILL.md). Skip the campaign map, knowledge pack and route design.
+
 Plan campaign routes as actions over changing game state. Quest titles and script references help locate dependencies; they do not establish that a route is playable.
 
 Follow the portable work/live-tool rules in [`docs/agent-workflow.md`](../../../docs/agent-workflow.md). Use developer design notes to identify goals, pacing and progression needs; treat claimed sequences, XP totals, thresholds and rewards as hypotheses until graph/source evidence supports them. If useful design context is missing, request it before extended trial-and-error route construction; if unavailable, continue with explicit uncertainty.

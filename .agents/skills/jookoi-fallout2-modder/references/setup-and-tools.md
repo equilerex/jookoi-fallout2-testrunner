@@ -23,17 +23,17 @@ The scripts look for paths in this order:
 3. A local `f2_local.json`.
 4. Supported auto-detection locations.
 
-Choose a local config file with `--config FILE`, or set `F2_CONFIG`. Without either, the scripts search `scripts/f2_local.json`, `f2_local.json` in the current directory, and `~/.config/jookoi-fallout2-modder/f2_local.json`. A relative path in the JSON file is resolved from the config file's directory.
+Choose a local config file with `--config FILE`, or set `F2_CONFIG`. Without either, the scripts search the runner workspace `f2.local.json` (the optional `modder` object overrides compiler, headers and gameDir defaults using the keys below), `f2_local.json` in the current directory, and `~/.config/jookoi-fallout2-modder/f2_local.json`. A relative path in the JSON file is resolved from the config file's directory.
 
 Example `f2_local.json`:
 
 ```json
 {
-  "compiler": "C:/tools/sslc/compile.exe",
-  "decompiler": "C:/tools/int2ssl/int2ssl.exe",
-  "headers": "C:/tools/sfall/scripting/headers",
-  "game_dir": "C:/Games/Fallout 2",
-  "mod_dir": "C:/Games/Fallout 2/mods/example"
+  "compiler": "<tools-dir>/sslc/compile.exe",
+  "decompiler": "<tools-dir>/int2ssl/int2ssl.exe",
+  "headers": "<tools-dir>/sfall/scripting/headers",
+  "game_dir": "<game-dir>",
+  "mod_dir": "<game-dir>/mods/example"
 }
 ```
 

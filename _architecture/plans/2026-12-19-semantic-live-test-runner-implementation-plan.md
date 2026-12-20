@@ -2,9 +2,17 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Active detour: [portable setup and repository-local runs](../../USAGE.md). Demo work paused.
+Completed detour: [portable setup and repository-local runs](../../USAGE.md). Verified first-run configuration with a mock game folder and the route suite.
 
-Current focus: stabilize the runner loop needed for a usable demo: launch the widget before engine readiness, keep controls bound to the selected profile/session, and return to the main menu in-process before New Game. Then create one substantial continuous Temple route spec from New Game through the required areas/challenges and actual exit into Arroyo. Do not divide Temple acceptance into door-only or room-only specs; the Foyer door is an internal milestone. No Temple or campaign executable spec exists yet. The old Foyer 5/5 result is invalid: delayed combat resumed and killed the player. Keep Phase 4 partial; gameplay uses declared Stimpak aid only, with no AP or state cheats. The full-campaign option must include the Temple and later produce compatible milestone saves for section runs.
+Completed widget fix: the quest planner and test picker follow the selected game. Three headless profile checks passed.
+
+Completed planning detour: [vanilla opening through Arroyo](../../specs/campaign/vanilla/main-quest-map.md). Static route mapped through bridge departure. Live acceptance remains open.
+
+Runner loop fix: delayed cleanup checks session ownership before removal. Session regression and viewer profile tests passed. Live restart verification remains open.
+
+Opening checkpoint: [generated JSON](../../specs/campaign/vanilla/arroyo-opening.json) and [route input](../../specs/campaign/vanilla/arroyo.route.json) saved. Both sections share one run. Markdown control removed. Smoke auto search exhausted its budget. Regenerate with plan.ts and vanilla f28265dd as in USAGE.md. Monitor compact step verdicts and digest only.
+
+Current focus: verify the generated opening in CE from New Game. Draft failed at step 4 on rejected inventory_use. Combat settled, then use_obj_on_obj consumed one Stimpak (5 to 4, HP 9 to 19). Runner now gates combat use on player inventory access. Verify AP and consumption live, then check lock, charge, dialog, garden, Smoke and spear branches. No earned saves. Temporary instance stopped and removed. Keep Phase 4 paused, use declared Stimpaks only. The previous foyer pass is invalid due to delayed death. Before another vanilla start, finish the probe fixture cleanup/classification correction below; the live vanilla install currently has CE feature fixtures that cause deliberate startup mutations.
 
 Completed documentation detour: [one-off validation](../../AGENTS.md#choose-the-test) now distinguishes direct probes, tiny isolated specs and campaign runs, with profile checks before live actions.
 
@@ -74,6 +82,7 @@ See [agent work process, architecture and telemetry](2026-12-19-agent-work-proce
 
 ## Other open work
 
+- **Probe fixture isolation and expected errors:** correction in progress. CE feature scripts left in the original vanilla install run mutation checks at startup, including poison/radiation. Confirm the corrected default cleanup and expected-error classification before using this install as clean vanilla evidence. This is tooling hygiene, not a gameplay test result.
 - **Level-up acceptance:** handler/policy and docs are implemented; successful spend, `ignore`, perk/random-seed, and readback proof remain open. The only found live attempt crashed in Mutants Rising setup (`op_has_trait: Trait out of range`) and produced no spec report; it is not a pass. See [level-up plan](2026-12-17-level-up.md). Queue vanilla proof for a route that actually needs it.
 - **Vanilla main-quest route map:** active plan above. The next playable delivery is the continuous New Game-to-Arroyo opening through the Temple challenges. Full New Game-to-ending acceptance follows; focused sections may use compatible earned checkpoints.
 - **Campaign execution modes:** keep one continuous New Game campaign run, including Temple, as the full option. Offer individual section runs only after a successful full/preceding run has produced a compatible earned checkpoint and the section has an explicit incoming-state contract. Manifest sections are planning entries until then; do not make empty-spec placeholders runnable.

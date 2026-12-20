@@ -2,9 +2,10 @@
 // Usage: node tools/digest.ts [SESSION_FOLDER | latest] [--run RUN_FOLDER] [--json yes]
 // Conventions (names, severities, folders): TELEMETRY.md.
 
+import { runRoot } from './runtime-paths.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { matchExpectedError, type ExpectedErrorRule } from './expect.ts';
+import { matchExpectedError, recoverReceived, type ExpectedErrorRule } from './expect.ts';
 
 export type Severity = 'crash' | 'error' | 'warn';
 export type Flag = {
@@ -32,7 +33,11 @@ const normalise = (text: string) => text.replace(/\s+/g, ' ').trim().replace(/\b
 
 export function digest(sessionFolder: string) {
   const file = path.join(sessionFolder, 'session.jsonl');
-  const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => {
+    const entry = JSON.parse(line);
+    const received = recoverReceived(entry);
+    return received ? { ...entry, received, unreadable: undefined } : entry;
+  });
   const flags = new Map<string, Flag>();
   const flag = (severity: Severity, text: string, time: string, during?: string, aggregateCount?: number, site?: Flag['site']) => {
     const key = `${severity}|${normalise(text)}${site ? `|site:${site.script}:${site.procedure}:${site.offset}` : ''}`;
@@ -61,6 +66,20 @@ export function digest(sessionFolder: string) {
   for (const entry of lines) {
     if (Array.isArray(entry['expected-errors'])) expectedErrors.push(...entry['expected-errors']);
     if (Array.isArray(entry['step-start']?.expectedErrors)) expectedErrors.push(...entry['step-start'].expectedErrors);
+  }
+
+  // script_error samples are cumulative (1, 2, 4…) and may end with a summary.
+  // Count each expected call site once at its highest observed count; its paired
+  // engine log line is the same error, not another occurrence.
+  const expectedScriptCounts = new Map<string, number>();
+  const expectedScriptMessages = new Set<string>();
+  const normalizeExpectedText = (value: string) => value.replace(/^\s*Error during execution:\s*/i, '').trim().replace(/[.!]+$/, '').toLowerCase();
+  for (const entry of lines) {
+    const message = entry.received;
+    if (message?.type !== 'event' || !['script_error', 'script_error_summary'].includes(message.name) || !matchExpectedError(entry, expectedErrors)) continue;
+    const signature = `${message.script}|${message.proc}|${message.offset}|${message.message}`;
+    expectedScriptCounts.set(signature, Math.max(expectedScriptCounts.get(signature) ?? 0, Number(message.count ?? 1)));
+    expectedScriptMessages.add(normalizeExpectedText(String(message.message ?? '')));
   }
 
   for (const entry of lines) {
@@ -99,7 +118,9 @@ export function digest(sessionFolder: string) {
     else if (message.type === 'log' && message.text) {
       const severity = classify(message.text);
       if (severity) {
-        if (matchExpectedError(entry, expectedErrors)) expectedErrorHits++;
+        if (matchExpectedError(entry, expectedErrors)) {
+          if (!expectedScriptMessages.has(normalizeExpectedText(String(message.text)))) expectedErrorHits++;
+        }
         else flag(severity, message.text, entry.time, lastIntent);
       }
     } else if (message.type === 'observe' && message.map) maps.add(message.map);
@@ -107,7 +128,6 @@ export function digest(sessionFolder: string) {
     else if (message.type === 'event') {
       if (message.name === 'script_error' || message.name === 'script_error_summary') {
         if (matchExpectedError(entry, expectedErrors)) {
-          expectedErrorHits += Number(message.count ?? 1);
           continue;
         }
         const script = String(message.script ?? 'unknown');
@@ -130,6 +150,7 @@ export function digest(sessionFolder: string) {
       events.set(name, (events.get(name) ?? 0) + 1);
     }
   }
+  expectedErrorHits += [...expectedScriptCounts.values()].reduce((sum, count) => sum + count, 0);
   if (typeof exitCode === "number" && exitCode !== 0) flag('crash', `game exited with code ${exitCode}`, lines.at(-1)?.time, lastIntent);
 
   const reportFile = fs.readdirSync(sessionFolder).find((name) => name.endsWith('.report.json'));
@@ -198,11 +219,12 @@ export function writeDigest(sessionFolder: string) {
 }
 
 if (import.meta.main) {
+  const { defaultGameDir } = await import('./profile.ts');
   const args = process.argv.slice(2);
   const option = (name: string) => args[args.indexOf(name) + 1];
-  const run = path.resolve(args.includes('--run') ? option('--run') : (process.env.F2_GAME_DIR ?? '.'));
+  const run = path.resolve(args.includes('--run') ? option('--run') : (process.env.F2_GAME_DIR ?? defaultGameDir ?? '.'));
   const target = args.find((arg, index) => !arg.startsWith('--') && !args[index - 1]?.startsWith('--')) ?? 'latest';
-  const sessions = path.join(run, 'f2-sessions');
+  const sessions = path.join(runRoot(run), 'f2-sessions');
   const folder = target === 'latest' ? path.join(sessions, fs.readdirSync(sessions).filter((name) => fs.existsSync(path.join(sessions, name, 'session.jsonl'))).sort().at(-1)!) : path.resolve(target);
   const summary = writeDigest(folder);
   console.log(args.includes('--json') ? JSON.stringify(summary, null, 1) : render(summary));

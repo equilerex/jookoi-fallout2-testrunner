@@ -6,7 +6,7 @@
   header { position: sticky; top: 0; background: #1c1c1c; padding: 6px 10px; display: flex; gap: 16px; }
   #lines div { padding: 0 10px; white-space: pre-wrap; border-left: 3px solid transparent; }
   .monitor { color: #7c7; } .dialog { color: #9cf; } .float { color: #cc9; } .sent { color: #888; } .intent { color: #fff; } .warn { color: #fc6; } .event { color: #9bd; } .heartbeat { color: #667; }
-  #lines .bad { color: #f88; border-left-color: #f66; } .patched { color: #c9f; }
+  #lines .bad { color: #f88; border-left-color: #f66; } #lines .expected { color: #78b4c8; border-left-color: #78b4c8; } .patched { color: #c9f; }
   #suiteBar { position: sticky; top: 30px; background: #181a1f; border-bottom: 1px solid #2c313c; padding: 6px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; z-index: 2; }
   #suiteBar[hidden] { display: none; }
   .pill { padding: 1px 7px; border-radius: 10px; font-weight: bold; }
@@ -45,6 +45,7 @@
   const issue = /error|fatal|exception|can't find|cannot|could not|unable|invalid/i;
   let from = 0, errors = 0, viewing = new URLSearchParams(location.search).get('session') || '', current = '', timer;
   const scriptErrors = new Map();
+  const expectedErrors = [];
   let lastSuite = null;
   function updateSuite(suite) {
     lastSuite = suite;
@@ -74,6 +75,19 @@
     box.hidden = !box.hidden;
   };
   const withSession = (path) => path + '?token=' + token + (viewing ? '&session=' + encodeURIComponent(viewing) : '');
+  function expectedError(message) {
+    const script = String(message.script || '').toLowerCase();
+    const proc = String(message.proc || '').toLowerCase();
+    const text = String(message.message || message.text || '');
+    return expectedErrors.find((rule) => {
+      const ruleScript = String(rule.script || '').toLowerCase();
+      const ruleProc = String(rule.proc || '').toLowerCase();
+      if (ruleScript && (script ? !script.includes(ruleScript) : !rule.matchUnattributed)) return false;
+      if (ruleProc && (proc ? !proc.includes(ruleProc) : !rule.matchUnattributed)) return false;
+      try { return new RegExp(rule.pattern, 'i').test(text); }
+      catch { return text.toLowerCase().includes(String(rule.pattern || '').toLowerCase()); }
+    });
+  }
   function describe(entry) {
     const message = entry.received;
     if (entry.suite) return ['intent', `[suite] ${entry.suite.stage || 'done'}: ${entry.suite.passed || 0} passed, ${entry.suite.failed || 0} failed, ${entry.suite.unseen || 0} unseen, ${(entry.suite.remaining || []).length} stages to go`];
@@ -89,7 +103,10 @@
     if (entry.exit !== undefined) return [entry.exit ? 'bad' : 'sent', 'game exited ' + entry.exit];
     if (!message) return ['bad', JSON.stringify(entry)];
     if (message.type === 'dialog') return ['dialog', message.reply + '\n' + message.options.map((option, i) => '   ' + (i + 1) + '.' + option).join('\n')];
-    if (message.type === 'log') return [issue.test(message.text) ? 'bad' : 'log', message.text.trim()];
+    if (message.type === 'log') {
+      const expected = expectedError(message);
+      return [expected ? 'expected' : issue.test(message.text) ? 'bad' : 'log', `${expected ? 'EXPECTED ERROR: ' : ''}${message.text.trim()}`];
+    }
     if (message.type === 'crash' || message.type === 'error') return ['bad', JSON.stringify(message)];
     if (message.type === 'event') return ['event', message.name + ' ' + JSON.stringify(message)];
     if (message.text !== undefined) return [message.type, (message.name ? message.name + ': ' : '') + message.text];
@@ -107,17 +124,19 @@
       existing.message = message;
     } else {
       const row = document.createElement('div');
-      row.className = 'bad';
+      const expected = expectedError(message);
+      row.className = expected ? 'expected' : 'bad';
       lines.append(row);
       scriptErrors.set(key, { row, count, firstAt, lastAt: time.slice(11, 19), message });
-      errors++;
+      if (!expected) errors++;
     }
     const item = scriptErrors.get(key);
     const site = message.script + '.' + message.proc + '+0x' + Number(message.procOffset || 0).toString(16) +
       ' (bytecode 0x' + Number(message.offset || 0).toString(16) + ', opcode ' + message.opcode +
       (message.parent ? ', from ' + message.parent : '') + ')';
     const finding = message.findingId ? ' [' + message.findingId + ']' : '';
-    item.row.textContent = item.firstAt + '–' + item.lastAt + ' SCRIPT ERROR x' + item.count + finding + ' ' + site + ': ' + message.message;
+    const expected = expectedError(message);
+    item.row.textContent = item.firstAt + '–' + item.lastAt + (expected ? ' EXPECTED ERROR' : ' SCRIPT ERROR') + ' x' + item.count + finding + ' ' + site + ': ' + message.message;
     show(item.row);
   }
   function show(row) {
@@ -129,8 +148,21 @@
     try {
       const batch = await (await fetch(withSession('/record') + '&from=' + from)).json();
       from += batch.length;
-      for (const text of batch) {
+      const entries = batch.map((text) => {
         const entry = JSON.parse(text);
+        if (!entry.received && typeof entry.unreadable === 'string') {
+          try {
+            const recovered = JSON.parse(entry.unreadable.trim());
+            if (recovered && typeof recovered.type === 'string') entry.received = recovered;
+          } catch {}
+        }
+        return entry;
+      });
+      for (const entry of entries) {
+        const rules = entry['expected-errors'] || entry['step-start']?.expectedErrors;
+        if (Array.isArray(rules)) expectedErrors.push(...rules.filter((rule) => rule && typeof rule === 'object'));
+      }
+      for (const entry of entries) {
         if (entry.suite) updateSuite(entry.suite);
         const message = entry.received;
         if (message?.type === 'event' && (message.name === 'script_error' || message.name === 'script_error_summary')) {

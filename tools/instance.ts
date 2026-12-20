@@ -8,7 +8,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const skipDirs = new Set(['.agents', 'f2-sessions', 'f2-checkpoints', 'f2-timeouts']);
 
 export function instancePath(source: string, sessionId: string) {
-  return path.join(path.resolve(root, '..', '_runs', 'f2-instances'), path.basename(source), sessionId);
+  if (!/^[\w.-]+$/.test(sessionId) || /^\.+$/.test(sessionId)) throw new Error('invalid instance session ID');
+  return path.join(path.resolve(root, '_runs', 'f2-instances'), path.basename(source), sessionId);
 }
 
 /** Use the source game folder unless a separate copy was explicitly requested. */

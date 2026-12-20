@@ -27,11 +27,9 @@ Reference for people and AI agents driving the Fallout 2 CE test runner. State a
 
 ### Manual setup
 
-1. **Rebuild engine bundle (optional):** Use Visual Studio Build Tools CMake on the test-agent fork, then run `npm run engine:bundle` (or set `F2_ENGINE_BUNDLE_SOURCE`):
+1. **Rebuild engine bundle (optional):** Use Visual Studio Build Tools CMake on the test-agent fork, set `F2_ENGINE_BUNDLE_SOURCE` to the resulting executable and run the bundle command from this checkout:
 
 ```powershell
-cmake --preset windows-x64
-cmake --build --preset windows-x64-release
 npm run engine:bundle
 ```
 
@@ -40,17 +38,22 @@ npm run engine:bundle
 
 ```json
 {
-  "gameDir": "D:/Games/Fallout 2",
-  "engineExe": "engine/fallout2-ce.exe",
-  "compiler": "../_research/sslc-bin/compile.exe"
+  "gameDir": "_runs/vanilla",
+  "engineExe": "engine/fallout2-ce.exe"
 }
 ```
 
-- **Non-destructive launch:** The runner launches `engineExe` from its own build/bundle folder with `gameDir` as working directory. It never overwrites the game install. If `engineExe` is omitted, it launches `<gameDir>/fallout2-ce.exe`.
+- **Non-destructive launch:** The runner launches `engineExe` from its own build/bundle folder with `gameDir` as working directory. It never overwrites the game install. If `engineExe` is omitted, it launches `engine/fallout2-ce.exe`.
 - **`compiler`:** Only needed for `setup` and Vault Suit/Pip-Boy unlock.
 
 > [!WARNING]
 > Clicks fail in fullscreen. Always keep `windowed=1` in `fallout2.cfg` and `WINDOWED=1` in `f2_res.ini`.
+
+The bundled modder scripts read `compiler`, `headers` and `gameDir` from the same file. An optional `modder` object can override these with `compiler`, `headers`, `game_dir`, `mod_dir` and `decompiler`.
+
+Interactive CLI starts and runs also open setup when configuration is missing. Saving creates the ignored local file. Headless runs can pass --game-dir. The viewer preselects the bundled Windows engine.
+
+Session records, recordings and checkpoint copies live under _runs/games/<id>/, keyed by the absolute game directory. Existing logs and checkpoints stay where they were. Game saves still use the selected installation. Use npm run test:ce:build only with a configured CMake build directory (F2_BUILD_DIR or buildDir in the local config). Parity uses parity-tests by default. Set parityDir or pass --dir to parity.ts to include an additional suite.
 
 ### Profiles and multiple folders
 
@@ -60,10 +63,10 @@ Group `gameDir`, `engineExe`, and optional `speed` (`100` to `1000`, default `10
 {
   "profiles": {
     "vanilla": {
-      "gameDir": "../_runs/vanilla",
-      "engineExe": "../my-fork/out/build/windows-x64/RelWithDebInfo/fallout2-ce.exe"
+      "gameDir": "_runs/vanilla",
+      "engineExe": "engine/fallout2-ce.exe"
     },
-    "mymod": { "gameDir": "../_runs/mymod" }
+    "mymod": { "gameDir": "_runs/mymod" }
   },
   "profile": "vanilla"
 }
@@ -78,6 +81,12 @@ Group `gameDir`, `engineExe`, and optional `speed` (`100` to `1000`, default `10
 ## Sessions and manual control
 
 ### Start a session
+
+Run `node tools/f2.ts sessions` first. Match a live ID, profile and resolved game folder against `profiles` in `f2.local.json`. Reuse the intended session. For Mutants Rising use `mutants-rising`. Use `vanilla` only for standard Fallout 2. If only vanilla is running, leave it alone and use a distinct ID for MR. Check for overriding `--game-dir` or `F2_GAME_DIR` before launch. Never fall back to vanilla when the mod profile is missing.
+
+For a new MR session use `node tools/f2.ts start --profile mutants-rising --session mr-check --speed 1000`. Check `sessions` again before sending actions. The window may open behind others with the title **FALLOUT II**. New-game lines can play before the initial teleport even on MR.
+
+For a [quick fix check](.agents/skills/jookoi-fallout2-reproduce-issues/SKILL.md), use one map and one trigger. Check for an existing actor before spawning one. Earlier spawns can persist across `goto` and consume the same trigger. At speed 1000 try `wait 12` for a timed `map_update_p_proc`, then observe. This is a starting estimate. Report only what the prepared state demonstrated. If the compiled script is stale, identify the mismatch and use an authorized fixed runtime or report unverified. Skip installation changes.
 
 ```powershell
 node tools/f2.ts start --map <map-name.map> --session <id>
@@ -94,16 +103,17 @@ node tools/f2.ts start --map <map-name.map> --tile <tile> --elevation 0 --charac
 | `--setup FILE.json` | Prepare character/world state before control returns. |
 | `--speed N` | Game speed `100` to `1000` (default `1000`). Clicks always run at normal speed. Change later with `speed N`. |
 | `--verbose yes` | Persist full telemetry to `session.jsonl`. Default saves meaningful events and action evidence (live viewer always gets full in-memory stream). |
-| `--instance yes` | Approve a parallel run copy under `../_runs/f2-instances/<game>/<id>`. Each parallel copy needs its own `--instance yes` and session ID. |
+| `--instance yes` | Approve a parallel run copy under `_runs/f2-instances/<game>/<id>`. Each parallel copy needs its own `--instance yes` and session ID. |
 | `--label TEXT` | Label written on line 1 of `session.jsonl`. Fallback order: `--label`, `F2_RUN_LABEL`, session ID (`run` uses `spec: <name>`, `npm run test:ce` uses `test:ce`, viewer uses `manual`). |
 | `--shared yes` | Legacy alias for direct-folder mode (default). |
 
 ### Session rules and window behavior
 
 - **One session per game folder:** Conflicting starts are refused. Stop the active session or use `--instance yes`.
+- **New run in the current window:** `node tools/f2.ts run <spec.json>` returns an active game to the main menu through the test-agent protocol, then starts New Game in that process. The viewer never silently redirects controls to another live session; session labels show profile and game-folder scope.
 - **Unmarked instance folders:** Existing instance folders without a valid runner marker are preserved and refused. Inspect before picking another ID.
 - **Background window:** Opens windowed behind other windows (`--test-window=shown`, `windowed=1` enforced) and never steals focus while loading. Click it to bring forward. Hidden mode is disabled.
-- **Desktop helper:** `start` prints the browser live-panel URL and opens the Python/Tkinter helper (reuses existing window, selects new session).
+- **Desktop helper:** `start` opens the Python/Tkinter helper as soon as the engine process launches (before game readiness), then selects the new session when it appears. It reuses the existing helper window.
   - Retains ended sessions in the dropdown, stays on top by default (toggle **Always on top**), and restores window position.
   - Browses logs on Windows/macOS/Linux. Live controls require the same host. Override Python via `F2_VIEWER_PYTHON` (default `pythonw`/`python` on Windows, `python3` on macOS/Linux).
 - **Jump caveats:** Unearned areas (rank, affection) react wrongly to jumps. Prefer an earned save. Forced globals test one handler, not reachability. Set variables before jumping so map-load guards see them. Fresh characters may be attacked on sight in hostile maps.
@@ -118,9 +128,23 @@ node tools/f2.ts start --map <map-name.map> --tile <tile> --elevation 0 --charac
 | `node tools/f2.ts stop [--force yes]` | Closes game and session. Settles active automated combat first. In manual mode, refuses during combat unless `--force yes` is passed (`--force yes` also skips automated settlement). |
 
 - **Vault Suit / Pip-Boy unlock:** Entering manual mode, jumping (`start --map`/`goto`), or running a non-readonly `setup` unlocks the Vault Suit and Pip-Boy once (`set_pipboy_available(1); refresh_pc_art;`) when `compiler` is configured. Prevents missing-FRM errors on the Tribal sprite. Clean walkthroughs and equipped armor are untouched.
-- **Runner log:** `.f2-runner.jsonl` (gitignored) records starts, start failures, verdicts, manual mode, interrupts, and stops (shown as **RUNNER** rows in viewer). A runner exits 30s after its game closes.
+- **Viewer recovery.** Finishing a check does not require `stop`. It ends the game and can take the viewer down too. If only the viewer is missing, use `pythonw tools/f2-viewer.py --session-file .f2-session-id-ID.json` with the live session ID from the repo root. Leave the game running.
+- **Runner log:** `.f2-runner.jsonl` (gitignored) records starts, start failures, verdicts, manual mode, interrupts, and stops (shown as **RUNNER** rows in viewer). A runner exits 30s after its game closes. You can reuse the session ID during that interval. Delayed cleanup checks the runner token before removing the session file.
 
 ---
+
+### Record a session
+
+On Windows, install a recent FFmpeg with `gdigrab` and `hwnd=` support on PATH or run `python -m pip install imageio-ffmpeg`. The runner checks PATH first.
+
+```powershell
+node tools/f2.ts video on --session ID
+node tools/f2.ts video off --session ID
+```
+
+Replace `ID` with the running session name. Recording is off by default. Use `video on --speed 200 --session ID` to change the recording speed (100 to 1000 percent, default 100). Stop recording before changing speed again. Recording leaves manual control and automatic test shutdown unchanged. The widget's **Record video** and **Stop video** use these same commands.
+
+The runner captures the game window at 30 fps without audio. Keep it unminimized. Each clip goes to `_runs/games/<id>/f2-sessions/<timestamp>/video-<milliseconds>.mp4`. Stop returns the file path and restores the session speed. Ending the game also ends capture.
 
 ## Commands
 
@@ -134,7 +158,7 @@ Run `node tools/f2.ts help` or `<command> --help` (`-h`) for CLI help without st
 | `key K` | Single char or `space`, `enter`, `esc`, `up`, `down`, `left`, `right`. |
 | `goto --map NAME.map [--tile N] [--elevation E]` | Teleport to another map (`patched`). |
 | `center TILE` | Scroll view to tile. |
-| `screenshot FILE.png` | Save PNG in game folder. |
+| `screenshot FILE.png` | Save PNG in the session folder. |
 | `speed PERCENT` | Change game speed (`100` to `1000`). |
 | `save NAME`, `load NAME` | Create or load checkpoint. Saving requires walking around. `load` works during unexpected fights and warns if mod/engine changed. |
 | `saves [--all yes]` | List milestones with date, map, `patched`, and staleness reason. |
@@ -266,7 +290,7 @@ Test setup, not play. Recorded as `patched`.
 
 ## Test specs
 
-See [SPEC-GUIDE.md](SPEC-GUIDE.md) for authoring rules and `specs/` for examples.
+See [SPEC-GUIDE.md](SPEC-GUIDE.md) for authoring rules and `specs/` for examples. Select **vanilla** and **Arroyo opening** to run [the generated opening](specs/campaign/vanilla/arroyo-opening.json) from New Game. Live validation is incomplete. Regenerate with `node tools/plan.ts specs/campaign/vanilla/arroyo.route.json --graph <vanilla-snapshot.json> --out specs/campaign/vanilla/arroyo-opening.json`. The [campaign map](specs/campaign/vanilla/main-quest-map.md) provides context. **Runner usage** opens USAGE.md. The test picker shows only specs for the selected profile with `picker.include: true`, a start object (including `{}` for New Game) and steps. Unmarked diagnostics stay hidden.
 
 - **Play by default:** Starts at new game or checkpoint and walks. `start.map`, `tile`, `elevation`, `setup`, and `goto` are refused unless `"isolated": true` (isolated specs do not prove reachability).
 - **Profiles:** Set `"profile": "<name>"` from `f2.local.json`. `run` refuses a session running another game. Omitted = `vanilla` in viewer. `specs/*.json` is gitignored unless unignored by name.
@@ -305,7 +329,7 @@ See [SPEC-GUIDE.md](SPEC-GUIDE.md) for authoring rules and `specs/` for examples
 | `travel` | `to`: known town on the world map. |
 | `save`, `load` | `name` (milestone checkpoint). |
 | `goto` | `map`, `tile`, `elevation` (jump, requires `isolated: true`). |
-| `key`, `wait`, `fight` | `key`, `seconds`, or `sturdy` (setup healing, default `false`) with optional `limits`. |
+| `key`, `wait`, `fight` | `key`, `seconds`, or `sturdy` (diagnostic setup healing, default `false`), optional `survivalAid`, and `limits`. |
 
 **`expect` fields:** `dialog`, `heard` (text patterns), `screen`, `map`, `mapIndex`, `elevation`, `tile`, `open`, `locked`, `itemGain`, `event` (every given field must match one engine event).
 
@@ -323,7 +347,7 @@ See [SPEC-GUIDE.md](SPEC-GUIDE.md) for authoring rules and `specs/` for examples
 
 ### Milestones
 
-The engine has 10 save slots. Checkpoints copy a slot into `<run folder>/f2-checkpoints/NAME/` with no limit.
+The engine has 10 save slots. Checkpoints copy a slot into `_runs/games/<id>/f2-checkpoints/NAME/` with no limit.
 
 - **Create:** Spec step `{ "do": "save", "name": "elko-after-corben" }` or route node `{ "save": "elko-after-corben" }`.
 - **Metadata (`NAME.json`):** Source spec/step, mod fingerprint (scripts, maps, protos), engine size, and `patched` (inherited from starting save. Missing history is `null` and reported as unknown in route attempts).
@@ -338,7 +362,7 @@ Add a root `interruptions` policy for incidental dialog and combat instead of sc
 ```
 
 - **`dialog` (opt-in):** `"advance"` (recognized leave option, else option 1) or seeded `"random"`.
-- **`combat`:** Always uses the shared unassisted fight driver (`"fight"` accepted for clarity).
+- **`combat`:** Uses the shared fight driver (`"fight"` accepted for clarity). Optional `survivalAid` uses a real item below its health threshold and replenishes it when empty; the proof reports aid use/refills. It also checks HP after each route action while on the field, so delayed damage can trigger aid before the next step. It marks the run as assisted. Do not combine with `sturdy` or AP cheats for gameplay routes.
 - **Resume scope:** Settles and resumes interrupted `walk`, `exit`, and `travel` within `maxStepResumes`. Never blindly replays `talk`, `use`, or target actions. Keep consequential dialogue as graph-planned `talk`/`choose` steps.
 
 ---
@@ -491,9 +515,9 @@ node tools/route.ts attempt --work <dir> --id <attempt-id> [--action <id>|--targ
 | `auto --live` | Attaches to named session (load checkpoints explicitly with `f2.ts load` first), runs one attempt, detaches without starting/stopping/resetting. Writes attempt ID + byte window under `<work-dir>/attempts/` (query via `attempt`). |
 | `export` | Writes a route spec without executing it. |
 
-- **Graph cache (`--profile NAME`):** Uses builder copy from `../jookoi-fallout2-modder-ce-fork/.agents/skills/jookoi-fallout2-modder`.
+- **Graph cache (`--profile NAME`):** Uses builder copy from `.agents/skills/jookoi-fallout2-modder`.
   - Scans runtime resources + root archives (excludes save/session folders, `"graphProject": "empty"` is for archive comparison only, loose test scripts can affect vanilla).
-  - Cached under `../_runs/f2-graph-cache/` with SHA-256 manifests (catches same-size/same-mtime edits). Pass `--refresh` to force rescan.
+  - Cached under `_runs/f2-graph-cache/` with SHA-256 manifests (catches same-size/same-mtime edits). Pass `--refresh` to force rescan.
 - **Live loop budgets (`auto --live`):** Defaults: `16` fact probes, `5` repairs, `12` dialogue replans, `10` min elapsed. Repeated state + dialogue menu stops as `no-progress-live-dialogue-cycle`. Writes `run-result.json` and `report.json`. Change start state or route before resuming. Never relaunch an unchanged frontier.
 - **Live conversation switching (`auto --live`):** May pick a statically verified neutral empty-handler option to close the first menu, then open a unique visible goal-producing actor without choosing an option, replanning from the live menu. Never picks empty handlers with bad, unknown, or effectful branches.
 - **Provenance (`--findings`):** Logs static ambiguities, missing `.msg` files, and live divergences to `<FINDINGS.md>` with `- source:` provenance (folder, git commit/tag, profile, graph hash).
@@ -518,7 +542,7 @@ node tools/dialog.ts <graph.json> <script-name> --mod <mod-folder>
 - **Compatibility sweep:** `node tools/run-fork-probes.ts` (excludes shooting range).
 - **Weapon shooting range:** `node tools/test-weapons.ts [--no-build]` (takes several minutes, vanilla profile + CE fork, primary and supported secondary modes, 5-turn kill limit per mode).
 - **Parity ledger:** `docs/SFALL_SYNC.md` in the engine fork. One test per item in `parity-tests/gl_test_s1_NN_*.ssl`. `sfall_testing/` guards regressions.
-- **Run parity:** `node tools/parity.ts --label ce [--engine EXE]` runs `sfall_testing/` and `parity-tests/` in one CE start (~10s for 60 scripts), dismisses popups, scores `DONE` lines, writes `parity/<label>.json`. Stages fixtures in run copy. Never launches sfall.
+- **Run parity:** `node tools/parity.ts --label ce [--engine EXE]` runs `parity-tests/` and any additional suite configured with `--dir` in one CE start, dismisses popups, scores `DONE` lines, writes `parity/<label>.json`. Stages fixtures in run copy. Never launches sfall.
 - **Parity caching and flags:** Keyed by source hash + exe size (second run skips unchanged). `--force` reruns, `--only a,b` filters, `--from-session FOLDER` scores offline, `--compare ce ce-aligned` diffs builds. Crashes/hangs bisect automatically and log culprits to `parity/known-quitters.json`.
 - **Parity labels:** `ce` and `ce-aligned` are historical CE fork builds (`parity/RESULTS.md`). Pin via `engineExe` in `<run folder>/f2-defaults.json` or `--engine`.
 
@@ -544,7 +568,7 @@ node tools/probe-combat-matrix.ts --session matrix --reuse --weapons 11 --accura
 
 - `node tools/probe-messages.ts`: Tests broken/oddly encoded `.msg` files (writes and removes synthetic files). Check the screenshot (monitor output strips non-ASCII bytes).
 - **Scripted probes:** `probe-scripts.ts`, `probe-facts.ts`, `probe-events.ts`, `probe-hooks.ts`, `probe-critters.ts`, `probe-combat.ts`, and `probe-data-*.ts` (backs up and restores data files).
-- **Authoring:** Build new probes on `tools/probe-lib.ts`. Global hook-return scripts must sort after the mod's own (`glzz...`). Write results to `../jookoi-fallout2-modder/findings/`.
+- **Authoring:** Build new probes on `tools/probe-lib.ts`. Global hook-return scripts must sort after the mod's own (`glzz...`). Write results to `_runs/findings/`.
 
 ---
 
@@ -568,7 +592,7 @@ await ctx.step('prepare isolated encounter', async ({ fixture }) => {
 ```
 
 - **Failure classification:** Failed steps classify source as `test utility`, `runner/transport`, `game setup`, `mod script`, `Fallout engine`, or `unknown` (never guesses). Engine crashes are marked critical (prominent in digest, red in viewer).
-- **Expected script errors (negative tests):** Declare via `expectedErrors` on `createContext`, `ctx.declareExpectedErrors([...])`, `expectErrors` on `ctx.step`, or a `{"expected-errors": [{ script, proc, pattern, reason }]}` note. Matching errors skip `noScriptErrors`/digest red flags and render as `EXPECTED ERROR` in `f2-viewer.py`.
+- **Expected script errors (negative tests):** Declare via `expectedErrors` on `createContext`, `ctx.declareExpectedErrors([...])`, `expectErrors` on `ctx.step`, or a `{"expected-errors": [{ script, proc, pattern, reason }]}` note. Matching errors skip `noScriptErrors`/digest red flags and render as `EXPECTED ERROR` in the viewer. Add `matchUnattributed: true` only for a specific engine log line without script/procedure fields; tagged script-error events still have to match the declared script/procedure.
 - **Inventory and input helpers:** `player.equip` and untargeted `player.useItem` use CE `inventory_equip`/`inventory_use` by PID (field-only, targeted use and throwing unsupported).
   - Explosives accept `useItem.seconds` (`10` to `180` in 10s steps).
   - `announce` still needs engine-side support. Keyboard verbs (`takeAll`, `openTown`, `switchHand`, `switchAttackMode`) need no new protocol.
@@ -579,7 +603,7 @@ await ctx.step('prepare isolated encounter', async ({ fixture }) => {
 
 ### Session records and timeouts
 
-- **Path:** `<gameDir>/f2-sessions/<time>/session.jsonl` (records `intent`, commands, output, engine debug log, jumps, exit code, hangs).
+- **Path:** `_runs/games/<id>/f2-sessions/<time>/session.jsonl` (records `intent`, commands, output, engine debug log, jumps, exit code, hangs).
 - **Crashes:** Leave `test-agent-crash.dmp` in the game folder.
 - **Timeouts:** On action or screen timeout, runner requests a screenshot, kills CE, logs action + reason + screenshot path, and ends the session. Never send commands after a timeout.
 
@@ -607,3 +631,5 @@ Plan and order: `_architecture/plans/2026-12-16-in-game-test-runner.md`.
   2. Planner: `map:` and `quest:` nodes, `use` and item goals, replanning on interruption.
   3. Faster dialog (engine switch to skip fades and head animation).
   4. Parity tests for remaining ledger items (tier 1 S1-02, 03, 05, 06, 07, 10 to 14, tier 2 S2-01 to S2-07).
+
+For declared Stimpak assistance, the runner uses a carried item below half HP on the field or during a player turn. In combat CE must allow the inventory action and charge its AP first. If inventory stays closed, healing is deferred. Both HP gain and item consumption are checked.

@@ -3,6 +3,7 @@
 // Jumps between maps, so it is an engine probe and not a playthrough.
 // Usage: node tools/probe-events.ts
 
+import { runRoot } from './runtime-paths.ts';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,7 +46,7 @@ const f2 = (...args: string[]) => {
   }
 };
 
-const build = path.join(gameDir, 'f2-sessions', 'probe-build');
+const build = path.join(runRoot(gameDir), 'f2-sessions', 'probe-build');
 fs.mkdirSync(build, { recursive: true });
 fs.mkdirSync(scriptDir, { recursive: true });
 const installed: string[] = [];

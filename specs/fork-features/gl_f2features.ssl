@@ -90,6 +90,7 @@ procedure run_checks begin
    call eq("kill counter changes back", get_kill_counter(0), before);
 
    // Traits: clear them, add, ignore a duplicate, ignore a third, reject invalid id.
+   // Intentional negative test: invalid ID must return -1 and emit a declared expected error.
    for (i := 0; i < 16; i++) begin
       remove_trait(i);
    end
@@ -231,6 +232,7 @@ procedure run_checks begin
    block_combat(0);
 
    // Hook registration: registering twice is one registration, proc 0 unregisters.
+   // Probe only: these calls mutate the player and must not remain installed in normal game folders.
    hook_calls := 0;
    register_hook_proc(44, counting_hook);      // HOOK_ADJUSTPOISON: runs during load, set_global_var does not
    register_hook_proc(44, counting_hook);

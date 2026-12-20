@@ -175,6 +175,9 @@ export class Player {
 
   async act(target: { reachable?: boolean; id?: number; pid?: number; who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
     let object = await this.find(target);
+    // Doors and other small fixtures are interacted with from an adjacent
+    // reachable tile. Walking onto the fixture can put the player between it
+    // and the pointer, making the subsequent pointer click select the player.
     if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
     if (object.steps > 1) {
       const before = await this.observe(1);
@@ -411,7 +414,20 @@ export class Player {
       count = await this.itemCount(itemPid);
       if (count < replenishTo) throw new StepFailed(`survivalAid could not replenish item ${itemPid}: ${count}/${replenishTo}`);
     }
-    await this.useItem(itemPid);
+    if (this.screen === 'combat-player-turn') {
+      // Let CE check and charge inventory AP, including any perk discount.
+      await this.send('key', ['i']);
+      if (String(this.screen) !== 'inventory') return undefined;
+      await this.send('key', ['esc']);
+      if (this.screen !== 'combat-player-turn') return undefined;
+    } else if (this.screen !== 'field') return undefined;
+    // The agent's inventory_use is for untargeted items. Apply a carried drug
+    // to the player through CE's normal use-on handler and verify both deltas.
+    await this.send('setup', [], { skipVaultSuit: 'yes', json: JSON.stringify({ script: [
+      'variable stim;',
+      `stim := obj_carrying_pid_obj(dude_obj, ${itemPid});`,
+      'if (stim != 0) then begin set_self(dude_obj); use_obj_on_obj(stim, dude_obj); end',
+    ] }) });
     const after = await this.observe();
     const [afterHp] = after.player.hp ?? [];
     const afterCount = await this.itemCount(itemPid);
@@ -516,13 +532,20 @@ export class Player {
     if (target) {
       const object = await this.find(target);
       if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
-      at = await this.reveal(object);
+      // Move close before opening the skilldex. A target that is behind the
+      // player cannot be clicked safely from its center point.
+      if (object.steps > 1) {
+        await this.walk(object.tile);
+        object = await this.find({ id: object.id, tile: object.tile, kind: object.kind });
+      }
     }
     await this.send('key', ['s']);
     if (this.screen !== 'skilldex') throw new StepFailed(`the skilldex did not open, screen is ${this.screen}`);
     // The engine's button key codes (501 + position), not points: the skilldex moves with the screen size.
     await this.send('key', [String(501 + Object.keys(SKILLDEX).indexOf(name))]);
     if (!at) return;
+    const current = await this.find({ id: target!.id ?? (await this.find(target!)).id, tile: target!.tile, kind: target!.kind });
+    at = await this.reveal(current);
     this.clearSaid();
     await this.send('click', [at[0], at[1]]);
   }
