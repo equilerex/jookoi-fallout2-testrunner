@@ -635,3 +635,14 @@ Plan and order: `_architecture/plans/2026-12-16-in-game-test-runner.md`.
   4. Parity tests for remaining ledger items (tier 1 S1-02, 03, 05, 06, 07, 10 to 14, tier 2 S2-01 to S2-07).
 
 For declared Stimpak assistance, the runner uses a carried item below half HP on the field or during a player turn. In combat CE must allow the inventory action and charge its AP first. If inventory stays closed, healing is deferred. Both HP gain and item consumption are checked.
+`.f2-runner.jsonl` (gitignored) records what the test tools do: game starts, start failures, test verdicts, manual mode, interrupts, stops. The viewer shows these as **RUNNER** rows. A runner whose game closed exits 30s later.
+
+## Side-by-side recording
+
+Render a single side-by-side MP4 (gameplay on the left, synced telemetry feed on the right) with `tools/render-side-by-side.py`. By default it writes `side-by-side.mp4`, deduplicates echoed monitor/log lines, collapses consecutive identical error bursts (`(xN)`), and deletes the raw gameplay-only clip after a successful render:
+
+```powershell
+python tools/render-side-by-side.py --session-dir <session-dir> [--video <clip.mp4>] [--start-iso <ISO-8601>] [--out <out.mp4>] [--keep-raw]
+```
+
+Session recording is available on main. Use node tools/f2.ts video on/off --session ID, then pass the clip to tools/render-side-by-side.py.

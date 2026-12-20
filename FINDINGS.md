@@ -85,10 +85,10 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 ## F005 Script Error: scripts\Animfrvr.int: op_reg_anim_animate_forever: obj is NULL
 
 - status: confirmed
-- sessions: 2026-12-16T23-19-53-974Z, 2026-12-16T23-27-08-465Z, 2026-12-16T23-27-44-169Z, 2026-12-16T23-27-57-888Z, 2026-12-16T23-28-31-282Z, 2026-12-16T23-34-06-004Z, 2026-12-16T23-34-54-758Z, 2026-12-16T23-35-43-876Z, 2026-12-17T02-02-42-204Z, 2026-12-17T02-03-03-201Z, 2026-12-17T02-04-52-282Z, 2026-12-17T02-05-16-742Z, 2026-12-17T02-06-03-417Z, 2026-12-17T02-07-18-724Z, 2026-12-17T05-15-28-576Z, 2026-12-17T05-19-21-160Z, 2026-12-17T07-19-25-098Z, 2026-12-18T22-11-27-171Z
+- sessions: 2026-12-16T23-19-53-974Z, 2026-12-16T23-27-08-465Z, 2026-12-16T23-27-44-169Z, 2026-12-16T23-27-57-888Z, 2026-12-16T23-28-31-282Z, 2026-12-16T23-34-06-004Z, 2026-12-16T23-34-54-758Z, 2026-12-16T23-35-43-876Z, 2026-12-17T02-02-42-204Z, 2026-12-17T02-03-03-201Z, 2026-12-17T02-04-52-282Z, 2026-12-17T02-05-16-742Z, 2026-12-17T02-06-03-417Z, 2026-12-17T02-07-18-724Z, 2026-12-17T05-15-28-576Z, 2026-12-17T05-19-21-160Z, 2026-12-17T07-19-25-098Z, 2026-12-18T22-11-27-171Z, 2026-12-20T18-36-38-758Z
 - first: 2026-12-16
-- last: 2026-12-18
-- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- last: 2026-12-20
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising; mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
 - map: start
 - steps:
   - jump to CEDbase.map
@@ -858,11 +858,11 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 
 ## F067 op_reg_anim_animate_forever: obj is NULL [scripts\Animfrvr.int.map_enter_p_proc+0x18 (bytecode 0x8e0, opcode 33062)]
 
-- status: seen
-- sessions: 2026-12-18T22-11-27-171Z
+- status: confirmed
+- sessions: 2026-12-18T22-11-27-171Z, 2026-12-20T18-36-38-758Z
 - first: 2026-12-18
-- last: 2026-12-18
-- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- last: 2026-12-20
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising; mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
 - map: start
 - steps:
   - jump to CEDbase.map
@@ -913,11 +913,11 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 
 ## F072 op_reg_anim_animate_forever: obj is NULL [scripts\Animfrvr.int.map_update_p_proc+0x2a (bytecode 0x932, opcode 33062)]
 
-- status: seen
-- sessions: 2026-12-18T22-11-27-171Z
+- status: confirmed
+- sessions: 2026-12-18T22-11-27-171Z, 2026-12-20T18-36-38-758Z
 - first: 2026-12-18
-- last: 2026-12-18
-- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising
+- last: 2026-12-20
+- source: manual | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\manual | profile:mutants-rising; mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
 - map: start
 - steps:
   - jump to CEDbase.map
@@ -958,3 +958,142 @@ Status: `seen` (one session) -> `confirmed` (another session hit it too) -> `fix
 - source: Fallout 2 | path:C:\Program Files (x86)\Steam\steamapps\common\Fallout 2 | profile:vanilla
 - map: Temple Entrance
 - steps:
+## F076 runner timeout: never reached field, screen is main-menu (screenshot f2-timeouts/timeout-1797791597839.png)
+
+- status: seen
+- sessions: 2026-12-20T18-33-01-352Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: real-unified-demo | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\real-unified-demo | profile:mutants-rising
+- map: start
+- steps:
+
+## F077 runner timeout: never reached field, screen is main-menu (screenshot f2-timeouts/timeout-1797791618518.png)
+
+- status: seen
+- sessions: 2026-12-20T18-33-22-241Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: real-unified-demo | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\real-unified-demo | profile:mutants-rising
+- map: start
+- steps:
+
+## F078 runner timeout: never reached field, screen is main-menu (screenshot f2-timeouts/timeout-1797791655408.png)
+
+- status: seen
+- sessions: 2026-12-20T18-33-59-011Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: real-unified-demo | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\real-unified-demo
+- map: start
+- steps:
+
+## F079 runner timeout: never reached field, screen is main-menu (screenshot f2-timeouts/timeout-1797791685782.png)
+
+- status: seen
+- sessions: 2026-12-20T18-34-29-328Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-real-all | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-real-all | profile:mutants-rising
+- map: start
+- steps:
+
+## F080 runner timeout: never reached field, screen is main-menu (screenshot f2-timeouts/timeout-1797791761249.png)
+
+- status: seen
+- sessions: 2026-12-20T18-35-44-849Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: start
+- steps:
+
+## F081 Error connecting object to script!
+
+- status: seen
+- sessions: 2026-12-20T18-36-38-758Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: Casino Upper Floor
+- steps:
+  - jump to WENdownt.map tile 11089
+
+## F082 Script Error: scripts\ziSlots.int: op_add_timer_event: pobj is NULL!
+
+- status: seen
+- sessions: 2026-12-20T18-36-38-758Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: Casino Upper Floor
+- steps:
+  - jump to WENdownt.map tile 11089
+
+## F083 Script Error: scripts\ziSlots.int: op_add_timer_event: pobj is NULL! [scripts\ziSlots.int.map_enter_p_proc+0x2b4 (bytecode 0x1de4, opcode 33008)]
+
+- status: seen
+- sessions: 2026-12-20T18-36-38-758Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: Casino Upper Floor
+- steps:
+  - jump to WENdownt.map tile 11089
+
+## F084 Script Error: scripts\wendc44.int: op_set_critter_stat: follows
+
+- status: seen
+- sessions: 2026-12-20T18-36-38-758Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: Casino Upper Floor
+- steps:
+  - jump to WENdownt.map tile 11089
+
+## F085 op_set_critter_stat: follows [scripts\wendc44.int.map_enter_p_proc+0xdc (bytecode 0xf9a, opcode 32971)]
+
+- status: seen
+- sessions: 2026-12-20T18-36-38-758Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: Casino Upper Floor
+- steps:
+  - jump to WENdownt.map tile 11089
+
+## F086 op_set_critter_stat: follows [scripts\wendc44.int.map_enter_p_proc+0xee (bytecode 0xfac, opcode 32971)]
+
+- status: seen
+- sessions: 2026-12-20T18-36-38-758Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: Casino Upper Floor
+- steps:
+  - jump to WENdownt.map tile 11089
+
+## F087 Error: can't find message: List: 1760, Num: 2320!
+
+- status: seen
+- sessions: 2026-12-20T18-36-38-758Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: Downtown
+- steps:
+  - jump to WENdownt.map tile 11089
+  - click (pointer) critter Brother Aznik at tile 10689
+
+## F088 KHANSI14_2320=Error
+
+- status: seen
+- sessions: 2026-12-20T18-36-38-758Z
+- first: 2026-12-20
+- last: 2026-12-20
+- source: mr-unified-100 | path:D:\repos\Babylon-5\fallout-mods\_runs\f2-instances\forked-mutantsrising-runtime\mr-unified-100 | profile:mutants-rising
+- map: Downtown
+- steps:
+  - jump to WENdownt.map tile 11089
+  - click (pointer) critter Brother Aznik at tile 10689

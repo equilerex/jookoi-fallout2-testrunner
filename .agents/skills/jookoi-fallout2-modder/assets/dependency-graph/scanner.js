@@ -407,6 +407,16 @@
     return { nodes, edges, node, edge, finding };
   }
 
+  function resolveMessageString(value, list, id, text) {
+    const lookup = new RegExp("message_str\\(\\s*" + list + "\\s*,\\s*" + id + "\\s*\\)", "gi");
+    if (typeof value === "string") return value.replace(lookup, JSON.stringify(text));
+    if (Array.isArray(value)) return value.map((item) => resolveMessageString(item, list, id, text));
+    if (value && typeof value === "object") {
+      for (const key of Object.keys(value)) value[key] = resolveMessageString(value[key], list, id, text);
+    }
+    return value;
+  }
+
   function engineProblem(row, engine) {
     const value = row[engine];
     if (value === "no") return ["error", "is not available on " + engine];
@@ -705,6 +715,9 @@
         if (entry.ids) entry.node.lines = [...entry.ids];
         messageFiles.set(key, entry);
       }
+      if (entry.ids?.has(ref.id) && ref.target.props.procedures) {
+        ref.target.props.procedures = resolveMessageString(ref.target.props.procedures, ref.list, ref.id, entry.ids.get(ref.id));
+      }
       graph.edge(ref.target, "uses message file", entry.node, Object.assign({ message_list_id: ref.list, message_id: ref.id, text: entry.ids ? entry.ids.get(ref.id) : undefined }, ref.where));
       if (entry.unreadable) {
         graph.finding(ref.target, "not-checked", "msg-file-unreadable", key + " could not be read (id " + ref.id + ")", ref.where);
@@ -719,6 +732,12 @@
         graph.finding(missing, "error", "msg-id-missing", "id " + ref.id + " is not in " + key);
         const own = ref.target.id.slice(7), other = base.toLowerCase() !== own && base.toLowerCase() !== "generic";
         graph.finding(ref.target, "error", "msg-id-missing", "id " + ref.id + " is not in " + key + (other ? ". That is another script's file: check the script number in the source" : ""), ref.where);
+      } else {
+        const text = entry.ids.get(ref.id);
+        const line = graph.node("message-id", key + "#" + ref.id, base + " #" + ref.id, { message_file: key, message_id: ref.id, present: true });
+        line.lines = [[ref.id, text]];
+        graph.edge(entry.node, "has ID", line, { message_id: ref.id });
+        graph.edge(ref.target, "references", line, Object.assign({ message_list_id: ref.list, message_id: ref.id, text }, ref.where));
       }
     }
 
@@ -761,7 +780,7 @@
     return { graph_schema_version: 2, builder_version: "2026-12-20.2", project: options.project || "project", engine, language: options.language || "english", include_base: Boolean(options.includeBase), base_script_sweep: { candidates: baseSweep.candidates, route_kept: baseSweep.kept, route_omitted: baseSweep.omitted, conservative: baseSweep.conservative }, route_script_ids: baseSweep.routeScriptIds, source_manifest: sourceManifest, coverage, unused_variables: story.unused, unscanned_scripts: unscanned, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
   }
 
-  const api = { scanProject, parseApiIndex, parseInt2, sweepBaseScripts, isExcludedResourcePath };
+  const api = { scanProject, parseApiIndex, parseInt2, sweepBaseScripts, isExcludedResourcePath, resolveMessageString };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.F2Scan = api;
 })(typeof globalThis === "object" ? globalThis : this);

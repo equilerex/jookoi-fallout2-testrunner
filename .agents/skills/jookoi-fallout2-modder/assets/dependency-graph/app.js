@@ -19,15 +19,14 @@ const make = (tag, className, text) => {
 
 const KINDS = {
   script: "#5b8fd6", header: "#8d7bd6", api: "#3fbfa6", hook: "#d67bc4",
-  "message-file": "#7fa86a", "message-id": "#ff6677", "message-list": "#c08a5a",
+  "message-file": "#7fa86a", "message-id": "#e8d35a", "message-list": "#c08a5a",
   variable: "#e8d35a", quest: "#ff9d3c", town: "#f4f4f4", map: "#b08968",
 };
 const BASE_SIZE = { "message-file": 2.5, quest: 6, town: 8, map: 5, variable: 4 };
 const VIEWS = {
   all: { kinds: null, relations: [] },
-  story: { kinds: ["script", "variable", "quest", "town", "map"], relations: ["uses message file", "registers hook"] },
-  /* dialog lines stay in the Flow text and in Everything, not on this canvas */
-  text: { kinds: ["script", "message-file"], relations: ["reads", "sets"] },
+  story: { kinds: ["script", "variable", "quest", "town", "map", "message-file", "message-id"], relations: ["registers hook"] },
+  text: { kinds: ["script", "message-file", "message-id"], relations: ["reads", "sets"] },
   code: { kinds: ["script", "api", "hook", "header"], relations: [] },
   quest: { kinds: ["script", "variable", "quest"], relations: [] },
   route: { kinds: ["script", "variable", "quest", "message-file", "message-list", "message-id", "town"], relations: [] },
@@ -783,8 +782,17 @@ const PROCEDURE_PARTS = [["replies", "Says"], ["options", "Offers"], ["effects",
 function showProcedures(box, node, procedures) {
   /* message ids → text, from the message files this script uses */
   const texts = new Map();
-  for (const link of links.get(node.id)) if (link.from === node.id && link.relation === "uses message file") for (const [id, text] of nodes.get(link.to).lines || []) if (!texts.has(id)) texts.set(id, text);
-  const said = (id, expression) => (id === null || id === undefined ? "(" + (expression || "computed") + ")" : texts.has(id) ? "“" + texts.get(id) + "”" : "line " + id + " (text not found)");
+  for (const link of links.get(node.id)) if (link.from === node.id && link.relation === "uses message file") {
+    for (const [id, text] of nodes.get(link.to).lines || []) if (!texts.has("*:" + id)) texts.set("*:" + id, text);
+    for (const evidence of link.evidence || []) if (Number.isInteger(evidence.message_id) && typeof evidence.text === "string") {
+      texts.set((evidence.message_list_id ?? "*") + ":" + evidence.message_id, evidence.text);
+    }
+  }
+  const said = (id, expression, list) => {
+    if (id === null || id === undefined) return "(" + (expression || "computed") + ")";
+    const text = texts.get((list ?? "*") + ":" + id) ?? texts.get("*:" + id);
+    return text === undefined ? "line " + id + " (text not found)" : "“" + text + "”";
+  };
 
   const names = Object.keys(procedures).sort((a, b) => {
     const weight = (n) => (procedures[n].replies || procedures[n].options ? 0 : procedures[n].effects ? 1 : 2);
@@ -825,9 +833,9 @@ function showProcedures(box, node, procedures) {
     const item = make("div", "proc-row " + kind);
     const when = entry.when ? entry.when.join(" and ") : "";
     let main = "";
-    if (kind === "replies") main = said(entry.msg, entry.msg_expression);
+    if (kind === "replies") main = said(entry.msg, entry.msg_expression, entry.messageListId);
     else if (kind === "options") {
-      main = said(entry.msg, entry.msg_expression);
+      main = said(entry.msg, entry.msg_expression, entry.messageListId);
       const tags = [];
       if (entry.iq !== undefined && entry.iq !== null) tags.push(iqLabel(entry.iq));
       if (entry.reaction) tags.push(entry.reaction);
@@ -990,6 +998,22 @@ function showDetails(query) {
     }, 30);
   }
   if (node.kind === "script") showDialog(box, node);
+  if (node.kind === "message-id") {
+    const uses = links.get(node.id).filter((link) => link.relation === "references").flatMap((link) => {
+      const script = nodes.get(link.from);
+      return (link.evidence || []).map((evidence) => {
+        const procedure = script?.props?.procedures?.[evidence.procedure];
+        const option = [...(procedure?.replies || []), ...(procedure?.options || [])].find((entry) => entry.offset === evidence.offset);
+        return { script, procedure: evidence.procedure, target: option?.to };
+      });
+    });
+    section(box, "Dialogue functions", uses, ({ script, procedure, target }) => {
+      const row = make("div", "link");
+      if (script) row.append(nodeButton(script.id, "script"));
+      row.append(make("span", "dim", (procedure || "unknown procedure") + "()" + (target ? " → " + target + "()" : "")));
+      return row;
+    }, true);
+  }
   if (node.kind === "variable") showVariableUse(box, node);
   if (node.kind === "quest") for (const link of links.get(node.id)) if (link.relation === "tracked by") showVariableUse(box, nodes.get(link.to));
   if (node.lines) section(box, "Lines", query ? [...node.lines].sort((a, b) => b[1].toLowerCase().includes(query) - a[1].toLowerCase().includes(query)) : node.lines, ([id, text]) => textLine(id, text, "", query), true);
@@ -1031,12 +1055,12 @@ function search() {
   if (query.length >= 3) for (const node of data.nodes) if (node.lines) for (const [id, text] of node.lines) if (text.toLowerCase().includes(query)) lines.push({ node, id, text });
   if (lines.length) box.append(make("h3", "", "In dialog text (" + lines.length + ")"));
   box.append(...lines.slice(0, 30).map(({ node, id, text }) => {
-    const users = links.get(node.id).filter((l) => l.relation === "uses message file");
+    const users = links.get(node.id).filter((l) => l.relation === "uses message file" || l.relation === "references");
     const button = make("button", "link");
     const from = Math.max(0, text.toLowerCase().indexOf(query) - 25);
     button.append(make("span", "grow", (from ? "…" : "") + text.slice(from)), make("span", "dim", node.label.split("/").pop() + " " + id));
     button.title = text;
-    button.onclick = () => reveal(users.length === 1 ? users[0].from : node.id);
+    button.onclick = () => reveal(users.length === 1 ? (users[0].from === node.id ? users[0].to : users[0].from) : node.id);
     return pick(button, () => showDetails(query));
   }));
   if (!hits.length && !lines.length) box.append(make("p", "dim", "No match"));
