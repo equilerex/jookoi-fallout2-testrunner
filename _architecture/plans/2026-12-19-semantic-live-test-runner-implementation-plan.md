@@ -2,7 +2,9 @@
 
 Date: 2026-12-19. Status: Phases 1–3 accepted and archived; Phase 4 is partial and paused; Phase 5 is queued.
 
-Current focus: build one substantial continuous Temple route spec from New Game through the required areas/challenges and actual exit into Arroyo. Do not divide Temple acceptance into door-only or room-only specs; the Foyer door is an internal milestone. The campaign map is planning-only; no Temple or campaign executable spec exists yet. The Foyer door diagnostic is excluded from the quest picker, and its old 5/5 result is invalid as final evidence: delayed combat resumed and killed the player. Keep Phase 4 partial; gameplay uses declared Stimpak aid only, with no AP or state cheats. The full-campaign option must include the Temple and later produce compatible milestone saves for section runs. Quest planner and Runner usage links are available from the widget and route map.
+Active detour: [portable setup and repository-local runs](../../USAGE.md). Demo work paused.
+
+Current focus: stabilize the runner loop needed for a usable demo: launch the widget before engine readiness, keep controls bound to the selected profile/session, and return to the main menu in-process before New Game. Then create one substantial continuous Temple route spec from New Game through the required areas/challenges and actual exit into Arroyo. Do not divide Temple acceptance into door-only or room-only specs; the Foyer door is an internal milestone. No Temple or campaign executable spec exists yet. The old Foyer 5/5 result is invalid: delayed combat resumed and killed the player. Keep Phase 4 partial; gameplay uses declared Stimpak aid only, with no AP or state cheats. The full-campaign option must include the Temple and later produce compatible milestone saves for section runs.
 
 Completed documentation detour: [one-off validation](../../AGENTS.md#choose-the-test) now distinguishes direct probes, tiny isolated specs and campaign runs, with profile checks before live actions.
 

@@ -20,7 +20,7 @@ Use the earned opening as a reusable checkpoint for focused follow-up specs. Ful
 
 - Objective: create one substantial continuous Temple route: New Game through the required areas/challenges and actual exit to Arroyo. Door/room actions are internal milestones, not standalone Temple acceptance chunks.
 - Phase: Phase 4 earned route; current Foyer door case is a diagnostic only, not a campaign section.
-- Next: derive the full required Temple path from the vanilla graph and route references, then encode it as one continuous section spec with actual area/goal transitions and declared survival aid. Keep the widget picker limited to validated/runnable specs.
+- Next: finish and verify session reset/profile binding, then derive the full required Temple path from the vanilla graph and route references. Encode one substantial continuous New Game-to-Arroyo spec with actual area/goal transitions and declared survival aid; expose any shorter demo only with an explicit partial label.
 - Stop: one spec covers the required Temple route through the real exit into Arroyo, preserves AP, reports Stimpak aid and stops on a true stall/death. Only run after its gates and destination evidence are reviewable.
 - Runtime: none until the Temple spec is reviewable. Then one bounded vanilla run from New Game; check post-action HP for delayed trap damage.
 

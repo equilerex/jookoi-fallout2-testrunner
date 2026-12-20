@@ -263,7 +263,7 @@ async function serve(request: Request) {
 
   // What this run is, so records can be told apart later.
   const label = request.options.label ?? process.env.F2_RUN_LABEL ?? activeSessionId ?? 'unlabelled';
-  record({ run: { label, session: activeSessionId ?? 'default', profile: process.env.F2_PROFILE } });
+  record({ run: { label, session: activeSessionId ?? 'default', profile: process.env.F2_PROFILE, gameDir, engineExe: gameExe } });
 
   let agent: net.Socket | undefined;
   let game: ChildProcess | undefined;
@@ -705,6 +705,11 @@ async function serve(request: Request) {
       case 'reach':
         await reach(String(values[0]), Number(values[1] ?? 8));
         return { screen };
+      case 'return-to-menu':
+        send({ cmd: 'return_to_menu' });
+        await reply('return_to_menu');
+        await reach('main-menu', 60);
+        return { screen };
       case 'note':
         record(JSON.parse(options.json ?? '{}'));
         return { noted: true };
@@ -855,6 +860,7 @@ async function serve(request: Request) {
         token,
         status,
         gameDir,
+        engineExe: gameExe,
         record: recordFile,
         ...extra,
       }),
@@ -1020,6 +1026,7 @@ async function start(argv: string[], quiet = false) {
   runnerLog('starting game', argv.slice(1).join(' '));
   const child = spawn(process.execPath, [import.meta.filename, 'serve', ...argv.slice(1)], { detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();
+  launchViewer();
   for (let attempt = 0; attempt < 1200; attempt++) {
     await sleep(100);
     const session = readSession();
@@ -1030,7 +1037,6 @@ async function start(argv: string[], quiet = false) {
       console.log(`session record: ${session.record}`);
       if (!quiet) print(session.start);
       console.log(`live panel: http://127.0.0.1:${session.port}/panel?token=${session.token}`);
-      launchViewer();
       return;
     }
     if (session?.status === 'failed') throw new Error(session.error);
@@ -1220,6 +1226,31 @@ async function must(pending: Promise<Answer>) {
   return answer;
 }
 
+async function startNewGameInSession(specFile: string, character = 0) {
+  const before = await statusSnapshot();
+  if (before.screen !== 'main-menu') {
+    await must(command('return-to-menu'));
+  }
+  await must(command('key', ['n']));
+  await must(command('reach', ['charscreen', 20]));
+  if (!Number.isInteger(character) || character < 0 || character > 30) throw new Error('start.character must be a premade character index from 0 to 30');
+  for (let index = 0; index < character; index++) await must(command('key', ['right']));
+  await must(command('key', ['t']));
+  const deadline = Date.now() + 5 * 60 * 1000;
+  while (Date.now() < deadline) {
+    const status = await statusSnapshot();
+    if (status.screen === 'field') {
+      await must(command('note', [], { json: JSON.stringify({ runStart: { spec: specFile, mode: 'new-game-in-existing-process', character } }) }));
+      return;
+    }
+    if (status.screen === 'movie') {
+      await must(command('key', ['esc']));
+    }
+    await sleep(250);
+  }
+  throw new Error('new game did not reach the field within five minutes; the existing process was left open');
+}
+
 async function runSpecFile(request: Request) {
   const file = request.arguments[0];
   if (!file) throw new Error('run needs a spec file');
@@ -1237,11 +1268,9 @@ async function runSpecFile(request: Request) {
   };
   if (sessionIsRunning) wrongMod();
   if (startFreshGame) {
-    await command('stop');
-    for (let attempt = 0; attempt < 100 && isRunning(session!.pid); attempt++) await sleep(50);
-    if (isRunning(session!.pid)) throw new Error(`the previous session (pid ${session!.pid}) did not stop; refusing to reuse its game state`);
+    await startNewGameInSession(path.basename(file), spec.start.character ?? 0);
   }
-  const startedHere = !sessionIsRunning || startFreshGame;
+  const startedHere = !sessionIsRunning;
   if (startedHere) {
     const mod = spec.profile && !request.options.profile && !request.options['game-dir'] ? ['--profile', spec.profile] : [];
     const options = ['map', 'tile', 'elevation', 'character', 'checkpoint'] as const;
