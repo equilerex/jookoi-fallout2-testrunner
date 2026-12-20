@@ -21,6 +21,29 @@
   const Story = typeof module === "object" ? require("./story.js") : root.F2Story;
   const themeOf = typeof module === "object" ? require("./themes.js") : root.F2Theme;
 
+  function sweepBaseScripts(graph, { includeAll = false, canClassify = false } = {}) {
+    const baseScripts = [...graph.nodes.values()].filter((node) => node.kind === "script" && node.props.base_archive);
+    if (includeAll || !baseScripts.length || !canClassify) return {
+      candidates: baseScripts.length,
+      kept: baseScripts.length,
+      omitted: 0,
+      conservative: !includeAll && baseScripts.length > 0 && !canClassify,
+      routeScriptIds: baseScripts.map((node) => node.id),
+    };
+
+    const unused = new Set(["no use found", "not in scripts.lst"]);
+    const routeScripts = baseScripts.filter((node) => !unused.has(node.props.attachment));
+    return {
+      candidates: baseScripts.length,
+      kept: routeScripts.length,
+      omitted: baseScripts.length - routeScripts.length,
+      conservative: false,
+      routeScriptIds: routeScripts.map((node) => node.id),
+    };
+  }
+
+  const isExcludedResourcePath = (filePath) => /(?:^|\/)(?:savegame|f2-sessions|f2-checkpoints|f2-timeouts)(?:\/|$)/i.test(String(filePath).replace(/\\/g, "/"));
+
   /* ---------- API index ---------- */
 
   function parseApiIndex(tsv) {
@@ -143,10 +166,10 @@
   /* What each procedure says, offers, calls and changes, and under which conditions.
    * Conditions are read back from the compiled `if` jumps, so no source is needed. */
   const DIALOG_OPS = {
-    gsay_reply: ["replies", { msg: 1 }],
-    gsay_message: ["replies", { msg: 1 }],
-    gsay_option: ["options", { msg: 1, to: 2, reaction: 3 }],
-    giq_option: ["options", { iq: 0, msg: 2, to: 3, reaction: 4 }],
+    gsay_reply: ["replies", { list: 0, msg: 1 }],
+    gsay_message: ["replies", { list: 0, msg: 1 }],
+    gsay_option: ["options", { list: 0, msg: 1, to: 2, reaction: 3 }],
+    giq_option: ["options", { iq: 0, list: 1, msg: 2, to: 3, reaction: 4 }],
   };
   const REACTIONS = { 49: "good", 50: "neutral", 51: "bad" };
   /* Calls that change what the player can do next. */
@@ -158,7 +181,8 @@
     const { procs, procNames, code, strings } = script;
     const text = (value) => (value ? (value.text.length > TEXT_LIMIT ? value.text.slice(0, TEXT_LIMIT) + "…" : value.text) : "?");
     const number = (value) => (value && value.int !== undefined ? value.int : null);
-    const out = {};
+    // Keep declared empty handlers in the graph: empty procedures can be valid dialogue exits.
+    const out = Object.fromEntries([...new Set(procNames.filter(Boolean))].map((name) => [name, {}]));
     let next = 0, stack = [], guards = [], joins = [], current = null;
     const when = () => (guards.length ? guards.map((guard) => text(guard.condition)) : undefined);
     const add = (list, entry) => {
@@ -195,7 +219,7 @@
       guards = guards.filter((guard) => guard.until > offset);
 
       if (op === OP_INT) stack.push({ text: String(operand), int: operand });
-      else if (op === OP_STRING) stack.push({ text: JSON.stringify(strings.get(operand) || "") });
+      else if (op === OP_STRING) stack.push({ text: JSON.stringify(strings.get(operand) || ""), str: strings.get(operand) || "" });
       else if (op === OP_FLOAT || op === OP_DYNSTRING) stack.push({ text: op === OP_FLOAT ? "float" : "string" });
       else if (op === 0x802f || op === 0x8030) {
         const condition = pop(), target = number(pop());
@@ -249,11 +273,16 @@
         const name = row.name, dialog = DIALOG_OPS[name];
         if (dialog) {
           const [list, at] = dialog;
-          const entry = { msg: number(args[at.msg]) };
+          const messageListId = number(args[at.list]);
+          const msg = number(args[at.msg]);
+          const entry = { messageListId, msg, offset };
           if (entry.msg === null) entry.msg_expression = text(args[at.msg]);
+          entry.messageStatus = args[at.msg]?.str !== undefined ? "direct-string" : messageListId !== null && msg !== null ? "resolved" : "unresolved";
           if (at.to !== undefined) {
             const to = number(args[at.to]);
             entry.to = to === null ? null : procNames[to] ?? null;
+            entry.toProcedureIndex = to;
+            entry.handlerStatus = to === null ? "unresolved" : to === 0 ? "non-dispatchable" : entry.to ? "resolved" : "unresolved";
             entry.reaction = REACTIONS[number(args[at.reaction])] ?? null;
             if (at.iq !== undefined) entry.iq = number(args[at.iq]);
           }
@@ -369,7 +398,7 @@
       let found = edges.get(id);
       if (!found) edges.set(id, (found = { from: from.id, to: to.id, relation, count: 0, evidence: [] }));
       found.count++;
-      if (evidence && (evidence.message_id !== undefined || found.evidence.length < EVIDENCE_LIMIT)) found.evidence.push(evidence);
+      if (evidence && (evidence.message_id !== undefined || evidence.spatial || found.evidence.length < EVIDENCE_LIMIT)) found.evidence.push(evidence);
     }
     function finding(target, severity, check, message, where) {
       if (RANK[severity] > RANK[target.status]) target.status = severity;
@@ -492,6 +521,7 @@
       }
     });
     const procedures = traceProcedures(script, index);
+    target.props.procedureTable = script.procNames.map((name, procedureIndex) => ({ procedureIndex, name: name || null }));
     if (Object.keys(procedures).length) target.props.procedures = procedures;
     if (untraced.size) {
       const total = [...untraced.values()].reduce((a, b) => a + b, 0);
@@ -522,6 +552,8 @@
 
   async function scanProject(files, options) {
     const engine = options.engine || "ce";
+    const includeAllBaseScripts = Boolean(options.includeBase);
+    files = files.filter((file) => !isExcludedResourcePath(file.path));
     const index = options.index || parseApiIndex(options.apiTsv);
     const progress = options.progress || (async () => {});
     const graph = createGraph();
@@ -578,12 +610,23 @@
     const listBytes = listFile ? await readOrReport(listFile) : null;
     const scriptLines = listBytes ? latin1.decode(listBytes).split("\n") : [];
     const scriptList = listBytes ? scriptLines.map((line) => stem(line.split(/[;#]/)[0].trim())) : null;
+    const scriptListIndices = new Map();
+    if (scriptList) scriptList.forEach((name, index) => {
+      const key = name.toLowerCase();
+      if (!key) return;
+      (scriptListIndices.get(key) || scriptListIndices.set(key, []).get(key)).push(index + 1);
+    });
+    const scriptListProps = (name) => {
+      if (!scriptList) return { listed: undefined };
+      const indices = scriptListIndices.get(name.toLowerCase()) || [];
+      return { listed: indices.length > 0, scriptListIndices: indices, ...(indices.length === 1 ? { scriptListIndex: indices[0] } : {}) };
+    };
 
     /* two files of one name in the same layer: only one is scanned, and the engine may use the other */
     const sameName = new Map();
     for (const resource of resources) {
       const kind = extension(resource.key);
-      if ((kind !== "int" && kind !== "ssl") || (resource.base && !options.includeBase)) continue;
+      if (kind !== "int" && kind !== "ssl") continue;
       const id = resource.rank + "|" + stem(resource.key) + "." + kind;
       (sameName.get(id) || sameName.set(id, []).get(id)).push(resource.path);
     }
@@ -592,7 +635,6 @@
     /* one script per name: the highest layer wins */
     const compiled = new Map(), sources = new Map(), headers = [];
     for (const resource of resources) {
-      if (resource.base && !options.includeBase) continue;
       const kind = extension(resource.key), name = stem(resource.key);
       if (kind === "int" && !compiled.has(name)) compiled.set(name, resource);
       else if (kind === "ssl" && !sources.has(name)) sources.set(name, resource);
@@ -603,7 +645,7 @@
     let done = 0, failed = 0;
     for (const [name, resource] of compiled) {
       if (done++ % 100 === 0) await progress("Scanning compiled scripts " + done + " / " + compiled.size);
-      const target = graph.node("script", name, stem(resource.path), { file: resource.path, listed: scriptList ? scriptList.some((n) => n.toLowerCase() === name) : undefined });
+      const target = graph.node("script", name, stem(resource.path), { file: resource.path, base_archive: Boolean(resource.base), ...scriptListProps(name) });
       scripts.set(name, target);
       if (sources.has(name)) target.props.source_file = sources.get(name).path;
       try {
@@ -618,7 +660,7 @@
       const isHeader = extension(resource.key) === "h";
       if (!isHeader && compiled.has(name)) continue;
       const fileName = resource.path.split("/").pop();
-      const target = isHeader ? graph.node("header", fileName, fileName, { file: resource.path }) : graph.node("script", name, stem(resource.path), { file: resource.path, source_only: true });
+      const target = isHeader ? graph.node("header", fileName, fileName, { file: resource.path }) : graph.node("script", name, stem(resource.path), { file: resource.path, source_only: true, base_archive: Boolean(resource.base), ...scriptListProps(name) });
       if (!isHeader && sourceOnly++ % 100 === 0) await progress("Scanning sources " + sourceOnly);
       const bytes = await readOrReport(resource);
       if (bytes) scanSource(latin1.decode(bytes), { graph, index, engine, target });
@@ -663,7 +705,7 @@
         if (entry.ids) entry.node.lines = [...entry.ids];
         messageFiles.set(key, entry);
       }
-      graph.edge(ref.target, "uses message file", entry.node, Object.assign({ message_id: ref.id, text: entry.ids ? entry.ids.get(ref.id) : undefined }, ref.where));
+      graph.edge(ref.target, "uses message file", entry.node, Object.assign({ message_list_id: ref.list, message_id: ref.id, text: entry.ids ? entry.ids.get(ref.id) : undefined }, ref.where));
       if (entry.unreadable) {
         graph.finding(ref.target, "not-checked", "msg-file-unreadable", key + " could not be read (id " + ref.id + ")", ref.where);
       } else if (!entry.ids) {
@@ -685,6 +727,17 @@
     const story = await Story.addStory({ engine, graph, winners, scripts, scriptLines, varRefs, runtime, progress, problems, language: options.language || "english" });
     nameNumbers([...graph.nodes.values()]);
 
+    const hasBaseMaps = [...winners.values()].some((resource) => resource.base && resource.key.startsWith("maps/") && resource.key.endsWith(".map"));
+    const hasBasePrototypes = [...winners.values()].some((resource) => resource.base && resource.key.startsWith("proto/") && resource.key.endsWith(".pro"));
+    const baseSweep = sweepBaseScripts(graph, { includeAll: includeAllBaseScripts, canClassify: Boolean(scriptList?.length && hasBaseMaps && hasBasePrototypes) });
+    const baseSweepNote = includeAllBaseScripts
+      ? `kept all ${baseSweep.candidates} base archive scripts for the full graph and route view`
+      : baseSweep.conservative
+        ? `full graph retains all ${baseSweep.candidates}; Route conservatively keeps all candidates because base scripts.lst, map and prototype placement data was not available`
+        : baseSweep.candidates
+          ? `full graph retains all ${baseSweep.candidates}; Route uses ${baseSweep.kept} referenced, placed or global base scripts and omits ${baseSweep.omitted} with no detected use`
+          : "no base archive scripts were found in the selected folder";
+
     coverage.push(
       { domain: "quests and variables", status: story.quests ? "checked" : "none found", detail: story.quests + " quests, " + story.variables + " named variables" },
       { domain: "maps", status: story.maps ? "scripts only" : "none found", detail: story.maps + " maps, " + story.brokenMaps + " unreadable. Object placement is not checked" },
@@ -694,15 +747,21 @@
       { domain: "prototypes", status: story.protos ? "checked" : "none found", detail: story.protos + " read" },
       { domain: "scripts assigned at run time", status: runtime.computed ? "partial" : "checked", detail: runtime.ids.size + " scripts assigned by literal id, " + runtime.computed + " calls with a computed id" },
       { domain: "world map encounters", status: story.encounters ? "scripts only" : "none found", detail: story.encounters + " scripts named in worldmap.txt" },
+      { domain: "base script sweep", status: includeAllBaseScripts ? "all" : baseSweep.conservative ? "conservative" : baseSweep.candidates ? "referenced" : "none found", detail: baseSweepNote },
       { domain: "map and local variables", status: "not checked", detail: "not scanned" }
     );
     if (unloaded.length) coverage.push({ domain: "mods", status: "skipped", detail: "not listed in mods_order.txt: " + unloaded.join(", ") });
     if (clashes.length) coverage.push({ domain: "duplicate script names", status: "partial", detail: clashes.length + " names have several files in one layer, one of each was scanned. " + clashes.slice(0, 3).map((paths) => paths.join(" and ")).join("; ") });
     for (const problem of problems) coverage.push({ domain: "file", status: "unreadable", detail: problem });
-    return { project: options.project || "project", engine, include_base: Boolean(options.includeBase), coverage, unused_variables: story.unused, unscanned_scripts: unscanned, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
+    const sourceManifest = [];
+    for (const file of files) {
+      sourceManifest.push({ source: file.source || "project", path: file.path, size: file.size, modified: file.modified, ...(file.sha256 ? { sha256: await file.sha256() } : {}) });
+    }
+    sourceManifest.sort((a, b) => a.source.localeCompare(b.source) || a.path.localeCompare(b.path));
+    return { graph_schema_version: 2, builder_version: "2026-12-20.2", project: options.project || "project", engine, language: options.language || "english", include_base: Boolean(options.includeBase), base_script_sweep: { candidates: baseSweep.candidates, route_kept: baseSweep.kept, route_omitted: baseSweep.omitted, conservative: baseSweep.conservative }, route_script_ids: baseSweep.routeScriptIds, source_manifest: sourceManifest, coverage, unused_variables: story.unused, unscanned_scripts: unscanned, nodes: [...graph.nodes.values()], edges: [...graph.edges.values()] };
   }
 
-  const api = { scanProject, parseApiIndex, parseInt2 };
+  const api = { scanProject, parseApiIndex, parseInt2, sweepBaseScripts, isExcludedResourcePath };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.F2Scan = api;
 })(typeof globalThis === "object" ? globalThis : this);

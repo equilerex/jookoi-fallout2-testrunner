@@ -23,17 +23,17 @@ The scripts look for paths in this order:
 3. A local `f2_local.json`.
 4. Supported auto-detection locations.
 
-Choose a local config file with `--config FILE`, or set `F2_CONFIG`. Without either, the scripts search `scripts/f2_local.json`, `f2_local.json` in the current directory, and `~/.config/jookoi-fallout2-modder/f2_local.json`. A relative path in the JSON file is resolved from the config file's directory.
+Choose a local config file with `--config FILE`, or set `F2_CONFIG`. Without either, the scripts search the runner workspace `f2.local.json` (the optional `modder` object overrides compiler, headers and gameDir defaults using the keys below), `f2_local.json` in the current directory, and `~/.config/jookoi-fallout2-modder/f2_local.json`. A relative path in the JSON file is resolved from the config file's directory.
 
 Example `f2_local.json`:
 
 ```json
 {
-  "compiler": "C:/tools/sslc/compile.exe",
-  "decompiler": "C:/tools/int2ssl/int2ssl.exe",
-  "headers": "C:/tools/sfall/scripting/headers",
-  "game_dir": "C:/Games/Fallout 2",
-  "mod_dir": "C:/Games/Fallout 2/mods/example"
+  "compiler": "<tools-dir>/sslc/compile.exe",
+  "decompiler": "<tools-dir>/int2ssl/int2ssl.exe",
+  "headers": "<tools-dir>/sfall/scripting/headers",
+  "game_dir": "<game-dir>",
+  "mod_dir": "<game-dir>/mods/example"
 }
 ```
 
@@ -226,4 +226,5 @@ Plain HTML and JavaScript. No Python, server or network. Not the same scan as `v
 - Each script shows its attachment: map, prototype, run-time call, global, not in scripts.lst, or no use found. Unused global variables are listed too. Faults in the last two kinds of script are hidden by default, in the page and in issue exports (`--include-unused` keeps them).
 - Errors are static findings. Whether the game reaches the code is not checked. A script marked "on no map" may be unused.
 - Not scanned: world map encounters, map and local variables. `.ssl` without `.int` is matched by name only.
+- Load the matching schema 2 route mapping after opening the graph. Everything retains variable evidence and group members. Story hides meters. Select a quest and switch to Quest for its tracked cell, readers, writers and direct links. Dialog Flow shows quest changes on each choice and summarizes shared writes. Hover for values and conditions or switch to List for every effect.
 - Sources are in `assets/dependency-graph/`. After editing, rebuild the viewer (the command with no arguments) and run the repo's `skill-build/tools/check_graph_page.js`.

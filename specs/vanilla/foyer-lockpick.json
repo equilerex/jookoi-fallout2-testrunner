@@ -1,0 +1,13 @@
+{
+  "name": "Isolated Foyer lockpick and door use",
+  "profile": "vanilla",
+  "isolated": true,
+  "start": { "map": "arcaves.map", "tile": 11508, "elevation": 0, "character": 2 },
+  "leveling": "ignore",
+  "interruptions": { "sturdy": false, "maxStepResumes": 2, "fightLimits": { "maxTurns": 40 } },
+  "steps": [
+    { "do": "walk", "kind": "door", "script": 26, "expect": { "mapIndex": 3, "elevation": 0 } },
+    { "do": "skill", "skill": "lockpick", "kind": "door", "script": 26, "attempts": 4, "expect": { "locked": false } },
+    { "do": "use", "kind": "door", "script": 26, "beforeOpen": false, "expect": { "open": true } }
+  ]
+}

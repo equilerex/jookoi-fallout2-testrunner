@@ -1,6 +1,7 @@
 // Pass check for y32h: one fight with the shipped hook scripts, one with the recompiled ones.
 // Usage: node tools/probe-y32h.ts <folder with gl_ammopa.int and gl_weapon_reload.int>
 
+import { runRoot } from './runtime-paths.ts';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,9 +10,9 @@ import { f2, install, report, run, start, stop } from './probe-lib.ts';
 const fixed = process.argv[2];
 if (!fixed) throw new Error('give the folder with the recompiled scripts');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const gameDir = path.resolve(root, process.env.F2_GAME_DIR ?? '../_runs/spike');
+const gameDir = path.resolve(root, process.env.F2_GAME_DIR ?? '_runs/spike');
 const modScripts = path.join(gameDir, 'mods/mr/scripts');
-const backup = path.join(gameDir, 'f2-sessions/probe-build/y32h-backup');
+const backup = path.join(runRoot(gameDir), 'f2-sessions/probe-build/y32h-backup');
 const names = ['gl_ammopa.int', 'gl_weapon_reload.int'];
 
 const fighterScript = `

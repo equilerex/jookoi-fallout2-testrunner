@@ -4,18 +4,31 @@ export type ExpectedErrorRule = {
   proc?: string;
   pattern: string;
   reason?: string;
+  /** Match an unattributed engine log line by its specific pattern. */
+  matchUnattributed?: boolean;
 };
+
+export function recoverReceived(row: RecordRow): RecordRow | undefined {
+  if (row.received && typeof row.received === 'object') return row.received;
+  if (typeof row.unreadable !== 'string') return undefined;
+  try {
+    const message = JSON.parse(row.unreadable.trim());
+    return message && typeof message === 'object' && typeof message.type === 'string' ? message : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function matchExpectedError(row: RecordRow, rules: ExpectedErrorRule[]): ExpectedErrorRule | undefined {
   if (!rules.length) return undefined;
-  const message = row.received ?? row;
+  const message = recoverReceived(row) ?? row;
   if (!message || typeof message !== 'object') return undefined;
   const script = String(message.script ?? '').toLowerCase();
   const proc = String(message.proc ?? '').toLowerCase();
   const text = String(message.message ?? message.text ?? '');
   return rules.find((rule) => {
-    if (rule.script && !script.includes(rule.script.toLowerCase())) return false;
-    if (rule.proc && !proc.includes(rule.proc.toLowerCase())) return false;
+    if (rule.script && (script ? !script.includes(rule.script.toLowerCase()) : !rule.matchUnattributed)) return false;
+    if (rule.proc && (proc ? !proc.includes(rule.proc.toLowerCase()) : !rule.matchUnattributed)) return false;
     try {
       return new RegExp(rule.pattern, 'i').test(text);
     } catch {
@@ -49,8 +62,9 @@ export class Expectations {
   }
   noScriptErrors(expected: ExpectedErrorRule[] = []) {
     const found = this.rows().filter((row) => {
-      const isErr = (row.received?.type === 'event' && ['script_error', 'script_error_summary'].includes(row.received.name))
-        || (row.received?.type === 'issue' && /script error|error during execution/i.test(String(row.received.text ?? '')));
+      const message = recoverReceived(row);
+      const isErr = (message?.type === 'event' && ['script_error', 'script_error_summary'].includes(message.name))
+        || (['issue', 'log'].includes(String(message?.type ?? '')) && /script error|error during execution/i.test(String(message.text ?? '')));
       return isErr && !matchExpectedError(row, expected);
     });
     if (found.length) throw new Error(`script errors recorded: ${JSON.stringify(found)}`);
@@ -59,7 +73,7 @@ export class Expectations {
     const rows = this.rows();
     for (const rule of rules) {
       const matched = rows.some((row) => {
-        const message = row.received ?? row;
+        const message = recoverReceived(row) ?? row;
         const isErr = (message?.type === 'event' && ['script_error', 'script_error_summary'].includes(message.name))
           || message?.type === 'issue'
           || message?.type === 'log';

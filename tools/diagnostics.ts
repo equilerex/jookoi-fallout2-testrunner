@@ -1,4 +1,4 @@
-import { matchExpectedError, type ExpectedErrorRule } from './expect.ts';
+import { matchExpectedError, recoverReceived, type ExpectedErrorRule } from './expect.ts';
 
 export type FailureOrigin = 'test-utility' | 'test-runner' | 'game-setup' | 'mod-script' | 'fallout-engine' | 'unknown';
 export type FailureSeverity = 'info' | 'warning' | 'error' | 'critical';
@@ -7,7 +7,7 @@ export type FailureDiagnosis = { origin: FailureOrigin; severity: FailureSeverit
 /** Attribute only causes supported by the exception or recorded engine telemetry. */
 export function diagnoseFailure(error: unknown, rows: Record<string, any>[] = [], expectedErrors: ExpectedErrorRule[] = []): FailureDiagnosis {
   const message = String((error as Error)?.message ?? error);
-  const received = rows.map((row) => row.received ?? row).filter(Boolean);
+  const received = rows.flatMap((row) => [recoverReceived(row), row]).filter(Boolean);
   const crash = received.find((row) => row.type === 'crash');
   if (crash) return { origin: 'fallout-engine', severity: 'critical', reason: `engine reported crash${crash.code ? ` (${crash.code})` : ''}` };
   if (received.some((row) => /Something went wrong with a ranged attack sequence!/i.test(String(row.text ?? '')))) {

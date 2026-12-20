@@ -8,7 +8,25 @@ const root = path.resolve(import.meta.dirname, '..');
 const skipDirs = new Set(['.agents', 'f2-sessions', 'f2-checkpoints', 'f2-timeouts']);
 
 export function instancePath(source: string, sessionId: string) {
-  return path.join(path.resolve(root, '..', '_runs', 'f2-instances'), path.basename(source), sessionId);
+  if (!/^[\w.-]+$/.test(sessionId) || /^\.+$/.test(sessionId)) throw new Error('invalid instance session ID');
+  return path.join(path.resolve(root, '_runs', 'f2-instances'), path.basename(source), sessionId);
+}
+
+/** Use the source game folder unless a separate copy was explicitly requested. */
+export function resolveSessionGameDir(
+  source: string,
+  sessionId: string | undefined,
+  busy: boolean,
+  makeInstance: boolean,
+) {
+  if (makeInstance) {
+    if (!sessionId) throw new Error('starting an instance requires --session <id>');
+    return ensureInstance(source, sessionId);
+  }
+  if (busy) {
+    throw new Error(`game folder is already in use (${path.resolve(source)}). Stop that session, or explicitly start a second copy with --session <id> --instance yes.`);
+  }
+  return path.resolve(source);
 }
 
 function copyTree(from: string, to: string) {
@@ -41,7 +59,9 @@ export function ensureInstance(source: string, sessionId: string) {
     }
     return dest;
   }
-  if (fs.existsSync(dest)) fs.rmSync(dest, { recursive: true, force: true });
+  if (fs.existsSync(dest)) {
+    throw new Error(`instance folder already exists without a valid marker (${dest}); inspect or move it before choosing this session id`);
+  }
   fs.mkdirSync(dest, { recursive: true });
 
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {

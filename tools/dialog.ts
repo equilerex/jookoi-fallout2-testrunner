@@ -2,12 +2,15 @@
 // Usage: node tools/dialog.ts <graph.json> <script> [--mod <mod folder>]
 // graph.json: build-dependency-graph.js <mod folder> --export graph.json
 
+import './profile.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const [graphFile, script, ...rest] = process.argv.slice(2);
 if (!graphFile || !script) throw new Error('usage: node tools/dialog.ts <graph.json> <script> [--mod <folder>]');
-const mod = path.resolve(rest[0] === '--mod' ? rest[1] : path.join(import.meta.dirname, '../../fo2-mutantsrising'));
+const dir = rest[0] === '--mod' ? rest[1] : process.env.F2_GAME_DIR;
+if (!dir) throw new Error('Supply --mod <folder> or select a game with F2_PROFILE');
+const mod = path.resolve(dir);
 
 const graph = JSON.parse(fs.readFileSync(graphFile, 'utf8'));
 const node = graph.nodes.find((candidate: any) => candidate.id === `script:${script.toLowerCase()}`);

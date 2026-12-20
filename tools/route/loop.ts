@@ -61,6 +61,8 @@ export interface LiveLoopOptions {
   goalId?: string;
   maxRepairs?: number;
   maxProbes?: number;
+  maxLiveReplans?: number;
+  maxElapsedMs?: number;
   skipReplay?: boolean;
 }
 
@@ -92,6 +94,116 @@ function scriptIndexForAction(index: WorkspaceIndex, action?: ActionRecord): num
   return index.owners[action.targetSelector]?.scriptListIndex;
 }
 
+function safeNeutralExitForMenu(
+  index: WorkspaceIndex,
+  menu: Awaited<ReturnType<NonNullable<CeSession['listActions']>>> | undefined,
+): { ownerId: string; scriptListIndex?: number; option: NonNullable<typeof menu>['dialogOptions'][number] } | undefined {
+  if (!menu || menu.screen !== 'dialog' || !menu.scriptName) return undefined;
+  const liveScript = normalizedScriptName(menu.scriptName);
+  const owner = Object.values(index.owners).find((candidate) =>
+    candidate.kind === 'script' && normalizedScriptName(candidate.label) === liveScript,
+  );
+  if (!owner?.safeNeutralExitOptions?.length) return undefined;
+  for (const option of menu.dialogOptions ?? []) {
+    const matches = owner.safeNeutralExitOptions.filter((safe) =>
+      safe.handler === option.procedureName
+      && safe.messageListId === option.messageListId
+      && safe.messageId === option.messageId,
+    );
+    if (matches.length === 1) return { ownerId: owner.id, scriptListIndex: owner.scriptListIndex, option };
+  }
+  return undefined;
+}
+
+function progressiveThresholdRequest(
+  request: RouteRequest | undefined,
+  state: Record<string, number | string | boolean>,
+): RouteRequest | undefined {
+  const goal = request?.goal;
+  if (!goal || typeof goal !== 'object') return undefined;
+  const threshold = 'gte' in goal
+    ? Number(goal.gte[1])
+    : 'gt' in goal ? Number(goal.gt[1]) + 1 : Number.NaN;
+  const factKey = 'gte' in goal ? goal.gte[0] : 'gt' in goal ? goal.gt[0] : undefined;
+  const current = factKey ? state[factKey] : undefined;
+  const nextThreshold = threshold - 1;
+  if (!factKey || !Number.isFinite(threshold) || typeof current !== 'number' || current >= nextThreshold) return undefined;
+  return {
+    ...(request ?? { version: ROUTE_SCHEMA_VERSION }),
+    goal: { gte: [factKey, nextThreshold] },
+  };
+}
+
+function goalProducerOwners(index: WorkspaceIndex, factKeys: string[]): Set<string> {
+  const owners = new Set<string>();
+  for (const action of index.actions) {
+    if (!action.outcomes.some((outcome) => outcome.changes.some((change) => factKeys.includes(change.factKey)))) continue;
+    for (const dependency of action.dependencies) {
+      if (index.owners[dependency]?.kind === 'script') owners.add(dependency);
+    }
+  }
+  return owners;
+}
+
+function visibleGoalProducerTarget(
+  index: WorkspaceIndex,
+  factKeys: string[],
+  menu: Awaited<ReturnType<NonNullable<CeSession['listActions']>>>,
+): { action: ActionRecord; target: NonNullable<typeof menu.targets>[number] } | undefined {
+  if (menu.screen !== 'field') return undefined;
+  const producerOwners = goalProducerOwners(index, factKeys);
+  const matches = index.actions.flatMap((action) => {
+    if (action.verb !== 'talk') return [];
+    const ownerId = action.dependencies.find((id) => producerOwners.has(id));
+    if (!ownerId) return [];
+    const scriptIndex = scriptIndexForAction(index, action);
+    const targets = menu.targets.filter((target) => scriptIndex !== undefined && target.sid === scriptIndex);
+    return targets.map((target) => ({ action, target }));
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function normalizedScriptName(value: string): string {
+  return value.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '').toLowerCase() ?? '';
+}
+
+export function indexForLiveDialogueMenu(index: WorkspaceIndex, menu: Awaited<ReturnType<NonNullable<CeSession['listActions']>>>): WorkspaceIndex {
+  if (menu.screen !== 'dialog' || !menu.scriptName) return index;
+  const liveHandlers = new Set((menu.dialogOptions ?? []).map((option) => option.procedureName).filter((name): name is string => Boolean(name)));
+  const liveScript = normalizedScriptName(menu.scriptName);
+  const actions = index.actions.map((action) => {
+    const sourceId = action.dependencies.find((id) => index.owners[id]?.kind === 'script');
+    const owner = sourceId ? index.owners[sourceId] : undefined;
+    if (!owner || normalizedScriptName(owner.label) !== liveScript) return { ...action, outcomes: [] };
+    return {
+      ...action,
+      outcomes: action.outcomes.flatMap((outcome) => {
+        const choices = outcome.dialogueChoices ?? [];
+        const liveChoiceIndex = choices.findIndex((choice) => Boolean(choice.handler && liveHandlers.has(choice.handler)));
+        if (liveChoiceIndex < 0) return [];
+        const downstreamChoices = choices.slice(liveChoiceIndex + 1);
+        const hasSegmentGuards = downstreamChoices.every((choice) => choice.guard !== undefined)
+          && outcome.postChoiceGuard !== undefined;
+        const downstreamGuards = hasSegmentGuards
+          ? [...downstreamChoices.map((choice) => choice.guard!), outcome.postChoiceGuard!]
+          : [outcome.guard];
+        // The menu itself proves that execution reached this handler. Earlier path
+        // guards describe how the prior conversation reached it. Drop only that
+        // prefix; preserve guards on remaining choices and the terminal effect.
+        // Each remaining choice is also rebound against a fresh menu at dispatch.
+        return [{
+          ...outcome,
+          guard: downstreamGuards.length === 1
+            ? downstreamGuards[0]
+            : { kind: 'all', items: downstreamGuards } as PredicateExpr,
+          dialogueChoices: choices.slice(liveChoiceIndex),
+        }];
+      }),
+    };
+  }).filter((action) => action.outcomes.length > 0);
+  return { ...index, actions };
+}
+
 function stateKeyForTriple(state: Record<string, number | string | boolean>, keys: string[]): string {
   return keys.sort().map((k) => `${k}=${k in state ? JSON.stringify(state[k]) : '?'}`).join('|');
 }
@@ -104,6 +216,8 @@ export async function runLiveLoop(
   const startMs = Date.now();
   const maxRepairs = options.maxRepairs ?? 5;
   const maxProbes = options.maxProbes ?? 16;
+  const maxLiveReplans = options.maxLiveReplans ?? 12;
+  const maxElapsedMs = options.maxElapsedMs ?? 10 * 60 * 1000;
 
   const capabilities = await ce.hello();
 
@@ -138,17 +252,35 @@ export async function runLiveLoop(
   let proofSeq = 0;
   let stopReason = 'in-progress';
   let verifiedOnce = false;
+  let liveReplans = 0;
+  const seenLiveMenuStates = new Set<string>();
+
+  // A live request's start facts are constraints to verify, not observations. Reconcile
+  // them with CE before search so stale setup values cannot license the wrong branch.
+  for (const factKey of Object.keys(options.request?.start?.state ?? {})) {
+    const read = await ce.readFact(factKey);
+    probes.push({ factKey, status: read.status, value: read.value, revision: read.revision, detail: read.detail });
+    if (read.status === 'ok' && read.value !== undefined) liveState[factKey] = read.value;
+    else delete liveState[factKey];
+  }
 
   // Build a working copy of index with banned outcomes filtered out when replanning.
-  const workingIndex = (): WorkspaceIndex => ({
-    ...index,
-    actions: index.actions.map((a) => ({
+  const workingIndex = (menu?: Awaited<ReturnType<NonNullable<CeSession['listActions']>>>): WorkspaceIndex => {
+    const base = menu?.screen === 'dialog' ? indexForLiveDialogueMenu(index, menu) : index;
+    return {
+    ...base,
+    actions: base.actions.map((a) => ({
       ...a,
       outcomes: a.outcomes.filter((o) => !bannedOutcomes.has(`${a.id}::${o.id}`)),
     })),
-  });
+  };
+  };
 
   while (repairs <= maxRepairs) {
+    if (Date.now() - startMs >= maxElapsedMs) {
+      stopReason = 'elapsed-time-budget-exhausted';
+      break;
+    }
     // Check if goal is already satisfied in live observed state.
     if (evaluatePredicate(goalPredicate, (k) => liveState[k]) === 'true') {
       verifiedOnce = true;
@@ -168,14 +300,173 @@ export async function runLiveLoop(
       limits: options.request?.limits,
     };
 
-    const searchRes = searchRoutes(workingIndex(), {
+    const liveMenu = ce.listActions ? await ce.listActions(200) : undefined;
+    const visibleProducer = liveMenu ? visibleGoalProducerTarget(index, goalFactKeys, liveMenu) : undefined;
+    if (visibleProducer && ce.listActions) {
+      const ownerId = visibleProducer.action.dependencies.find((id) => index.owners[id]?.kind === 'script')!;
+      const signature = JSON.stringify({ state: liveState, producer: ownerId, target: visibleProducer.target.id });
+      if (seenLiveMenuStates.has(signature)) {
+        stopReason = 'no-progress-live-dialogue-cycle';
+        return {
+          version: ROUTE_SCHEMA_VERSION, status: 'failed', goalId, goalPredicate, capabilities,
+          probes, proofs, divergences, repairs, replayProofs: [],
+          stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+        };
+      }
+      if (++liveReplans > maxLiveReplans) {
+        stopReason = 'live-replan-budget-exhausted';
+        return {
+          version: ROUTE_SCHEMA_VERSION, status: 'budget-exhausted', goalId, goalPredicate, capabilities,
+          probes, proofs, divergences, repairs, replayProofs: [],
+          stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+        };
+      }
+      seenLiveMenuStates.add(signature);
+      const step: PlannedActionStep = {
+        actionId: `act:${ownerId}:open-goal-dialogue`,
+        outcomeId: `out:${ownerId}:open-goal-dialogue:${visibleProducer.target.id}`,
+        verb: 'talk',
+        targetSelector: `script-index:${visibleProducer.target.sid}`,
+        trigger: 'talk_p_proc',
+        expectedChanges: [],
+        assumedGuards: [],
+        cost: 1,
+        evidenceIds: [index.owners[ownerId]?.evidenceId].filter((id): id is string => Boolean(id)),
+      };
+      const preState = { ...liveState };
+      const execRes = await ce.executeAction({
+        actionId: step.actionId,
+        outcomeId: step.outcomeId,
+        verb: step.verb,
+        targetSelector: step.targetSelector,
+        scriptListIndex: visibleProducer.target.sid,
+        expectedFactKeys: goalFactKeys,
+      });
+      const proof = verifyExecutionProof(`proof:${++proofSeq}`, 'explore', proofs.length, step, preState, execRes);
+      proofs.push(proof);
+      for (const [key, read] of Object.entries(execRes.postTransitionReads)) {
+        if (read.status === 'ok' && read.value !== undefined) liveState[key] = read.value;
+      }
+      const afterTalk = await ce.listActions(200);
+      if (!proof.verified || afterTalk.screen !== 'dialog') {
+        stopReason = proof.divergence?.kind ?? 'goal-producer-dialogue-not-opened';
+        if (proof.divergence) divergences.push(proof.divergence);
+        return {
+          version: ROUTE_SCHEMA_VERSION, status: proof.verified ? 'blocked' : 'failed', goalId, goalPredicate, capabilities,
+          probes, proofs, divergences, repairs, replayProofs: [],
+          stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+        };
+      }
+      verifiedSteps.push({ step, scriptListIndex: visibleProducer.target.sid });
+      continue;
+    }
+    let searchRes = searchRoutes(workingIndex(liveMenu), {
       request: searchReq,
       goalId: options.request?.goal ? undefined : goalId,
       topK: 3,
     });
-    totalExpansions += searchRes.stats.expansions;
+    const primaryExpansions = searchRes.stats.expansions;
+    let extraExpansions = 0;
+    if (searchRes.candidates.length === 0) {
+      const progressRequest = progressiveThresholdRequest(options.request, liveState);
+      if (progressRequest) {
+        const progressSearch = searchRoutes(workingIndex(liveMenu), {
+          request: { ...searchReq, goal: progressRequest.goal },
+          topK: 1,
+        });
+        extraExpansions = progressSearch.stats.expansions;
+        if (progressSearch.candidates.length > 0) searchRes = progressSearch;
+      }
+    }
+    if (searchRes.candidates.length === 0) {
+      const producerOwners = goalProducerOwners(index, goalFactKeys);
+      const liveIndex = workingIndex(liveMenu);
+      const focusedIndex = {
+        ...liveIndex,
+        actions: liveIndex.actions.filter((action) => action.dependencies.some((dependency) => producerOwners.has(dependency))),
+      };
+      if (focusedIndex.actions.length > 0 && focusedIndex.actions.length < liveIndex.actions.length) {
+        const focusedSearch = searchRoutes(focusedIndex, {
+          request: searchReq,
+          goalId: options.request?.goal ? undefined : goalId,
+          topK: 1,
+        });
+        extraExpansions += focusedSearch.stats.expansions;
+        if (focusedSearch.candidates.length > 0) searchRes = focusedSearch;
+      }
+    }
+    totalExpansions += primaryExpansions + extraExpansions;
 
     if (searchRes.candidates.length === 0) {
+      const safeExit = safeNeutralExitForMenu(index, liveMenu);
+      if (safeExit && ce.listActions) {
+        const exitKey = JSON.stringify({
+          state: liveState,
+          script: normalizedScriptName(liveMenu!.scriptName!),
+          handlers: (liveMenu!.dialogOptions ?? []).map((option) => option.procedureName ?? `#${option.id}`).sort(),
+        });
+        if (seenLiveMenuStates.has(exitKey)) {
+          stopReason = 'no-progress-live-dialogue-cycle';
+        } else if (++liveReplans > maxLiveReplans) {
+          stopReason = 'live-replan-budget-exhausted';
+        } else {
+          seenLiveMenuStates.add(exitKey);
+          const choice: DialogueChoiceMeta = {
+            sourceScriptId: safeExit.ownerId,
+            handler: safeExit.option.procedureName,
+            to: safeExit.option.procedureName,
+            msg: safeExit.option.messageId,
+            messageListId: safeExit.option.messageListId,
+            text: safeExit.option.text,
+            reaction: 'neutral',
+          };
+          const step: PlannedActionStep = {
+            actionId: `act:${safeExit.ownerId}:safe-neutral-exit`,
+            outcomeId: `out:${safeExit.ownerId}:safe-neutral-exit:${safeExit.option.messageId}`,
+            verb: 'talk',
+            targetSelector: safeExit.scriptListIndex === undefined ? safeExit.ownerId : `script-index:${safeExit.scriptListIndex}`,
+            trigger: 'dialogue-exit',
+            expectedChanges: [],
+            assumedGuards: [],
+            cost: 1,
+            evidenceIds: [index.owners[safeExit.ownerId]?.evidenceId].filter((id): id is string => Boolean(id)),
+          };
+          const preState = { ...liveState };
+          const execRes = await ce.executeAction({
+            actionId: step.actionId,
+            outcomeId: step.outcomeId,
+            verb: step.verb,
+            targetSelector: step.targetSelector,
+            scriptListIndex: safeExit.scriptListIndex,
+            dialogueChoices: [choice],
+            expectedFactKeys: goalFactKeys,
+          });
+          const proof = verifyExecutionProof(`proof:${++proofSeq}`, 'explore', proofs.length, step, preState, execRes);
+          proofs.push(proof);
+          for (const [key, read] of Object.entries(execRes.postTransitionReads)) {
+            if (read.status === 'ok' && read.value !== undefined) liveState[key] = read.value;
+          }
+          if (!proof.verified) {
+            stopReason = proof.divergence?.kind ?? 'safe-exit-not-verified';
+            if (proof.divergence) divergences.push(proof.divergence);
+            return {
+              version: ROUTE_SCHEMA_VERSION, status: 'failed', goalId, goalPredicate, capabilities,
+              probes, proofs, divergences, repairs, replayProofs: [],
+              stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+            };
+          }
+          verifiedSteps.push({ step, scriptListIndex: safeExit.scriptListIndex, dialogueChoices: [choice] });
+          continue;
+        }
+        if (stopReason === 'no-progress-live-dialogue-cycle' || stopReason === 'live-replan-budget-exhausted') {
+          return {
+            version: ROUTE_SCHEMA_VERSION,
+            status: stopReason === 'live-replan-budget-exhausted' ? 'budget-exhausted' : 'failed',
+            goalId, goalPredicate, capabilities, probes, proofs, divergences, repairs, replayProofs: [],
+            stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+          };
+        }
+      }
       stopReason = searchRes.stopReason;
       return {
         version: ROUTE_SCHEMA_VERSION,
@@ -221,9 +512,13 @@ export async function runLiveLoop(
 
     // Execute candidate steps one by one, checking post-transition readback proofs.
     let diverged = false;
+    let replanForLiveMenu = false;
     for (let i = 0; i < candidate.steps.length; i++) {
       const step = candidate.steps[i];
-      const { action, outcome } = findActionOutcome(index, step.actionId, step.outcomeId);
+      // Resolve the executable metadata from the same menu-scoped index used to
+      // search. Looking it up in the unfiltered base index would reintroduce the
+      // stale prefix choices that live-menu rebasing just removed.
+      const { action, outcome } = findActionOutcome(workingIndex(liveMenu), step.actionId, step.outcomeId);
       const expectedKeys = [
         ...new Set([
           ...step.expectedChanges.filter((c) => c.op !== 'unknown').map((c) => c.factKey),
@@ -309,9 +604,43 @@ export async function runLiveLoop(
         stopReason = 'goal-verified';
         break;
       }
+
+      // A click can open a conditional live menu. Discard the remainder of a
+      // candidate built from a pre-dialogue snapshot and replan against its handlers.
+      if (!outcome?.dialogueChoices?.length && ce.listActions) {
+        const afterAction = await ce.listActions(200);
+        if (afterAction.screen === 'dialog' && afterAction.scriptName) {
+          liveReplans++;
+          const menuState = JSON.stringify({
+            state: liveState,
+            script: normalizedScriptName(afterAction.scriptName),
+            handlers: (afterAction.dialogOptions ?? []).map((option) => option.procedureName ?? `#${option.id}`).sort(),
+          });
+          if (seenLiveMenuStates.has(menuState)) {
+            stopReason = 'no-progress-live-dialogue-cycle';
+            return {
+              version: ROUTE_SCHEMA_VERSION, status: 'failed', goalId, goalPredicate, capabilities,
+              probes, proofs, divergences, repairs, replayProofs: [],
+              stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+            };
+          }
+          if (liveReplans > maxLiveReplans) {
+            stopReason = 'live-replan-budget-exhausted';
+            return {
+              version: ROUTE_SCHEMA_VERSION, status: 'budget-exhausted', goalId, goalPredicate, capabilities,
+              probes, proofs, divergences, repairs, replayProofs: [],
+              stats: { expansions: totalExpansions, elapsedMs: Date.now() - startMs }, stopReason,
+            };
+          }
+          seenLiveMenuStates.add(menuState);
+          replanForLiveMenu = true;
+          break;
+        }
+      }
     }
 
     if (verifiedOnce) break;
+    if (replanForLiveMenu) continue;
     if (!diverged) {
       // Steps finished without reaching goal despite no individual step divergence.
       repairs++;
@@ -325,7 +654,7 @@ export async function runLiveLoop(
   if (!verifiedOnce) {
     return {
       version: ROUTE_SCHEMA_VERSION,
-      status: repairs > maxRepairs ? 'budget-exhausted' : 'failed',
+      status: repairs > maxRepairs || stopReason === 'elapsed-time-budget-exhausted' ? 'budget-exhausted' : 'failed',
       goalId,
       goalPredicate,
       capabilities,

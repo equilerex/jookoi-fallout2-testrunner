@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "profile": "vanilla",
+  "execution": "configured original game folder with repository-bundled CE engine; no copied game folder for normal runs",
+  "status": "discovery",
+  "continuousStart": "new-game",
+  "runModes": [
+    { "id": "full-campaign", "entry": "new-game", "spec": null, "status": "planning" },
+    { "id": "campaign-section", "entry": "earned-checkpoint", "requiresCompatibleSaveAndStateContract": true, "status": "planning" }
+  ],
+  "endingGoal": "goal:terminal:encfite:map_exit_p_proc:endgame_slideshow",
+  "goalPolicy": "Graph-listed goals are candidates, not required campaign objectives, until a route gate or design source establishes necessity.",
+  "requiredGoals": [],
+  "candidateGoals": [
+    "goal:quest:1500-100-9",
+    "goal:quest:1500-110-183",
+    "goal:quest:1500-120-191",
+    "goal:quest:1501-200-100",
+    "goal:quest:1504-503-82",
+    "goal:quest:1511-1200-487",
+    "goal:quest:1500-130-480",
+    "goal:quest:1514-1500-532",
+    "goal:quest:1514-1501-533",
+    "goal:quest:1514-1502-534",
+    "goal:quest:1515-1602-512"
+  ],
+  "referenceFiles": [
+    "quest-catalog.md",
+    "blockage-map.md",
+    "graph-objective-index.md",
+    "main-quest-map.md",
+    "arroyo-opening.md"
+  ],
+  "sections": [
+    {
+      "id": "temple-of-trials",
+      "phase": 1,
+      "order": 1,
+      "status": "route-design-in-progress",
+      "entry": "fresh New Game; declared Stimpak survival aid only; no AP or state cheats",
+      "exit": "earned completion of the required Temple route, actual exit, and Arroyo arrival",
+      "scope": "one continuous substantial route spec across the required Temple areas; milestones are internal checkpoints, not separate tiny specs",
+      "milestones": ["entrance-and-foyer-encounter", "foyer-door-and-passage", "trapped-hallway", "passage-explosive-barrier", "Cameron-final-trial", "actual-exit-and-Arroyo-arrival"],
+      "spec": "arroyo-opening.json",
+      "continuousFrom": "new-game",
+      "validation": "pending"
+    },
+    {
+      "id": "arroyo-opening",
+      "phase": 1,
+      "order": 2,
+      "status": "route-design-in-progress",
+      "plan": "arroyo-opening.md",
+      "milestones": ["elder-vic-lead", "repair-well", "garden-turn-in", "return-smoke-alive", "mynoc-morlis-exchange", "bridge-to-world-map"],
+      "goalPolicy": "Extended coverage only. Require a live rescue (191 = 5), not the death report.",
+      "entry": "earned Arroyo arrival from Temple section",
+      "goals": [
+        "goal:quest:1500-100-9",
+        "goal:quest:1500-110-183",
+        "goal:quest:1500-120-191"
+      ],
+      "exit": "earned bridge exit to world map with Vic lead, flask and Klamath marker recorded",
+      "spec": "arroyo-opening.json",
+      "continuousFrom": "new-game",
+      "validation": "pending"
+    },
+    {
+      "id": "klamath-den-leads",
+      "phase": 1,
+      "order": 3,
+      "status": "design-hypothesis",
+      "entry": "earned departure from Arroyo",
+      "goals": ["goal:quest:1501-200-100"],
+      "exit": "graph-supported Vault City access or next major gate",
+      "spec": null
+    },
+    {
+      "id": "vault-city-gecko-geck",
+      "phase": 2,
+      "order": 4,
+      "status": "design-hypothesis",
+      "entry": "earned early-game state",
+      "goals": ["goal:quest:1504-503-82"],
+      "exit": "vehicle/readiness gates assessed; route to the GECK path identified",
+      "spec": null
+    },
+    {
+      "id": "new-reno-ncr-vault-15-vault-13-geck",
+      "phase": 3,
+      "order": 5,
+      "status": "design-hypothesis",
+      "entry": "earned mid-early campaign state",
+      "goals": ["goal:quest:1510-1100-169", "goal:quest:1511-1200-487", "goal:quest:1500-130-480"],
+      "exit": "GECK returned to Arroyo and resulting campaign state recorded",
+      "spec": null
+    },
+    {
+      "id": "san-francisco-navarro-access",
+      "phase": 4,
+      "order": 6,
+      "status": "design-hypothesis",
+      "entry": "GECK-return state and resulting world state",
+      "exit": "earned tanker/Enclave access state",
+      "spec": null
+    },
+    {
+      "id": "enclave-finale",
+      "phase": 5,
+      "order": 7,
+      "status": "design-hypothesis",
+      "entry": "earned Enclave access state",
+      "exit": "actual ending transition",
+      "spec": null
+    }
+  ],
+  "openGraphGaps": [
+    "The terminal exit producer is indexed and its adapter projection is verified from the gate state; the normal path to GVAR_ENCLAVE_FRANK_DEAD == 1 remains to be mapped.",
+    "Static Arroyo exits and optional objectives mapped. Verify physical traversal, dialogue availability and checkpoint compatibility live.",
+    "Klamath/Den, vehicle/readiness, GECK and endgame phase order comes from supplied design notes and requires graph/source validation.",
+    "San Francisco fuel, FOB, NavComp and faction quest goals are candidate gate components; their necessity and alternatives remain unverified."
+  ]
+}

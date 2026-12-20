@@ -8,6 +8,7 @@ import {
   type DialogueChoiceMeta,
   type OutcomeChange,
   type PlannedActionStep,
+  type ValueExpr,
 } from './schema.ts';
 
 export type DivergenceKind =
@@ -40,6 +41,7 @@ export interface ProofRecord {
   revisionAfter: number;
   preState: Record<string, number | string | boolean>;
   expectedChanges: OutcomeChange[];
+  confirmedDialogueHandlers?: string[];
   postTransitionValues: Record<string, number | string | boolean | undefined>;
   verified: boolean;
   divergence?: DivergenceRecord;
@@ -57,6 +59,33 @@ function findDuringActionGlobalWrite(events: CeEvent[], factKey: string): number
     }
   }
   return last;
+}
+
+function evaluateValue(expr: ValueExpr | undefined, state: Record<string, number | string | boolean>): number | string | boolean | undefined {
+  if (!expr) return undefined;
+  if (expr.kind === 'literal') return expr.value;
+  if (expr.kind === 'fact') return state[expr.key];
+  if (expr.kind === 'opaque') return undefined;
+  if (expr.kind === 'unary') {
+    const operand = evaluateValue(expr.operand, state);
+    if (typeof operand !== 'number') return undefined;
+    if (expr.op === 'neg') return -operand;
+    if (expr.op === 'floor') return Math.floor(operand);
+    return ~operand;
+  }
+  const left = evaluateValue(expr.left, state);
+  const right = evaluateValue(expr.right, state);
+  if (typeof left !== 'number' || typeof right !== 'number') return undefined;
+  switch (expr.op) {
+    case 'add': return left + right;
+    case 'sub': return left - right;
+    case 'mul': return left * right;
+    case 'div': return right === 0 ? undefined : Math.trunc(left / right);
+    case 'mod': return right === 0 ? undefined : left % right;
+    case 'bwand': return left & right;
+    case 'bwor': return left | right;
+    case 'bwxor': return left ^ right;
+  }
 }
 
 export function verifyExecutionProof(
@@ -100,13 +129,22 @@ export function verifyExecutionProof(
     for (const ch of step.expectedChanges) {
       if (ch.op === 'unknown') continue;
       let expectedVal: number | string | boolean | undefined;
-      if (ch.op === 'set') expectedVal = ch.value;
+      if (ch.op === 'set') expectedVal = ch.value ?? evaluateValue(ch.valueExpr, preState);
       else if (ch.op === 'trigger') expectedVal = true;
       else if (ch.op === 'delta' && typeof ch.delta === 'number') {
         const prev = preState[ch.factKey];
         if (typeof prev === 'number') expectedVal = prev + ch.delta;
       }
-      if (expectedVal === undefined) continue;
+      if (expectedVal === undefined) {
+        divergence = {
+          kind: 'unverified-read',
+          actionId: step.actionId,
+          outcomeId: step.outcomeId,
+          factKey: ch.factKey,
+          detail: `expected value for ${ch.factKey} could not be derived from its expression and live pre-state`,
+        };
+        break;
+      }
 
       const read = exec.postTransitionReads[ch.factKey];
       if (!read || read.status !== 'ok') {
@@ -151,6 +189,7 @@ export function verifyExecutionProof(
     revisionAfter: exec.revisionAfter,
     preState: { ...preState },
     expectedChanges: step.expectedChanges,
+    ...(exec.confirmedDialogueHandlers?.length ? { confirmedDialogueHandlers: exec.confirmedDialogueHandlers } : {}),
     postTransitionValues: postValues,
     verified: !divergence,
     ...(divergence ? { divergence } : {}),
@@ -228,9 +267,9 @@ export function exportReplaySpec(
 
   return {
     name,
-    checkpoints: true,
+    checkpoints: false,
     start: startCheckpoint ? { checkpoint: startCheckpoint } : {},
-    interruptions: { dialog: 'advance', combat: 'fight', sturdy: true, maxStepResumes: 3 },
+    interruptions: { combat: 'fight', sturdy: false, maxStepResumes: 3 },
     steps,
   };
 }

@@ -27,14 +27,38 @@ import {
   type ValueExpr,
   type WorkspaceIndex,
 } from './schema.ts';
+import { stopsSlice, type RouteMapping } from './mapping.ts';
 
 export interface SearchOptions {
   request?: RouteRequest;
   goalId?: string;
   topK?: number;
+  mapping?: RouteMapping;
+  onProgress?: (progress: SearchProgress) => void;
+}
+
+export interface SearchProgress {
+  stage: string;
+  processed?: number;
+  total?: number;
+  queueSize?: number;
+  outcomes?: number;
+  expansions?: number;
+  elapsedMs?: number;
 }
 
 type StateMap = Record<string, number | string | boolean>;
+
+class SearchBudgetError extends Error {
+  constructor(stage: string) {
+    super(`search budget exhausted during ${stage}`);
+    this.name = 'SearchBudgetError';
+  }
+}
+
+function checkSearchTime(deadline: number, stage: string): void {
+  if (Date.now() >= deadline) throw new SearchBudgetError(stage);
+}
 
 // ---------- Fact & threshold extraction ----------
 
@@ -142,6 +166,9 @@ export function buildBackwardSlice(
   goalPredicate: PredicateExpr,
   forbiddenPredicates: PredicateExpr[],
   initialState: StateMap,
+  deadline = Number.POSITIVE_INFINITY,
+  onProgress?: (progress: SearchProgress) => void,
+  mapping?: RouteMapping,
 ): BackwardSlice {
   const goalFacts = [...extractPredicateFacts(goalPredicate)].sort();
   const forbiddenFacts = new Set<string>();
@@ -149,9 +176,14 @@ export function buildBackwardSlice(
 
   // Index producers: factKey -> actions that modify that factKey.
   const producersByFact = new Map<string, ActionRecord[]>();
-  for (const act of actions) {
+  let producerOutcomes = 0;
+  onProgress?.({ stage: 'producer-index:start', total: actions.length });
+  for (const [actionIndex, act] of actions.entries()) {
+    checkSearchTime(deadline, 'producer indexing');
     const touched = new Set<string>();
     for (const out of act.outcomes) {
+      checkSearchTime(deadline, 'producer indexing');
+      producerOutcomes++;
       for (const ch of out.changes) {
         if (ch.op !== 'unknown') touched.add(ch.factKey);
       }
@@ -159,6 +191,9 @@ export function buildBackwardSlice(
     for (const key of touched) {
       if (!producersByFact.has(key)) producersByFact.set(key, []);
       producersByFact.get(key)!.push(act);
+    }
+    if ((actionIndex + 1) % 1000 === 0 || producerOutcomes % 10000 === 0 || actionIndex + 1 === actions.length) {
+      onProgress?.({ stage: 'producer-index', processed: actionIndex + 1, total: actions.length, outcomes: producerOutcomes });
     }
   }
 
@@ -174,18 +209,32 @@ export function buildBackwardSlice(
 
   const queue = [...goalFacts];
   const expandedFacts = new Set<string>();
+  const queuedFacts = new Set(queue);
+  let queueHead = 0;
+  const stoppedFacts = new Set<string>();
+  const neighborQuests = new Set<string>();
+  const goalQuests = new Set(goalFacts.flatMap((fact) => mapping?.cells[fact]?.quests ?? []));
+  const writerScripts = (fact: string) =>
+    new Set((producersByFact.get(fact) ?? []).map((act) => act.id.slice(0, act.id.lastIndexOf(':')))).size;
+  onProgress?.({ stage: 'backward-slice:start', total: undefined, queueSize: queue.length });
 
-  while (queue.length > 0) {
-    const factKey = queue.shift()!;
+  // Avoid Array.shift()'s O(n) reindexing on broad dependency slices.
+  while (queueHead < queue.length) {
+    checkSearchTime(deadline, 'backward slicing');
+    const factKey = queue[queueHead++];
     if (expandedFacts.has(factKey)) continue;
     expandedFacts.add(factKey);
 
     const producers = producersByFact.get(factKey) ?? [];
+    let producerIndex = 0;
     for (const act of producers) {
+      checkSearchTime(deadline, 'backward slicing');
+      producerIndex++;
       sliceActionIds.add(act.id);
       const preFacts = extractPredicateFacts(act.precondition);
       const actGuardFacts = new Set<string>(preFacts);
       for (const out of act.outcomes) {
+        checkSearchTime(deadline, 'backward slicing');
         if (out.changes.some((c) => c.factKey === factKey)) {
           extractPredicateFacts(out.guard, actGuardFacts);
         }
@@ -196,24 +245,58 @@ export function buildBackwardSlice(
         factRequiredBy.get(dep)!.add(act.id);
         if (!factDeps.has(factKey)) factDeps.set(factKey, new Set());
         factDeps.get(factKey)!.add(dep);
-        if (!expandedFacts.has(dep)) queue.push(dep);
+        if (mapping && !queuedFacts.has(dep)) {
+          if (stoppedFacts.has(dep)) continue;
+          if (stopsSlice(mapping, dep, writerScripts(dep))) {
+            stoppedFacts.add(dep);
+            continue;
+          }
+        }
+        if (!expandedFacts.has(dep) && !queuedFacts.has(dep)) {
+          queue.push(dep);
+          queuedFacts.add(dep);
+        }
       }
+      // A neighbor is another quest whose tracked variable this goal's own producer reads or writes.
+      if (mapping && goalFacts.includes(factKey)) {
+        const writes = act.outcomes.flatMap((out) => out.changes.map((change) => change.factKey));
+        for (const cellId of [...actGuardFacts, ...writes]) {
+          for (const quest of mapping.cells[cellId]?.quests ?? []) {
+            if (!goalQuests.has(quest)) neighborQuests.add(quest);
+          }
+        }
+      }
+      if (producerIndex % 1000 === 0 || producerIndex === producers.length) {
+        onProgress?.({ stage: 'backward-producers', processed: producerIndex, total: producers.length, queueSize: queue.length - queueHead });
+      }
+    }
+    if (expandedFacts.size % 128 === 0 || queueHead === queue.length) {
+      onProgress?.({ stage: 'backward-slice', processed: expandedFacts.size, queueSize: queue.length - queueHead });
     }
   }
 
   // Also include facts changed by any slice action so state deduplication tracks consumed resources / side effects.
-  for (const act of actions) {
+  onProgress?.({ stage: 'slice-facts:start', total: actions.length });
+  let sliceFactOutcomes = 0;
+  for (const [actionIndex, act] of actions.entries()) {
+    checkSearchTime(deadline, 'slice fact collection');
     if (!sliceActionIds.has(act.id)) continue;
     for (const out of act.outcomes) {
+      checkSearchTime(deadline, 'slice fact collection');
+      sliceFactOutcomes++;
       for (const ch of out.changes) {
         if (ch.op !== 'unknown') relevantFacts.add(ch.factKey);
       }
+    }
+    if ((actionIndex + 1) % 1000 === 0 || sliceFactOutcomes % 10000 === 0 || actionIndex + 1 === actions.length) {
+      onProgress?.({ stage: 'slice-facts', processed: actionIndex + 1, total: actions.length, outcomes: sliceFactOutcomes });
     }
   }
 
   // Identify missing producers: facts required by goal or slice actions that are absent from initialState and have no producer.
   const missingProducers: MissingProducer[] = [];
   for (const [factKey, reqBy] of factRequiredBy.entries()) {
+    checkSearchTime(deadline, 'missing producer analysis');
     const hasProducer = (producersByFact.get(factKey)?.length ?? 0) > 0;
     const knownAtStart = Object.prototype.hasOwnProperty.call(initialState, factKey);
     if (!hasProducer) {
@@ -240,9 +323,14 @@ export function buildBackwardSlice(
 
   // Identify threats: consumption, overwrites, and lockouts among slice actions.
   const threats: SliceThreat[] = [];
-  for (const act of actions) {
+  onProgress?.({ stage: 'threat-analysis:start', total: actions.length });
+  let threatOutcomes = 0;
+  for (const [actionIndex, act] of actions.entries()) {
+    checkSearchTime(deadline, 'threat analysis');
     if (!sliceActionIds.has(act.id)) continue;
     for (const out of act.outcomes) {
+      checkSearchTime(deadline, 'threat analysis');
+      threatOutcomes++;
       for (const ch of out.changes) {
         if (!relevantFacts.has(ch.factKey)) continue;
         if (ch.op === 'delta' && typeof ch.delta === 'number' && ch.delta < 0) {
@@ -264,10 +352,14 @@ export function buildBackwardSlice(
         }
       }
     }
+    if ((actionIndex + 1) % 1000 === 0 || threatOutcomes % 10000 === 0 || actionIndex + 1 === actions.length) {
+      onProgress?.({ stage: 'threat-analysis', processed: actionIndex + 1, total: actions.length, outcomes: threatOutcomes });
+    }
   }
 
   // Condense dependency cycles using Tarjan's SCC.
-  const cycles = findCycles(factDeps);
+  const cycles = findCycles(factDeps, deadline, onProgress);
+  onProgress?.({ stage: 'backward-slice:complete', processed: sliceActionIds.size, total: actions.length, queueSize: 0 });
 
   return {
     goalFacts,
@@ -276,10 +368,15 @@ export function buildBackwardSlice(
     missingProducers,
     threats,
     cycles,
+    ...(mapping ? { stoppedFacts: [...stoppedFacts].sort(), neighborQuests: [...neighborQuests].sort() } : {}),
   };
 }
 
-function findCycles(adj: Map<string, Set<string>>): string[][] {
+function findCycles(
+  adj: Map<string, Set<string>>,
+  deadline = Number.POSITIVE_INFINITY,
+  onProgress?: (progress: SearchProgress) => void,
+): string[][] {
   let index = 0;
   const indices = new Map<string, number>();
   const lowlink = new Map<string, number>();
@@ -289,8 +386,10 @@ function findCycles(adj: Map<string, Set<string>>): string[][] {
 
   const nodes = new Set<string>(adj.keys());
   for (const deps of adj.values()) for (const d of deps) nodes.add(d);
+  let visitedEdges = 0;
 
   const strongConnect = (v: string) => {
+    checkSearchTime(deadline, 'cycle analysis');
     indices.set(v, index);
     lowlink.set(v, index);
     index++;
@@ -298,6 +397,9 @@ function findCycles(adj: Map<string, Set<string>>): string[][] {
     onStack.add(v);
 
     for (const w of adj.get(v) ?? []) {
+      checkSearchTime(deadline, 'cycle analysis');
+      visitedEdges++;
+      if (visitedEdges % 10000 === 0) onProgress?.({ stage: 'dependency-cycles', processed: visitedEdges });
       if (!indices.has(w)) {
         strongConnect(w);
         lowlink.set(v, Math.min(lowlink.get(v)!, lowlink.get(w)!));
@@ -321,6 +423,7 @@ function findCycles(adj: Map<string, Set<string>>): string[][] {
   };
 
   for (const n of [...nodes].sort()) {
+    checkSearchTime(deadline, 'cycle analysis');
     if (!indices.has(n)) strongConnect(n);
   }
   return cycles;
@@ -337,6 +440,8 @@ function computeRelaxedReachability(
   sliceActions: ActionRecord[],
   initialState: StateMap,
   thresholds: Map<string, { min: number; max: number }>,
+  deadline = Number.POSITIVE_INFINITY,
+  onProgress?: (progress: SearchProgress) => void,
 ): RelaxedInfo {
   const reachableValues = new Map<string, Set<number | string | boolean>>();
   const minDepth = new Map<string, number>();
@@ -366,10 +471,17 @@ function computeRelaxedReachability(
   }
 
   // Fixed-point propagation (bounded iterations).
+  let relaxedActions = 0;
+  let relaxedOutcomes = 0;
   for (let iter = 1; iter <= 16; iter++) {
+    checkSearchTime(deadline, 'relaxed reachability');
     let changed = false;
     for (const act of sliceActions) {
+      checkSearchTime(deadline, 'relaxed reachability');
+      relaxedActions++;
       for (const out of act.outcomes) {
+        checkSearchTime(deadline, 'relaxed reachability');
+        relaxedOutcomes++;
         if (out.outcomeClass === 'failure') continue;
         for (const ch of out.changes) {
           if (ch.op === 'set' && ch.value !== undefined) {
@@ -388,7 +500,11 @@ function computeRelaxedReachability(
           }
         }
       }
+      if (relaxedActions % 1000 === 0 || relaxedOutcomes % 10000 === 0) {
+        onProgress?.({ stage: 'relaxed-reachability-scan', processed: relaxedActions, total: sliceActions.length * 16, outcomes: relaxedOutcomes });
+      }
     }
+    onProgress?.({ stage: 'relaxed-reachability', processed: iter, total: 16 });
     if (!changed) break;
   }
 
@@ -464,6 +580,8 @@ function estimateHeuristic(
 
 export function searchRoutes(index: WorkspaceIndex, options: SearchOptions = {}): SearchResult {
   const startTime = Date.now();
+  const maxMs = (options.request?.limits?.seconds ?? 30) * 1000;
+  const deadline = startTime + maxMs;
   const topK = Math.max(1, options.topK ?? 3);
   const request = options.request;
 
@@ -487,7 +605,10 @@ export function searchRoutes(index: WorkspaceIndex, options: SearchOptions = {})
   const initialState = buildInitialState(index, request);
   const startFp = fingerprintStart(request, initialState);
 
-  const slice = buildBackwardSlice(index.actions, goalPredicate, forbiddenPredicates, initialState);
+  const progress = (value: Omit<SearchProgress, 'elapsedMs'>) => options.onProgress?.({ ...value, elapsedMs: Date.now() - startTime });
+  progress({ stage: 'backward-slice:start', total: index.actions.length });
+  const slice = buildBackwardSlice(index.actions, goalPredicate, forbiddenPredicates, initialState, deadline, progress, options.mapping);
+  progress({ stage: 'backward-slice:done', processed: slice.actionIds.length, total: index.actions.length });
   const sliceActionSet = new Set(slice.actionIds);
   const sliceActions = index.actions.filter((a) => sliceActionSet.has(a.id));
 
@@ -495,14 +616,19 @@ export function searchRoutes(index: WorkspaceIndex, options: SearchOptions = {})
   const thresholds = new Map<string, { min: number; max: number }>();
   extractNumericThresholds(goalPredicate, thresholds);
   for (const act of sliceActions) {
+    checkSearchTime(deadline, 'threshold extraction');
     extractNumericThresholds(act.precondition, thresholds);
-    for (const out of act.outcomes) extractNumericThresholds(out.guard, thresholds);
+    for (const out of act.outcomes) {
+      checkSearchTime(deadline, 'threshold extraction');
+      extractNumericThresholds(out.guard, thresholds);
+    }
   }
 
-  const relaxed = computeRelaxedReachability(sliceActions, initialState, thresholds);
+  progress({ stage: 'threshold-extraction:done', processed: sliceActions.length, total: sliceActions.length });
+  const relaxed = computeRelaxedReachability(sliceActions, initialState, thresholds, deadline, progress);
+  progress({ stage: 'relaxed-reachability:done', processed: relaxed.reachableValues.size });
 
   const maxExpansions = request?.limits?.expansions ?? 20000;
-  const maxMs = (request?.limits?.seconds ?? 30) * 1000;
   const maxFrontier = Math.max(5000, maxExpansions * 2);
 
   const stats: SearchStats = {
@@ -516,10 +642,21 @@ export function searchRoutes(index: WorkspaceIndex, options: SearchOptions = {})
 
   // Precompute action-level irreversible hazard risk (e.g., if an action has a failure/lockout outcome).
   const actionHazardRisk = new Map<string, number>();
+  let hazardOutcomes = 0;
   for (const act of sliceActions) {
-    const hasFailureLockout = act.outcomes.some((o) => o.outcomeClass === 'failure' && o.irreversible);
+    checkSearchTime(deadline, 'hazard analysis');
+    let hasFailureLockout = false;
+    for (const out of act.outcomes) {
+      checkSearchTime(deadline, 'hazard analysis');
+      hazardOutcomes++;
+      if (out.outcomeClass === 'failure' && out.irreversible) hasFailureLockout = true;
+      if (hazardOutcomes % 10000 === 0) {
+        progress({ stage: 'hazard-analysis', processed: actionHazardRisk.size, total: sliceActions.length, outcomes: hazardOutcomes });
+      }
+    }
     actionHazardRisk.set(act.id, hasFailureLockout ? 1 : 0);
   }
+  progress({ stage: 'hazard-analysis:done', processed: actionHazardRisk.size, total: sliceActions.length });
 
   const candidates: CandidateRecord[] = [];
   const seenSignatures = new Set<string>();
@@ -568,7 +705,7 @@ export function searchRoutes(index: WorkspaceIndex, options: SearchOptions = {})
       stopReason = 'expansion-budget';
       break;
     }
-    if (Date.now() - startTime >= maxMs) {
+    if (Date.now() >= deadline) {
       stopReason = 'time-budget';
       break;
     }
@@ -586,10 +723,15 @@ export function searchRoutes(index: WorkspaceIndex, options: SearchOptions = {})
     );
     const cur = frontier.shift()!;
     stats.expansions++;
+    if (stats.expansions % 25 === 0) progress({ stage: 'forward-search', processed: stats.expansions, expansions: stats.expansions, queueSize: frontier.length });
 
     const curLookup: FactLookup = (k) => cur.facts[k];
 
+    let expandedActions = 0;
+    let expandedOutcomes = 0;
     for (const act of sliceActions) {
+      if (Date.now() - startTime >= maxMs) throw new SearchBudgetError('action expansion');
+      expandedActions++;
       const preVal = evaluatePredicate(act.precondition, curLookup);
       if (preVal === 'false') {
         stats.prunedFalseGuard++;
@@ -598,6 +740,11 @@ export function searchRoutes(index: WorkspaceIndex, options: SearchOptions = {})
       const preAssumptions = preVal === 'unknown' ? collectUnknowns(act.precondition, curLookup) : [];
 
       for (const out of act.outcomes) {
+        if (Date.now() - startTime >= maxMs) throw new SearchBudgetError('outcome expansion');
+        expandedOutcomes++;
+        if (expandedOutcomes % 10000 === 0) {
+          progress({ stage: 'forward-scan', processed: expandedActions, total: sliceActions.length, expansions: stats.expansions, outcomes: expandedOutcomes });
+        }
         // Do not intentionally plan a pure failure outcome as a forward step.
         if (out.outcomeClass === 'failure') continue;
 
@@ -717,6 +864,7 @@ export function searchRoutes(index: WorkspaceIndex, options: SearchOptions = {})
   }
 
   stats.elapsedMs = Date.now() - startTime;
+  progress({ stage: 'search:complete', processed: stats.expansions, expansions: stats.expansions, queueSize: frontier.length });
 
   return {
     version: ROUTE_SCHEMA_VERSION,

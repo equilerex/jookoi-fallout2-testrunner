@@ -5,6 +5,8 @@ import './profile.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { f2, install, recordPath, start, stop } from './probe-lib.ts';
+import { matchExpectedError, recoverReceived } from './expect.ts';
+import { featureProbeExpectedErrors } from './probe-expected-errors.ts';
 
 const source = fs.readFileSync(path.join(import.meta.dirname, '../specs/fork-features/gl_f2features.ssl'), 'utf8');
 const lines = new Map<string, string>();
@@ -14,12 +16,7 @@ try {
   install('gl_f2features', source);
   install('gl_f2nullprobe', nullProbe);
   start('--character', '1');
-  f2('note', '--json', JSON.stringify({
-    'expected-errors': [
-      { script: 'gl_f2nullprobe', proc: 'null_probe_target', pattern: 'op_obj_pid: obj is NULL', reason: 'intentional negative test: script_error telemetry probe' },
-      { script: 'gl_f2features', pattern: 'add_trait\\(\\) - invalid trait id', reason: 'intentional negative test: invalid trait id returns -1' },
-    ],
-  }));
+  f2('note', '--json', JSON.stringify({ 'expected-errors': featureProbeExpectedErrors }));
   // The script runs once when the game is loaded. Wait for its last line.
   for (let waited = 0; waited < 20; waited++) {
     f2('wait', '2');
@@ -27,11 +24,13 @@ try {
     if (text.includes('TEST done')) break;
   }
   for (const line of fs.readFileSync(recordPath(), 'utf8').split('\n').filter(Boolean)) {
-    const message = JSON.parse(line).received;
+    const message = recoverReceived(JSON.parse(line));
     if (message?.name === 'script_error' && message.script?.includes('gl_f2nullprobe')) scriptErrors.push(message);
     const text: string = (message?.text ?? '').trim();
     if (message?.type === 'monitor' && text.startsWith('TEST ')) lines.set(text, text);
-    else if (/Error during execution|Script Error|Undefined opcode/.test(text)) lines.set(text, `TEST FAIL script error: ${text}`);
+    else if (/Error during execution|Script Error|Undefined opcode/.test(text) && !matchExpectedError({ received: message }, featureProbeExpectedErrors)) {
+      lines.set(text, `TEST FAIL script error: ${text}`);
+    }
   }
 } finally {
   stop();

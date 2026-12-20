@@ -26,6 +26,23 @@ export interface ParseContext {
 
 export type FactLookup = (key: string) => number | string | boolean | undefined;
 
+const STAT_ENUM_NAMES = ['strength', 'perception', 'endurance', 'charisma', 'intelligence', 'agility', 'luck'];
+const SKILL_ENUM_NAMES = ['small_guns', 'big_guns', 'energy_weapons', 'unarmed', 'melee_weapons', 'throwing', 'first_aid', 'doctor', 'sneak', 'lockpick', 'steal', 'traps', 'science', 'repair', 'speech', 'barter', 'gambling', 'outdoorsman'];
+
+export function normalizeStatIdentifier(value: string): string {
+  return normalizeEnumArgument(value, 'stat', STAT_ENUM_NAMES);
+}
+
+export function normalizeSkillIdentifier(value: string): string {
+  return normalizeEnumArgument(value, 'skill', SKILL_ENUM_NAMES);
+}
+
+function normalizeEnumArgument(value: string, prefix: string, names: string[]): string {
+  const trimmed = value.trim().toLowerCase().replace(new RegExp(`^${prefix}_`), '');
+  if (/^\d+$/.test(trimmed)) return names[Number(trimmed)] ?? trimmed;
+  return trimmed;
+}
+
 export function factLookupFromMap(facts: Record<string, FactRecord>): FactLookup {
   return (key: string) => {
     const rec = facts[key];
@@ -437,18 +454,20 @@ class ConditionParser {
     }
     if (name === 'get_critter_stat' && args.length === 2) {
       const actor = args[0] === 'dude_obj' ? 'dude' : args[0];
+      const statName = normalizeStatIdentifier(args[1]);
       return {
         kind: 'fact',
-        key: `stat:${actor}:${args[1].toLowerCase()}`,
+        key: `stat:${actor}:${statName}`,
         scope: 'stat',
         raw: rawCall,
       };
     }
     if (name === 'has_skill' && args.length === 2) {
       const actor = args[0] === 'dude_obj' ? 'dude' : args[0];
+      const skillName = normalizeSkillIdentifier(args[1]);
       return {
         kind: 'fact',
-        key: `skill:${actor}:${args[1].toLowerCase()}`,
+        key: `skill:${actor}:${skillName}`,
         scope: 'skill',
         raw: rawCall,
       };

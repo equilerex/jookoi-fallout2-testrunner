@@ -15,6 +15,7 @@
 // (loaded, said nothing, normal for hook scripts), crash, does-not-compile, manual.
 // Result files hold test names and counts only: no game files.
 
+import { bundledEngine, runRoot } from './runtime-paths.ts';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -50,8 +51,9 @@ const label = option('label');
 if (!label) throw new Error('--label is needed, for example --label ce');
 const local = JSON.parse(fs.readFileSync(path.join(root, 'f2.local.json'), 'utf8'));
 const gameDir = path.resolve(root, process.env.F2_GAME_DIR ?? local.gameDir);
+if (!local.compiler) throw new Error('Select the SSL compiler in Set up folders before running parity tests');
 const compiler = path.resolve(root, local.compiler);
-const testsDir = path.resolve(root, option('dir', '../jookoi-fallout2-ce-forked/sfall_testing')!);
+const testsDir = path.resolve(root, option('dir', local.parityDir ?? 'parity-tests')!);
 const headers = path.join(root, '.agents/skills/jookoi-fallout2-modder/assets/sfall-headers');
 const only = option('only')?.split(',');
 const engine = option('engine');
@@ -60,14 +62,14 @@ const includeNpcLevel = args.includes('--include-npc-level');
 if (includeNpcLevel && !checkpoint) throw new Error('--include-npc-level requires --checkpoint with a vanilla save where Myron has never joined');
 const manual = /manual|^Test0$/;
 const scriptsFolder = path.join(gameDir, 'data', 'scripts');
-const buildFolder = path.join(gameDir, 'parity-build');
+const buildFolder = path.join(runRoot(gameDir), 'parity-build');
 const sessionFile = path.join(root, `.f2-session-${path.basename(gameDir)}.json`);
 const resultFile = path.join(resultsFolder, `${label}.json`);
 // The build the run uses: --engine, else the pin of the run folder (f2-defaults.json), else f2.local.json.
 const pinned = (() => {
   const folderFile = path.join(gameDir, 'f2-defaults.json');
   const folder = fs.existsSync(folderFile) ? JSON.parse(fs.readFileSync(folderFile, 'utf8')) : {};
-  return folder.engineExe ? path.resolve(gameDir, folder.engineExe) : local.engineExe ? path.resolve(root, local.engineExe) : path.join(gameDir, 'fallout2-ce.exe');
+  return folder.engineExe ? path.resolve(gameDir, folder.engineExe) : local.engineExe ? path.resolve(root, local.engineExe) : bundledEngine;
 })();
 const engineKey = () => {
   const exe = engine ? path.resolve(root, engine) : pinned;
@@ -80,7 +82,7 @@ fs.mkdirSync(buildFolder, { recursive: true });
 const hookNames = new Set<string>();
 fs.cpSync(headers, path.join(buildFolder, 'sfall'), { recursive: true });
 fs.mkdirSync(path.join(buildFolder, 'hooks'), { recursive: true });
-for (const folder of [testsDir, path.join(testsDir, 'hooks'), path.join(root, 'parity-tests')]) {
+for (const folder of new Set([testsDir, path.join(testsDir, 'hooks'), path.join(root, 'parity-tests')])) {
   if (!fs.existsSync(folder)) continue;
   const isHooks = folder.endsWith('hooks');
   if (isHooks && option('hooks') === 'no') continue;

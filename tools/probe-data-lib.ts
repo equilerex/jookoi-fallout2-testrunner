@@ -2,6 +2,7 @@
 // write message fixtures, and edit files the game reads (backed up and restored).
 // Only the run folder _runs/spike is touched.
 
+import { runRoot } from './runtime-paths.ts';
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ process.env.F2_FINDINGS = path.join(root, '.probe-findings.md');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'f2.local.json'), 'utf8'));
 export const gameDir = path.resolve(root, process.env.F2_GAME_DIR ?? config.gameDir);
 if (!gameDir.endsWith(path.join('_runs', 'spike'))) throw new Error(`refusing to use ${gameDir}: only _runs/spike`);
-const build = path.join(gameDir, 'f2-sessions', 'probe-build');
+const build = path.join(runRoot(gameDir), 'f2-sessions', 'probe-build');
 const commandTimeoutMs = 240_000;
 const installed: string[] = [];
 const fixtures: string[] = [];

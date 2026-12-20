@@ -236,5 +236,8 @@ test('Pass check Phase 7: survives unassisted fight (sturdy: false), verifies re
   assert.ok(run.replaySpec);
   const fightStep = run.replaySpec.steps.find((s) => s.do === 'fight');
   assert.ok(fightStep, 'expected fight step in exported spec');
+  assert.equal(run.replaySpec.interruptions?.sturdy, false);
+  assert.equal(run.replaySpec.interruptions?.dialog, undefined);
+  assert.equal(run.replaySpec.checkpoints, false);
   assert.equal(fightStep.sturdy, false, 'walkthrough fight must explicitly disable sturdy assistance');
 });

@@ -24,6 +24,7 @@ export type FightLimits = {
   maxDamage?: number;
   maxIdleTurns?: number;
 };
+export type SurvivalAid = { itemPid?: number; healBelowPercent?: number; replenishTo?: number };
 
 export class Player {
   // Everything the game said since `clearSaid`, and the dialog now on screen.
@@ -87,26 +88,34 @@ export class Player {
     return this.heard().flatMap((text) => (text.match(/^SCRIPTTILE (\d+)/) ? [Number(text.slice(11))] : []));
   }
 
-  async find(target: { who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
-    const tiles = target.script === undefined ? undefined : await this.scriptTiles(target.script);
+  async find(target: { reachable?: boolean; id?: number; pid?: number; who?: string; name?: string; tile?: number; kind?: string; script?: number; unique?: boolean }) {
+    const doorScript = target.kind === 'door' ? target.script : undefined;
+    const tiles = doorScript !== undefined || target.script === undefined ? undefined : await this.scriptTiles(target.script);
     if (tiles && !tiles.length) throw new StepFailed(`nobody on this map runs script ${target.script}`);
     const view = await this.observe();
-    const found = view.objects.find(
+    const matches = view.objects.filter(
       (object: any) =>
+        (doorScript === undefined || object.sid === doorScript) &&
+        (!target.reachable || object.steps >= 0) &&
+        (target.id === undefined || object.id === target.id) &&
+        (target.pid === undefined || object.pid === target.pid) &&
         (tiles === undefined || tiles.includes(object.tile)) &&
         (target.tile === undefined || object.tile === target.tile) &&
         (target.kind === undefined || object.kind === target.kind) &&
         ((target.who ?? target.name) === undefined || object.name === (target.who ?? target.name)),
     );
-    if (!found) throw new StepFailed(`not found nearby: ${JSON.stringify(target)}`);
-    return found;
+    if (!matches.length) throw new StepFailed(`not found nearby: ${JSON.stringify(target)}`);
+    if (target.unique && (matches.length > 1 || (target.script !== undefined && (tiles?.length ?? 0) > 1))) {
+      throw new StepFailed(`semantic target is ambiguous: ${JSON.stringify(target)} matches multiple live actors`);
+    }
+    return matches[0];
   }
 
   // Scrolls to it when it is off screen, and walks closer when the view will
   // not scroll that far, like a player would.
   // Gets a thing onto the screen (scrolls, walks closer) and says where to click it.
   async reveal(object: any) {
-    const look = async () => (await this.find({ tile: object.tile, kind: object.kind })).at;
+    const look = async () => (await this.find({ id: object.id, tile: object.tile, kind: object.kind })).at;
     let at = object.at;
     if (!at) {
       await this.send('center', [object.tile]);
@@ -164,8 +173,11 @@ export class Player {
     return point.tile;
   }
 
-  async act(target: { who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
+  async act(target: { reachable?: boolean; id?: number; pid?: number; who?: string; name?: string; tile?: number; kind?: string; script?: number }) {
     let object = await this.find(target);
+    // Doors and other small fixtures are interacted with from an adjacent
+    // reachable tile. Walking onto the fixture can put the player between it
+    // and the pointer, making the subsequent pointer click select the player.
     if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
     if (object.steps > 1) {
       const before = await this.observe(1);
@@ -201,6 +213,32 @@ export class Player {
     return this.clickTile(tile);
   }
 
+  // Follow a moving semantic target by resolving its current tile after each
+  // walking action. A route step is bounded so an unreachable or moving-away
+  // actor cannot trap an unattended run.
+  async walkTo(target: { pid?: number; reachable?: boolean; who?: string; name?: string; kind?: string; script?: number }, maxReplans = 8) {
+    for (let attempt = 0; attempt < maxReplans; attempt++) {
+      const object = await this.find({ ...target, unique: true });
+      if (!Number.isFinite(object.steps)) throw new StepFailed(`path length is unknown for ${object.kind} ${object.name} at ${object.tile}`);
+      if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
+      if (object.steps <= 1) return object.tile;
+      const before = await this.observe(1);
+      await this.walk(object.tile);
+      if (this.screen !== 'field') return object.tile;
+      const after = await this.observe(1);
+      if (after.map !== before.map) return object.tile;
+      if (after.player.tile === before.player.tile) {
+        const updated = await this.find({ ...target, unique: true });
+        if (updated.tile === object.tile) throw new StepFailed(`no progress while walking toward ${object.kind} ${object.name} at ${object.tile}`);
+      }
+    }
+    const object = await this.find({ ...target, unique: true });
+    if (!Number.isFinite(object.steps)) throw new StepFailed(`path length is unknown for ${object.kind} ${object.name} at ${object.tile}`);
+    if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
+    if (object.steps > 1) throw new StepFailed(`replan limit ${maxReplans} reached while walking toward ${object.kind} ${object.name} at ${object.tile} (${object.steps} path steps remain)`);
+    return object.tile;
+  }
+
   // Advances incidental dialogue: prefer a recognized exit, option 1, or a seeded random choice.
   async walkThroughDialog(maxTurns = 12, strategy: 'exit-first' | 'first' | 'random' = 'exit-first', seed = 1) {
     let randomState = seed >>> 0;
@@ -228,8 +266,13 @@ export class Player {
 
   // Walks onto the exit grid that leads to a map, or to the world map.
   // If a scripted dialogue opens on exit, walks through it by default unless allowDialog is set.
-  async exit(to: string, options: { allowDialog?: boolean } = {}) {
-    const way = (await this.observe()).objects.find((object: any) => object.kind === 'exit' && object.to === to);
+  async exit(to: string, options: { allowDialog?: boolean; mapIndex?: number; elevation?: number } = {}) {
+    const source = await this.observe();
+    const ways = source.objects.filter((object: any) => object.kind === 'exit' && object.to === to &&
+      (options.mapIndex === undefined || object.toMap === options.mapIndex) &&
+      (options.elevation === undefined || object.toElevation === options.elevation));
+    if (ways.length > 1) throw new StepFailed('ambiguous exit to ' + to);
+    const way = ways[0];
     if (!way || way.steps === -1) throw new StepFailed(`no way to an exit to ${to}`);
     await this.walk(way.tile);
     await this.send('wait', [3]);
@@ -240,7 +283,12 @@ export class Player {
       view = await this.observe(1);
     }
     const arrived = to === 'world map' ? view.screen === 'worldmap' : view.map === to;
+    if (arrived && to !== 'world map' && way.toMap !== undefined &&
+        (view.mapIndex !== way.toMap || view.player.elevation !== way.toElevation)) {
+      throw new StepFailed('exit destination map index or elevation differs from the selected grid');
+    }
     if (!arrived) throw new StepFailed(`did not leave for ${to}, still on ${view.map ?? view.screen}`);
+    return { from: source.mapIndex, grid: way.id, to: view.mapIndex, elevation: view.player?.elevation };
   }
 
   // On the world map: walk to a known town and go in.
@@ -262,7 +310,7 @@ export class Player {
         if (this.screen === 'dialog') {
           await this.walkThroughDialog();
         } else if (this.screen.startsWith('combat')) {
-          await this.fight(options.sturdy ?? true);
+          await this.fight(options.sturdy ?? false);
         } else if (this.screen === 'field') {
           const encView = await this.observe();
           const out = encView.objects.find((o: any) => o.kind === 'exit' && o.to === 'world map')
@@ -335,6 +383,77 @@ export class Player {
     await this.send('key', ['t']);
   }
 
+  async itemCount(pid: number): Promise<number> {
+    if (!Number.isSafeInteger(pid) || pid <= 0) throw new StepFailed('item count requires a positive PID');
+    const key = 'item:dude:' + pid;
+    const state = await this.send('raw', [], { json: JSON.stringify({ cmd: 'read_state', keys: [key] }), expect: 'state' });
+    const row = state?.entries?.[key];
+    if (state?.ok === false || row?.status !== 'ok' || !Number.isSafeInteger(row.value) || row.value < 0) {
+      throw new StepFailed('unavailable inventory count for PID ' + pid);
+    }
+    return row.value;
+  }
+
+  async applySurvivalAid(policy: SurvivalAid) {
+    if (this.screen !== 'field' && this.screen !== 'combat-player-turn') return undefined;
+    const itemPid = policy.itemPid ?? 40;
+    const healBelowPercent = policy.healBelowPercent ?? 50;
+    const replenishTo = policy.replenishTo ?? 5;
+    if (!Number.isSafeInteger(itemPid) || itemPid <= 0 || !Number.isFinite(healBelowPercent) || healBelowPercent <= 0 || healBelowPercent >= 100 || !Number.isSafeInteger(replenishTo) || replenishTo <= 0) {
+      throw new StepFailed('survivalAid requires a positive item PID/count and a health threshold between 0 and 100');
+    }
+    const view = await this.observe();
+    const [hp, maxHp] = view.player.hp ?? [];
+    if (!Number.isFinite(hp) || !Number.isFinite(maxHp) || maxHp <= 0) throw new StepFailed('survivalAid needs current and maximum HP observations');
+    if (hp * 100 >= maxHp * healBelowPercent) return undefined;
+    let count = await this.itemCount(itemPid);
+    let refilled = false;
+    if (count === 0) {
+      await this.send('setup', [], { json: JSON.stringify({ items: [[itemPid, replenishTo]] }), skipVaultSuit: 'yes' });
+      refilled = true;
+      count = await this.itemCount(itemPid);
+      if (count < replenishTo) throw new StepFailed(`survivalAid could not replenish item ${itemPid}: ${count}/${replenishTo}`);
+    }
+    if (this.screen === 'combat-player-turn') {
+      // Let CE check and charge inventory AP, including any perk discount.
+      await this.send('key', ['i']);
+      if (String(this.screen) !== 'inventory') return undefined;
+      await this.send('key', ['esc']);
+      if (this.screen !== 'combat-player-turn') return undefined;
+    } else if (this.screen !== 'field') return undefined;
+    // The agent's inventory_use is for untargeted items. Apply a carried drug
+    // to the player through CE's normal use-on handler and verify both deltas.
+    await this.send('setup', [], { skipVaultSuit: 'yes', json: JSON.stringify({ script: [
+      'variable stim;',
+      `stim := obj_carrying_pid_obj(dude_obj, ${itemPid});`,
+      'if (stim != 0) then begin set_self(dude_obj); use_obj_on_obj(stim, dude_obj); end',
+    ] }) });
+    const after = await this.observe();
+    const [afterHp] = after.player.hp ?? [];
+    const afterCount = await this.itemCount(itemPid);
+    if (!Number.isFinite(afterHp) || afterHp <= hp) throw new StepFailed(`survivalAid item ${itemPid} did not increase HP (${hp} -> ${afterHp})`);
+    if (afterCount !== count - 1) throw new StepFailed(`survivalAid item ${itemPid} count did not drop by one (${count} -> ${afterCount})`);
+    return { itemPid, thresholdPercent: healBelowPercent, refilled, countBefore: count, countAfter: afterCount, hpBefore: hp, hpAfter: afterHp };
+  }
+
+  async lootContainer(target: { pid?: number; name?: string; tile?: number }, item: number, gain: number, settleCombat?: () => Promise<void>) {
+    if (!Number.isSafeInteger(gain) || gain <= 0) throw new StepFailed('loot requires a positive expected gain');
+    const container = await this.find({ ...target, kind: 'container', unique: true, reachable: true });
+    if (!Number.isInteger(container.id)) throw new StepFailed('missing container identity');
+    const before = await this.itemCount(item);
+    if (this.screen !== 'field') throw new StepFailed('loot must start in the field');
+    await this.act({ ...target, kind: 'container', id: container.id });
+    if (this.screen !== 'loot') throw new StepFailed('container did not open a loot screen');
+    await this.takeAll();
+    if (this.screen === 'loot') await this.send('key', ['esc']);
+    // A combat can start on closing the loot window. Resume only the count check.
+    if (this.screen.startsWith('combat') && settleCombat) await settleCombat();
+    if (this.screen !== 'field') throw new StepFailed('loot did not return to the field');
+    const after = await this.itemCount(item);
+    if (after - before !== gain) throw new StepFailed('item ' + item + ' count ' + before + ' -> ' + after + ', expected gain ' + gain);
+    return { containerId: container.id, containerPid: container.pid, item, before, after };
+  }
+
   async takeAll() {
     await this.send('key', ['a']);
   }
@@ -346,9 +465,14 @@ export class Player {
     return result;
   }
 
-  async useItem(pid: number, target?: number) {
+  async useItem(pid: number, target?: number, seconds?: number) {
     if (!Number.isInteger(pid) || pid <= 0) throw new StepFailed('useItem requires a valid item PID');
-    const result = await this.send('inventory_use', [pid, ...(target === undefined ? [] : [target])], { action: 'use' });
+    if (seconds !== undefined && (!Number.isInteger(seconds) || seconds < 10 || seconds > 180 || seconds % 10 !== 0)) {
+      throw new StepFailed('useItem timer must be 10–180 seconds in 10-second increments');
+    }
+    const result = await this.send('inventory_use', [pid, ...(target === undefined ? [] : [target])], {
+      action: 'use', ...(seconds === undefined ? {} : { seconds: String(seconds) }),
+    });
     if (result?.ok === false) throw new StepFailed(result.error ?? `could not use PID ${pid}`);
     return result;
   }
@@ -363,22 +487,65 @@ export class Player {
   async switchHand() { return this.send('key', ['b']); }
   async switchAttackMode() { return this.send('key', ['n']); }
 
+  async unlockDoor(target: { script?: number; pid?: number; name?: string; tile?: number }, attempts = 1) {
+    if (!Number.isInteger(attempts) || attempts < 1 || attempts > 10) throw new StepFailed('lockpick attempts must be 1–10');
+    const selector = { ...target, kind: 'door', unique: true, reachable: true };
+    const door = await this.find(selector);
+    const source = await this.observe(1);
+    if (!Number.isInteger(door.id) || !Number.isInteger(source.mapIndex) || !Number.isInteger(source.player.elevation)) {
+      throw new StepFailed('missing door or map identity');
+    }
+    const identity = { id: door.id, pid: door.pid, sid: door.sid, mapIndex: source.mapIndex, elevation: source.player.elevation };
+    const readDoor = async () => {
+      const view = await this.observe();
+      const matches = view.objects.filter((o: any) => o.kind === 'door' && o.id === door.id && o.pid === door.pid &&
+        o.sid === door.sid && o.tile === door.tile);
+      if (this.screen !== 'field' || view.mapIndex !== identity.mapIndex || view.player.elevation !== identity.elevation || matches.length !== 1) {
+        throw new StepFailed('lost door identity during lockpick');
+      }
+      const current = matches[0];
+      if (current.jammed === true) throw new StepFailed('door lock is jammed');
+      if (current.jammed !== false || typeof current.locked !== 'boolean') throw new StepFailed('unknown door lock state');
+      return current;
+    };
+    if (!(await readDoor()).locked) throw new StepFailed('door was already unlocked');
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      await this.skill('lockpick', { id: door.id, tile: door.tile, kind: door.kind });
+      await this.send('wait', [2]);
+      const current = await readDoor();
+      const dispatched = this.said.some(m => m.type === 'event' && m.name === 'script' &&
+        m.proc === 'use_skill_on_p_proc' && m.instance === door.id);
+      if (this.said.some(m => m.type === 'event' && m.name === 'script_error')) throw new StepFailed('script error during lockpick');
+      if (door.sid !== undefined && !dispatched) throw new StepFailed('no confirmed skill dispatch on scripted door');
+      if (!current.locked) return { ...identity, beforeLocked: true, afterLocked: false, attempts: attempt, dispatched };
+      if (!dispatched) throw new StepFailed('door still locked without confirmed skill dispatch, refusing retry');
+    }
+    throw new StepFailed('door still locked after ' + attempts + ' lockpick attempts');
+  }
+
   // Opens the skilldex, picks the skill, then clicks the target like a player. Sneak has no target.
   // What it opens next (a loot window for steal, a message for lockpick) is left for the caller.
-  async skill(name: Skill, target?: { tile: number; kind: string }) {
+  async skill(name: Skill, target?: { id?: number; tile: number; kind: string }) {
     if (this.screen !== 'field') throw new StepFailed(`cannot use a skill now, screen is ${this.screen}`);
     // Target on screen first, then the skilldex, so nothing between picking and clicking can fail.
     let at: [number, number] | undefined;
     if (target) {
-      const object = await this.find({ tile: target.tile, kind: target.kind });
+      const object = await this.find(target);
       if (object.steps === -1) throw new StepFailed(`no way to reach ${object.name} at ${object.tile}`);
-      at = await this.reveal(object);
+      // Move close before opening the skilldex. A target that is behind the
+      // player cannot be clicked safely from its center point.
+      if (object.steps > 1) {
+        await this.walk(object.tile);
+        object = await this.find({ id: object.id, tile: object.tile, kind: object.kind });
+      }
     }
     await this.send('key', ['s']);
     if (this.screen !== 'skilldex') throw new StepFailed(`the skilldex did not open, screen is ${this.screen}`);
     // The engine's button key codes (501 + position), not points: the skilldex moves with the screen size.
     await this.send('key', [String(501 + Object.keys(SKILLDEX).indexOf(name))]);
     if (!at) return;
+    const current = await this.find({ id: target!.id ?? (await this.find(target!)).id, tile: target!.tile, kind: target!.kind });
+    at = await this.reveal(current);
     this.clearSaid();
     await this.send('click', [at[0], at[1]]);
   }
@@ -405,11 +572,17 @@ export class Player {
 
   // Plays until combat ends. It advances every opponent turn and ends the player's
   // turn when no attack or movement is available, preserving the game's AP carryover.
-  async fight(sturdy: boolean, limits: FightLimits = {}) {
+  async fight(sturdy: boolean, limits: FightLimits = {}, survivalAid?: SurvivalAid) {
     const maxIdleTurns = Math.max(1, limits.maxIdleTurns ?? FIGHT_LIMITS.maxIdleTurns);
     let playerTurns = 0;
     let stalledTurns = 0;
     let damage = 0;
+    const aid = { itemPid: survivalAid?.itemPid ?? 40, healBelowPercent: survivalAid?.healBelowPercent ?? 50, replenishTo: survivalAid?.replenishTo ?? 5 };
+    if (survivalAid && (!Number.isSafeInteger(aid.itemPid) || aid.itemPid <= 0 || !Number.isFinite(aid.healBelowPercent) || aid.healBelowPercent <= 0 || aid.healBelowPercent >= 100 || !Number.isSafeInteger(aid.replenishTo) || aid.replenishTo <= 0)) {
+      throw new StepFailed('survivalAid requires a positive item PID/count and a health threshold between 0 and 100');
+    }
+    if (survivalAid && sturdy) throw new StepFailed('choose either sturdy diagnostics or consumable survivalAid, not both');
+    const aidProof = survivalAid ? { itemPid: aid.itemPid, thresholdPercent: aid.healBelowPercent, replenishTo: aid.replenishTo, refills: 0, used: 0 } : undefined;
     const giveUp = (reason: string) => new StepFailed(`gave up on the fight after ${playerTurns} player turns: ${reason}`);
     const hostileState = (view: any) => view.objects
       .filter((object: any) => object.kind === 'critter' && object.hostile)
@@ -433,7 +606,7 @@ export class Player {
       if (limits.maxTurns !== undefined && playerTurns >= limits.maxTurns) {
         throw giveUp(`explicit player-turn limit ${limits.maxTurns} reached`);
       }
-      const beforeTurn = await this.observe();
+      let beforeTurn = await this.observe();
       if (limits.maxCombatants !== undefined && beforeTurn.player.combatants > limits.maxCombatants) {
         throw giveUp(`${beforeTurn.player.combatants} combatants, explicit limit ${limits.maxCombatants}`);
       }
@@ -441,16 +614,27 @@ export class Player {
         throw giveUp(`${damage} damage taken, explicit limit ${limits.maxDamage}`);
       }
       if (sturdy) await this.send('setup', [], { json: JSON.stringify({ heal: true }) });
+      if (survivalAid) {
+        const applied = await this.applySurvivalAid(survivalAid);
+        if (applied) {
+          if (applied.refilled) aidProof!.refills++;
+          aidProof!.used++;
+          beforeTurn = await this.observe();
+        }
+      }
 
-      let walked = false;
       const eventStart = this.said.length;
-      for (let action = 0; action < 8 && this.screen === 'combat-player-turn'; action++) {
+      for (let action = 0; action < 32 && this.screen === 'combat-player-turn'; action++) {
         const view = await this.observe();
+        // If no action points remain, stop probing actions and yield the turn.
+        // The player-turn fallback below sends Space while hostiles remain.
+        if ((view.player.ap?.[0] ?? 0) <= 0) break;
         const enemy = view.objects.find((object: any) => object.kind === 'critter' && object.hostile);
         if (!enemy) break;
 
         await this.cursor(CURSOR.attack);
         const apBefore = view.player.ap[0];
+        const tileBeforeAttack = view.player.tile;
         try {
           await this.clickObject(enemy);
         } catch (error) {
@@ -458,14 +642,12 @@ export class Player {
         }
         await pickTorso();
         if (!this.screen.startsWith('combat')) break;
-        const ap = (await this.observe(1)).player.ap[0];
-        if (ap < apBefore) continue;
+        const afterAttack = await this.observe(1);
+        if (afterAttack.player.ap[0] < apBefore || afterAttack.player.tile !== tileBeforeAttack) continue;
 
-        // The attack did not happen. Close in once; if movement is not available,
-        // the turn-ending key below passes the remaining AP to the next turn.
-        if (walked) break;
-        walked = true;
-        const tileBeforeMove = (await this.observe(1)).player.tile;
+        // Keep advancing toward the hostile while movement spends AP. The next
+        // loop retries the attack from the new position; the turn ends only
+        // when neither an attack attempt nor another step made progress.
         try {
           await this.cursor(CURSOR.walk);
           await this.clickTile(enemy.tile, true).catch(async (error) => {
@@ -476,7 +658,8 @@ export class Player {
         } catch (error) {
           if (!(error instanceof StepFailed)) throw error;
         }
-        if ((await this.observe(1)).player.tile === tileBeforeMove) break;
+        const afterMove = await this.observe(1);
+        if (afterMove.player.tile === afterAttack.player.tile || afterMove.player.ap[0] >= afterAttack.player.ap[0]) break;
       }
 
       if (this.screen !== 'combat-player-turn') continue;
@@ -512,7 +695,7 @@ export class Player {
     }
     // Some clicks above tolerate failure, death must still come through.
     if (this.died) throw new StepFailed('the player died');
-    return playerTurns;
+    return aidProof ? { turns: playerTurns, survivalAid: aidProof } : playerTurns;
   }
 }
 

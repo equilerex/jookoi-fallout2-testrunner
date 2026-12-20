@@ -6,7 +6,7 @@ items:
     status: done
     priority: 1000
     body: |-
-      Plan: plans/2026-12-16-in-game-test-runner.md. Plan paths relative to fallout-mods/.
+      Plan: plans/archived-plans/2026-12-16-in-game-test-runner.md. Plan paths relative to fallout-mods/.
       2026-12-16: deliverable 0 done (fork branches test-agent + sfall-alignment at 2577e1cc, local, not pushed). Repo setup done: AGENTS.md, README.md, skill copy. Next: deliverable 1 step 1 (build fork, start mod from copied run folder).
 
       Deliverable 1, 2026-12-16: steps 1, 2 pass. Step 3 passes for focus (unfocused, heartbeat max gap 1.0 s), real input ignored not yet confirmed. Step 4 half: new game by keys reaches field (n, arrow right, t), eval not built. Code uncommitted on fork branch test-agent (src/test_agent.*, main.cc, input.cc, dinput.cc, CMakeLists.txt). Run folder fallout-mods/_runs/spike (cfg: windowed=1); spike scripts were in session scratchpad. Next: eval (SSL via compile.exe, catch @eval in opDebugMessage).
@@ -114,7 +114,7 @@ items:
     status: backlog
     priority: 4000
     body: |-
-      Owner call 2026-12-17: not all of this now, keep the list. Plan: `plans/2026-12-16-in-game-test-runner.md`. Verbs of the crawl (`tools/crawl.ts`) grow from this list.
+      Owner call 2026-12-17: not all of this now, keep the list. Plan: `plans/archived-plans/2026-12-16-in-game-test-runner.md`. Verbs of the crawl (`tools/crawl.ts`) grow from this list.
 
       Player actions still missing
       - Build-file helper to level a character to N (see k03r character builds). The level-up screen itself is `ikl3 Level-up screen for walkthrough specs`.
@@ -192,23 +192,18 @@ items:
     ts_touched: 2026-12-17T18:40:50Z
   ikl3:
     title: Level-up screen for walkthrough specs
-    status: now
+    status: backlog
     priority: 8000
     body: |-
-      plans/2026-12-17-level-up.md
+      `editor`, `skill_add`, spec/crawl auto-spend, and route policy docs are implemented. The named `specs/level-up.json` and `level-up-ignore.json` files are absent. One Mutants Rising attempt crashed after `c` on `op_has_trait: Trait out of range`; digest has no spec report, so it is not proof.
 
-      Draft. Do not build until Status is ready.
-      Next: owner reads the plan.
+      Remaining acceptance: successful skill spend, `leveling: ignore`, perk selection/random-seed repeatability, and state readback on vanilla.
 
-      Owner call 17-12-2026: spend as soon as a level-up is offered, before the next field action. Policy from the route guidance. Initial priority Speech 120, Science 100, then Repair. Perks random or an ordered list. Traits are not on that screen.
-
-      Added to the plan: leveling ignore is an opt-out for a probe. Walkthroughs still spend on offer. A key sequence is not a second format. skill_add stays the spend path.
-
-      Implementation started. editor and skill_add are in the test-agent build. The runner spends on offer. Proof specs are specs/level-up.json and specs/level-up-ignore.json. Live proof is waiting because session fools-errand is using the runtime.
+      Next: run one focused vanilla proof only if a selected earned route needs level-up behavior.
     ts_created: 2026-12-17T19:29:05Z
     ts_started: 2026-12-17T19:29:46Z
     ts_done: null
-    ts_touched: 2026-12-17T20:15:14Z
+    ts_touched: 2026-12-19T19:16:16Z
   zn53:
     title: Fix up desktop telemetry viewer UI
     status: done
@@ -258,13 +253,390 @@ items:
     ts_touched: 2026-12-18T17:13:19Z
   gq7q:
     title: Align runner vision and clean up stale plans, docs, and code
-    status: backlog
+    status: now
     priority: 12000
     body: |-
-      Requirements source: `plans/2026-12-19-test-runner-requirements-and-goals.md`.
-      Roadmap: `plans/2026-12-19-semantic-live-test-runner-implementation-plan.md`; phase briefs under `plans/phases/`.
-      Scope: align runner-owned docs/work items to the three workflows (quest regression, interactable chaos, AI-led one-off investigation), then proceed one phase at a time. Review roadmap and Phase 1 before implementation. This item does not authorize broad unrelated cleanup.
+      Phase 2 and graph foundation passed review. Vanilla acceptance proved the two-conversation ACMynoc consequence from a recorded patched baseline; fixture coverage includes rename/reorder, stale and ambiguous identity, and failed/reverted proof. Graph source and runner deliveries are committed: `393e729` (modder), `695a9ec`, `14e6487`; CE target metadata commit `c02056b5`, runner Phase 3 slice `b4ab2f1`, typed selectors `cfff792`, reachable off-screen centering and safe CLI help `1031525`; telemetry filter fix `401c325`. New vanilla live proof on Temple Entrance used patched map setup, then resolved Klint ID 24 / PID 16777219 / SID 751 from a complete 22-target list. A normal walk click moved the player tile 17488 -> 20700 while Klint's identity held and route steps refreshed 23 -> 1; pointer action opened Klint's dialogue. `exit:Temple: Foyer` also selected the exit semantically and reached the next map through a normal click. The destination immediately started combat; the game process exited with code `null` on player turn and no combat result, recorded as F074, unresolved. A neutral Klint option advanced to the farewell reply and `[Done]` but CE did not confirm its handler token/status, so the route refused it without retry. Both game sessions are ended; no Fallout process remains. Phase 3 remains open for reusable semantic waypoint plans and live actor relocation. `start --help`/`-h` print usage without launching a game. Route suite passes 61/61. Next: continue Phase 3, while investigating the combat-session exit and dialogue dispatch confirmation gaps.
+
+      2026-12-19: Fixed stop ordering exposed by delayed vanilla combat. Normal stop settles automated combat; manual combat requires completion or --force yes. F074 records that one recovery fight settled but a second delayed encounter was unresolved at shutdown. Route suite 64/64; live stop integration remains unverified. Phase 3 still open for waypoint plans and actor relocation.
+
+      2026-12-19 Phase 3 accepted after review: semantic waypoint walk supports who/name/script targets, re-resolves per segment with an eight-attempt bound, and refuses ambiguous matches. Moving-target fixture plus patched-setup vanilla Klint walk passed; report is _runs/vanilla/f2-sessions/2026-12-19T13-11-20-916Z/phase3-semantic-walk-demo.report.json. Startup known findings F022/F060/F061/F064/F065 were emitted; no combat or crash. Full suite 66/66. Klint dialog handler confirmation and live stop-in-combat integration remain non-blocking investigations. Phase 4 is next per roadmap.
+
+      2026-12-19 Phase 4 started. Semantic destination resolution now selects the named Exit Grid when a co-located blocker shares its tile; fixture and route suite pass 66/66. Live navigation confirmed Temple exit is physically gated by challenge progression. Phase 4 acceptance is continuous unmodified new-game Temple-to-Arroyo; checkpoints are only for focused follow-ups. Generic gate investigation must derive candidate locks/prerequisites/alternate exits from the selected profile and live evidence, with uncertainty.
+
+      Roadmap and Astra review supersede the prior exit claim. A co-located blocker produced a false destination. Phase 4A verifies input scope, provenance, true exits and one door. Follow plans/phases/2026-12-19-phase-4-earned-route.md for mechanic checks, composition and continuous acceptance in order.
+
+      4A underway. CE 4463fc7b built and bundled in ff14dd5. Runtime graph confirms eight loose compiled scripts on vanilla. Treat as diagnostic. Removed default replay/travel healing and preserved unknown checkpoint provenance. Route tests 66/66. Next static exit evidence and bounded door spec.
+
+      4A Foyer door diagnostic reported 5/5 and both fights ended at report time; delayed combat resumed and killed the player afterward, so this is not accepted Temple-route evidence. Suite 67/67 is infrastructure context only. See Phase 4 plan for evidence and remaining clean vanilla comparison/4B trap choices. No trap outcome inferred.
+
+      Graph 2026-12-19.4 retains spatial regions. ARCAVES 18 candidates all elevation 1, outside the Foyer diagnostic. Suite 68/68. Actual trap outcomes and clean comparison still open.
+
+      Trap tuning deferred unless it blocks a scenario. Walkthroughs are reference material only. Continue with required gameplay verbs and graph-driven route discovery.
+
+      4B isolated door lockpick passed 3/3. Route suite 69/69. Session closed. Next inventory delta from container loot.
+
+      4B isolated loot passed 2/2 with verified 0 to 1 item count. Suite 70/70 includes interrupted loot readback without repeated transfer. Next timed item use.
+
+      Phase 4B timed-use check is committed but unverified. Loot passed; CE inventory_use timed out before acknowledgment. Next: redesign timer invocation without blocking the protocol, then rerun the bounded spec. Workflow/read map: _architecture/ARCHITECTURE.md; agent-feed work is tracked separately.
+
+      Phase 4B: redesign committed next; bounded test-agent timer choice avoids the modal timeout while keeping CE's explosive handler. Run the existing isolated spec only after commit; the earlier player-use attempt was unverified.
+
+      Timed-use WIP: the 5-step check passes protocol and timer scheduling; vanilla Traps roll caused premature detonation, so delayed barrier effect remains unproven. Plan now requires graph-identified barrier plus explicit success fixture. Next runs only after fixture changes.
+
+      2026-12-19: Scope reset. Review and implement the bounded agent-work process in plans/2026-12-19-agent-work-process-architecture-and-telemetry.md before new live runs; Phase 4 timed-use remains diagnostic only.
+
+      2026-12-19: Added the session work contract and process-plan pointer to AGENTS.md so fresh sessions inherit scope, reading, live-run, checkpoint, commit, and review-gate rules. Navigation index remains next.
+
+      2026-12-19: Process plan delivery 1 complete: AGENTS.md temporary work contract plus architecture runtime/ownership/query map. Anchors checked with targeted rg; no game run or tests. Next gate: user review, then agent-feed design/implementation.
+
+      2026-12-19: Starting process-plan delivery 2. Implementing a bounded `f2.ts listen` feed projected from in-memory telemetry; live viewer and durable file filters remain independent. No game run.
+
+      2026-12-19: The short roadmap is plans/2026-12-19-semantic-live-test-runner-implementation-plan.md; corrected its stale status to show the process plan active and Phase 4 paused. Agent feed pages are bounded at 500 and stop after session end.
+
+      2026-12-19: Delivery 2 passed: five agent-feed fixtures and CLI help. Central roadmap identified at plans/2026-12-19-semantic-live-test-runner-implementation-plan.md; linked from AGENTS.md and README.md, with continuous-update rules for checkpoints, commits, phase changes and handoffs. Phase 4 remains paused; next delivery 3 awaits review.
+
+      2026-12-19 reconciliation: Phases 1–3 are accepted, marked complete in the central roadmap, and archived under archived-plans/. Phase 4 is partial/paused (4A and 4B diagnostics only); Phase 5 is queued. Process-plan deliveries 1–2 are complete; delivery 3 is the next gap audit. Level-up implementation exists, but vanilla acceptance remains queued conditionally; the only located live attempt crashed in Mutants Rising setup and is not proof. No game run/tests were used for this reconciliation.
+
+      2026-12-19 process delivery 3 audited: route loop caps probes/repairs/replans/time and per-action retries; tests cover elapsed stop and interrupted-action-only retry. Repeated menu/divergence stops are present. No aggregate action-count or damage budget is enforced; the work contract remains explicit about declaring both. No extra guard layer or tests added. Next: delivery 4 outcome applicability audit.
+
+      2026-12-19 process delivery 4 audit passed: character stats/perks/skills feed tri-state guard evaluation (false pruned, true accepted, unknown retained as assumptions); action preconditions are currently constant true. probability, retryLimit, resourceDeltas have no producers/consumers. Adapter emits coarse effect outcomes; search skips failure outcomes and ranks terminal/irreversible risk, but not odds or unmodeled material side effects. survival.ts uses externally supplied damage/ammo ranges and retry classifications separately. No fields/fixtures added without graph/runtime evidence. Next: delivery 5 reusable workflow extraction.
+
+      2026-12-19 process delivery 5 complete: created portable .agents/skills/jookoi-infrastructure-plan-work/SKILL.md with start card, scoped delivery/review/commit workflow, bounded runtime protocol and stall handoff. AGENTS.md now points to the skill while preserving Fallout controls. Skill validator passes; no runtime or game tests. Next: integrated review of deliveries 1–5, then one bounded proof question.
+
+      2026-12-19 integrated review of deliveries 1–5 passed with scoped gaps. Delivery 3 audit now also records f2.ts stop calling combat fight without turn/time/damage limits (eight idle turns only). Delivery 4 unsupported outcome odds/side effects remain unknown. Delivery 5 skill is validated and AGENTS points to it. Delivery 6 validation is declared in the plan: vanilla diagnostic, desert1.map, one Rat, normal stop; 120-second and 10-HP external limits; patched evidence only. No test run yet.
+
+      Delivery 6 setup attempt 1 failed before combat: desert1 teleport returned ok but observation/digest stayed worldmap with no loaded map. No actor spawned; normal stop ended session. 64 startup self-checks passed with unrelated probe diagnostics. One targeted retry changes map to artemple.map, which has prior live-load evidence.
+
+      Delivery 6 remains blocked. Attempt 1: desert1 teleport returned ok but screen stayed worldmap and no map loaded; stopped without combat. Attempt 2: artemple loaded, but the live setup command auto-settled combat before normal stop; digest shows 15 attacks, combat-end, player Narg dead, Klint hostile at 39 HP. Session was stopped from main-menu. This is setup failure and not stop proof. No more live attempts until an offline-reviewed startup --setup method and safe encounter meet the 120s/10-HP budget.
+
+      Owner correction, 2026-12-19: vanilla Temple of Trials is mandatory for normal opening; starting equipment/wider progression are gated until challenge completion. Forcing/driving the blocked exit is an invalid failing route. Phase 4D must complete challenges with player-legal actions and use the actual exit when available. Combat-stop diagnostics used map jumps and did not interact with or test the Temple exit.
+
+      2026-12-19: portable live-tool/desktop, source-reading and handoff rules moved to tracked docs/agent-workflow.md; linked from AGENTS.md, README and applicable skills. Campaign planning now consumes developer story/progression notes as hypotheses and graph goals as evidence.
+
+      2026-12-19: user clarified future games normally provide prose design docs only; skill now builds initial catalog/blocker map from docs, then refines with graph or targeted investigation. Current Fallout 2 task uses four supplied research docs; Mutants Rising design docs are a later transfer example, after a continuous vanilla example.
+
+      2026-12-19: user requested bulk graph drilldown and a review-grade system lifecycle document. Added `route.ts survey` to recursively search selected/all goals and export goal/producers/blockers CSV plus compact JSON; documented data types and algorithm flow in docs/system-lifecycle.md. Future game workflow defaults to prose design docs; curated quest lists optional.
     ts_created: 2026-12-18T22:53:08Z
+    ts_started: 2026-12-19T00:13:03Z
+    ts_done: null
+    ts_touched: 2026-12-19T20:29:49Z
+  n3rp:
+    title: Add configurable AI telemetry feed
+    status: backlog
+    priority: 13000
+    body: Add an agent-facing live selector for requested event types and state fields. Keep viewer output full and durable logs meaningful by default; verbose remains opt-in. Avoid boot logs and raw object dumps unless explicitly requested.
+    ts_created: 2026-12-19T18:18:24Z
     ts_started: null
     ts_done: null
-    ts_touched: 2026-12-18T22:53:31Z
+    ts_touched: 2026-12-19T18:18:24Z
+  ya72:
+    title: Map vanilla main quest into phased route examples
+    status: now
+    priority: 14000
+    body: |-
+      Session: 19-12-2026 20:41. Status: ready.
+
+      ## Context
+
+      Build a graph-derived vanilla main-quest route in independently rerunnable sections. The Temple is mandatory: complete its challenges with player-legal actions before the starting equipment and wider progression open. Forcing its blocked exit invalidates the run.
+
+      Use the earned opening as a reusable checkpoint for focused follow-up specs. Full-playthrough acceptance still starts at New Game and includes the opening. Keep quest routes as public vanilla examples; mod-specific specs remain local.
+
+      ## Source and method
+
+      - Use `--profile vanilla` and its cached dependency graph. Check manifest/builder inputs through the indexer; refresh only when the cache reports changed inputs or builder identity.
+      - Map the campaign backward from its actual ending and forward from New Game. Separate required gates, optional/parallel quests, alternatives, and unresolved edges.
+      - Treat graph paths as candidates. Use walkthroughs only to interpret unfamiliar mechanics, never as the executable step list.
+      - Do not run the game during static mapping. Live play begins only for a named question or to validate a reviewed spec.
+
+      ## Deliverables
+
+      1. **Validate and pin graph provenance.** Reuse the current vanilla cache if inputs still match. Record graph hash, builder version, coverage gaps, and refresh decision.
+      2. **Map the main-quest backbone.** Record ending goal, joins, locations, transitions, graph goal/effect IDs, confidence, and open dependencies. Do not guess the next location from memory.
+      3. **Define the opening seed.** Split it into (a) unmodified New Game through all Temple challenges and the actual exit, then (b) earned Arroyo arrival through its route-relevant quests and the graph-supported departure. Mark optional Arroyo quests separately and retain every meaningful branch consequence.
+      4. **Create phased vanilla examples.** Add graph-derived specs and a manifest for Temple, Arroyo, and the next proven section. Store incoming/outgoing state contracts; save an earned post-Arroyo checkpoint for focused follow-ups. Track shared vanilla examples in git; keep mod-specific routes ignored.
+      5. **Extend the backbone by section.** Choose the next location from graph paths and verified transitions. Add the next section only after its entry state, goal, alternatives, and evidence are concrete.
+
+      ## Acceptance
+
+      - The map links every claimed gate/transition to graph evidence or labels it unknown.
+      - Temple and Arroyo specs use real play and semantic goals; no `goto`, setup, forced exit, or pre-existing save can pass the opening seed.
+      - Focused sections can reuse an earned checkpoint with a compatible profile/engine; continuous acceptance always includes New Game through the opening.
+      - Specs assert decision-relevant outcomes, including quest completion, lockouts, faction/hostility changes, combat, rewards, and resource costs when graph evidence exposes them.
+      - Public vanilla examples are runnable with a local vanilla profile; game files and saves stay outside the repository.
+
+      ## Fold-out
+
+      `specs/campaign/main-quest-map.md`, the section manifest/specs, the campaign-planning skill's sharing rule, and this plan's link in the central roadmap.
+
+      ## Implementation deviations
+
+      - The E2E skill currently says all campaign specs are ignored. Update that rule: reusable vanilla examples are shared; mod-specific/local routes remain ignored.
+
+      2026-12-19 checkpoint: corrected opening to Temple of Trials → Arroyo. Vanilla terminal search stopped after one expansion with no candidates because ending:endgame_slideshow:script:encfite:map_exit_p_proc has no producer in the slice; treat as graph coverage gap, not impossible gameplay. Added tracked vanilla map/manifest and shared-example ignore rule. Next inspect graph producer coverage and Arroyo ordering; no live run.
+
+      Added user-provided main-story outline and XP/gear/companion curriculum as design input. Treat sequence, totals, thresholds and rewards as hypotheses; verify via graph and modder references. Avoid extended dependency-only full-route search when linkage is absent; proceed with bounded verified sections.
+
+      2026-12-19 checkpoint: added jookoi-game-route-reference skill. User supplied story, progression, quest-catalog and blockage notes are design/research inputs; catalog and blockage map saved as provisional, with graph objective index from reused vanilla cache. Scope now includes one continuous New Game-to-ending spec and one reviewed bounded run; Mutants Rising deferred until vanilla tuning.
+
+      2026-12-19 checkpoint: added map_exit_p_proc→exit adapter action; focused search after global:499=1 returns one supported terminal exit candidate (projection proof only). Added route survey CLI for bounded recursive searches across all/selected goals and CSV/JSON maps; vanilla all-goal offline run is underway. Expanded lifecycle architecture/data/algorithm handoff. No live game validation started.
+
+      2026-12-19 checkpoint: while the route survey fix is owned elsewhere, tightened the vanilla campaign manifest: graph goals are candidates until required status is evidenced; split readiness, GECK path and ending gate phases; separated tanker departure from terminal ending trigger. Updated route-map next step to use a bounded all-goal batch and targeted live probes only.
+
+      2026-12-19 checkpoint: linked the tanker departure hypothesis to indexed fuel, NavComp, tanker FOB-use and Navarro FOB-acquisition candidate IDs; explicitly states those milestone producers do not yet prove the departure condition. Reviewed E2E and SPEC-GUIDE combat text; both correctly say sturdy healing defaults off and is diagnostic-only.
+
+      2026-12-19: bulk state search is the wrong tool. Story survey follows quest globals and talk/use/spatial/map enter-exit only. Karma titles (45270 writes), reputation, map_update, script_variable and reg_anim are consequences or noise. Rule is in docs/campaign-planning-notes.md. Do not rerun the 110-goal search.
+
+      2026-12-19: hub variables are classified by degree and quest linkage, not by Fallout names. Join numeric and named reads first. Quest-linked vars stay (vanilla median 2 writer scripts). Shared meters and co-written bundles are constraints, not producer searches. Local timers are small and stay when the quest uses them. Rule in docs/campaign-planning-notes.md.
+
+      2026-12-19: reputation and karma stay on the quest step. 168 of 587 quest-variable writers guard on those meters, 167 of them on player reputation. Carry the value from the route start and the route's own writes. Do not search the other writers.
+
+      2026-12-19: objective set is completionist. Blockage map is gate kinds, not a quest filter. Pull shared meters, co-written bundles, unread scratch and shared-machinery entry points out of the search expansion. Keep their reads and writes on the current step.
+      2026-12-19: Foyer smoke's 5/5 result was invalid as route evidence: later combat resumed and killed the player. AP was ordinary; fatal telemetry records a Lesser Scorpion hit. Spec adds an interior walk and explicit Stimpak aid (PID 40 below 50%, replenish to 5). Runner checks combat turns and completed field actions, recording use/refill proof. Interior tile 24508 is still a candidate pending fresh observation. Validation is blocked until `run` can start New Game in the existing process; current code stops/relaunches and the CE test-agent protocol has no in-process New Game command.
+      2026-12-20: widget spec picker uses explicit `picker.include` metadata. The Foyer door diagnostic is now explicitly labeled partial and selectable; its 5/5 result is not Temple-route evidence. Other uncurated local diagnostics remain hidden. Quest planner and Runner usage links are available. Next executable target is one continuous New Game Temple spec covering the required areas/challenges through the actual exit to Arroyo, with the door only an internal milestone. No such spec exists yet.
+      Campaign run design: one continuous New Game run includes Temple and produces earned milestone saves. Section runs require a checkpoint from a successful full/preceding run plus an incoming-state contract. Manifest sections currently have no executable specs or checkpoints; the widget must not imply otherwise.
+      2026-12-20: latest CE suite run used vanilla profile and the configured original game folder; recorded binary hash matched the then-current source build. Telemetry shows the player died, then later checks ran at main-menu/unknown, so those checks are invalid follow-up evidence. `run` failed to reset from `unknown`; runner now requests normal return to main menu in-process. Viewer controls now require the selected authenticated live session instead of auto-switching to another game; widget launch moved before engine readiness.
+
+      2026-12-19: the graph and index are mappings for the pack, search, spec and live run. The hub cut belongs in the backward slice, documented in docs/system-lifecycle.md. The builder keeps the edges and the index keeps every goal.
+
+      2026-12-19: co-written 0/1 sets collapse to one boolean group. Karma titles are that group, driven by the computed player-reputation write. Town reputation is a counter group: one rule, separate numbers. Co-write alone does not merge unrelated quest flags.
+
+      2026-12-19: a query follows edges from the goal in hand. A shared meter is a property of that edge, not a link to every other writer. Another quest is adjacent only when this producer reads or writes that quest variable. matchingGoalIds currently does the cross-product.
+
+      2026-12-19: draft plan plans/2026-12-19-dependency-graph-mapping-cleanup.md. Survey rerun waits on its slice check. No code until the plan is approved.
+
+      2026-12-19: cleanup plan stays draft. Identity is a derived file, not a snapshot rewrite. Groups do not collapse member values. Failure set is the three 1547-action goals in goal-survey.json. Pass cap is sliceActions <= 40.
+
+      2026-12-19: cleanup plan stays draft and now includes the dependency-graph viewer. Edit assets/dependency-graph sources, rebuild the HTML, do not hand-edit dependency-graph-viewer.html. Walk uses mapping classes when a mapping file is loaded.
+
+      2026-12-19: cleanup plan stays draft. Viewer keeps Everything and Story. Adds a Quest view that draws the quest, its tracked variable, the scripts on that variable, and neighbor quests only.
+
+      2026-12-19: viewer walk, around, Chain 3 and Connect share the route slice fan-out. isHub at 20 links is not the rule. Mapping file uses the slice stop table. Plan stays draft.
+
+      2026-12-19: viewer plan keeps karma and reputation as nodes. Edges stay hidden until the node is selected, then Changed by and Checked by list every script. Not deleted from the graph. Plan stays draft.
+
+      2026-12-19: viewer split is Everything shows meters, Story hides those nodes, Quest is the tighter mode, Dialog and Code stay. Plan stays draft.
+
+      2026-12-19: Dialog Flow hides per-line message nodes and collapses meter writes to one line. Quest-variable writes stay. List keeps every effect. Plan stays draft.
+
+      Mapping and Dialog Flow checked against f28265dd. See plans/2026-12-19-dependency-graph-mapping-cleanup.md for the open Den benchmark and karma classification decision. Search tuning remains paused.
+
+      Align original graph support through the CE fork into the tracked runner copy. Preserve CE overrides and local configuration.
+
+      Verified CE viewer sync and corrected Everything selection highlighting against upstream on bcjones. Builder 2026-12-19.5 verified on a fixture. Pinned graph untouched.
+
+      Shared graph changes also requested upstream. Rebuild public modder skill examples separately with variant-specific API data. Runner graph cache stays pinned.
+
+      Verified separate stock and fork CE example builds and offline viewer checks. Shared graph code matches. Engine-specific tables remain separate. Runner skill matches ce-fork.
+    ts_created: 2026-12-19T19:43:07Z
+    ts_started: 2026-12-19T19:43:07Z
+    ts_done: null
+    ts_touched: 2026-12-19T22:19:31Z
+  et3b:
+    title: dependency graph mapping cleanup
+    status: backlog
+    priority: 15000
+    body: |-
+      Session: 19-12-2026 22:28. Status: ready.
+
+      ## Context
+
+      The builder records a mapping for later tools. It is not the route. The cycle is in [`docs/system-lifecycle.md`](../../docs/system-lifecycle.md): cache, route index, reference pack, request, backward slice, bounded search, spec, live run.
+
+      The failure is in the walk, not in missing quests. The objective set stays completionist. [`specs/campaign/vanilla/blockage-map.md`](../../specs/campaign/vanilla/blockage-map.md) lists gate kinds, not the quests to keep. The baseline is the section below. Do not refresh the graph to reproduce it.
+
+      ## Baseline
+
+      Artifact: [`specs/campaign/vanilla/graph-survey/goal-survey.json`](../../specs/campaign/vanilla/graph-survey/goal-survey.json). It does not store the argv. It does store the limits that ran: `expansions` 2500, `maxRunSeconds` 300, `top` 1, request `seconds` 10. Work index: `../_runs/vanilla-main-quest-work/`. Snapshot: `../_runs/f2-graph-cache/vanilla-110a4550b9fa088b4f7b/snapshot-f28265dd050b3a040a8a94c5-64ce9bbe.json`. Cache key `f28265dd050b3a040a8a94c53eeb72b459ff414bd7f7220f8a7c78995f4caa4b`, builder `2026-12-19.4`, graph schema 2. 110 goals were searched. 81 have `sliceActions` 0–9, 16 have 10–39, 10 have 40–99, 3 have 1547.
+
+      | Goal | sliceActions | expansions | stopReason |
+      |---|---:|---:|---|
+      | `goal:quest:1501-200-100` | 1547 | 1 | `top-k-found` |
+      | `goal:quest:1501-201-101` | 1547 | 1 | `frontier-budget` |
+      | `goal:quest:1501-202-550` | 1547 | 1 | `top-k-found` |
+
+      Those three are the failure set. The 10 goals in the 40–99 band are not part of this check.
+
+      ## Decision
+
+      Keep every builder edge and every goal. Do not rewrite the snapshot. Identity and groups live in a separate derived file. The slice reads that file and follows only the edges defined below.
+
+      Status stays `draft` until these rules are accepted. No implementation before that.
+
+      ## Derived file
+
+      Path: `../_runs/f2-graph-cache/<cache-dir>/route-mapping-<graphHash>-<mappingSchema>.json`.
+
+      `mappingSchema` is an integer owned by the route code, starting at 1. The loader accepts a file only when both `graphHash` and `mappingSchema` match. A classifier change bumps `mappingSchema`. The same graph hash must not reuse the old file.
+
+      The snapshot stays byte-inspectable. Edges keep the text they have now (`global_var(0)`, `GVAR_PLAYER_REPUTATION`, and any computed write). The derived file only adds cell ids and group records.
+
+      ## Identity
+
+      A variable node already has `props.number` and `label` (`story.js` `variable(number)`).
+
+      A token is that cell when it is any of:
+
+      - the label
+      - the decimal `props.number`
+      - `global:` plus that number
+      - the inside of `global_var(...)` when that inside is the number or the label
+
+      `cellId` is `global:<number>`. Each alias record stores the cell id, the variable node id, the label, the number, and the surface forms actually seen. `global_var(0)` and `GVAR_PLAYER_REPUTATION` are one cell because variable 0 is labeled `GVAR_PLAYER_REPUTATION`. Neither string is deleted from the snapshot.
+
+      Count writers and readers only after this join. A token that matches no variable node stays its own unclassified fact.
+
+      ## What a group preserves
+
+      A boolean group does not collapse members into one bit. Each member keeps its own value and its own unknown state. A read or write of member A is not a read or write of member B. Co-writing does not mean the members are interchangeable.
+
+      ```text
+      members: [{ cellId, zeroWrites, oneWrites, computedWrites, otherLiteralWrites, unknownWrites }]
+      ```
+
+      The group record is only a slice-stop annotation on those cells. The step still stores which member it read or wrote.
+
+      No-merge: if any member has `computedWrites > 0`, `otherLiteralWrites > 0`, or `unknownWrites > 0`, do not create the group. If the evidence minimum below fails, do not create the group. Those cells stay ungrouped.
+
+      ## Classification
+
+      Let `scriptCount` be the number of `script` nodes. `cutoff = floor(0.10 * scriptCount)`. On this snapshot that is 145.
+
+      A procedure write set is the set of cells assigned by `set_global_var` in that procedure. `exactCount(S)` is the number of procedures whose write set equals S.
+
+      | Class | Signal | If the signal fails |
+      |---|---|---|
+      | Quest variable | A `tracked by` edge from a `quest` node ends at this variable node. | Not a quest variable. |
+      | Boolean group | Filter each procedure's write set to cells whose writes are all literal `0` or `1`. A bundle has at least 2 cells, appears in at least 20 procedures, contains no quest variable, and every procedure that writes any member writes the full bundle. Non-boolean side effects do not split the bundle. Keep each member's value, identity and evidence. | No group. |
+      | Shared meter | Not a quest variable, not a boolean-group member, and `writerScripts >= cutoff` or `readerScripts >= cutoff`. | Not a shared meter. |
+      | High-fanout unclassified | `writerScripts >= cutoff` or `readerScripts >= cutoff`, and the cell is not a quest variable and not in a boolean group. | Normal ungrouped fact. |
+      | Scratch | Route fact key starts with `script:` or `frame:`. | Not scratch. |
+
+      There is no counter-group class. Town reputation cells sit under the cutoff (43–72 writer scripts, 1–7 reader scripts), so they stay ungrouped. A name pattern is not a signal. Unknown stays ungrouped.
+
+      Quest variable wins over fan-out. If a quest variable also has `writerScripts >= cutoff`, follow it, and record `quest-variable-wide`. Do not hide it inside a group.
+
+      ## Slice
+
+      Seed the queue with the goal's quest cell, or the terminal fact when the goal is a terminal effect.
+
+      An action enters the slice when one of its outcomes writes the cell being expanded.
+
+      For each guard cell F on those outcomes:
+
+      | F | Slice |
+      |---|---|
+      | Scratch, boolean-group member, shared meter, or high-fanout unclassified | Keep F on this action. Do not enqueue F. |
+      | Quest variable of another quest | Enqueue F. That quest id is a neighbor. |
+      | Anything else ungrouped, with writer scripts under the cutoff | Enqueue F. |
+
+      A neighbor quest is only a quest id reached by that second row. Two goals that both mention a shared meter are not neighbors. `matchingGoalIds` goes away.
+
+      ## Survey report, separate from search
+
+      The producer report is unchanged: one row per producer of every goal, from the compact index, with no outcome shards.
+
+      A blocker row is one triple `(goal, producer, guard cell)` from that goal's own producers. It names the guard cell and whether the slice stopped on it. It does not list other goals.
+
+      A neighbor row exists only for a quest id added by the slice rule above. The check that real links survive: every neighbor quest id must be one whose tracked cell is a guard cell or a write cell of this goal's producers. A fixture where one producer writes another quest's tracked cell must emit that neighbor. The Sierra lockout, Sierra password, Skeeter part, and brain bot must remain four cells and must not form a group.
+
+      Forward search, state copies, and the per-goal clock stay out of this change. They wait until the slice check passes.
+
+      ## Viewer
+
+      The page people open is generated. Edit the sources in `.agents/skills/jookoi-fallout2-modder/assets/dependency-graph/` (`app.js`, `app.css`, `app.html`). Do not hand-edit `assets/dependency-graph-viewer.html`. Rebuild it with `node .agents/skills/jookoi-fallout2-modder/scripts/build-dependency-graph.js`. This repo's skill is a copy. Edit the source in `../jookoi-fallout2-modder-ce-fork/.agents/skills/jookoi-fallout2-modder`, then copy it here, then rebuild.
+
+      Everything keeps every node and every edge, including karma titles, player reputation, and their up and down writes. That is the view where a meter shows everything it touches. Story is the filter that leaves those nodes off the canvas. Dialog and Code stay their own modes. Quest is a new button beside them in `app.html`. It is not the default. Switching views does not delete anything from the snapshot.
+
+      Quest view draws only:
+
+      - the selected quest, or every quest when none is selected
+      - the variable on its `tracked by` edge
+      - scripts with a `sets` or `reads` edge on that variable
+      - a neighboring quest only when the slice rule names it
+
+      It does not draw shared meters, boolean-group members, scratch, high-fanout unclassified cells, or the scripts that only touch those. Story makes the same omission for those cells, and it still draws the other scripts, quest variables, towns, and maps. Everything is where those meter nodes and their edges are visible. The variable panel, opened from Everything, still lists every Changed by and Checked by row.
+
+      `walk`, `around`, Chain 3, and Connect use the same fan-out as the route slice. `STORY` follows every `reads` and `sets` edge. From a quest variable that is not a hub, the next step is every script that touches it, and the step after that is every other variable those scripts touch. `isHub` only stops a variable with more than 20 such links, and a script with more than 60. A quest variable with 21 writers is dropped. A meter with 19 links is followed. `around` adds every `reads` and `sets` target of the town's scripts, then deletes hubs after they have already been pulled in. Those cutoffs are not the mapping rule.
+
+      When a mapping file is loaded, Story, Quest view, `walk`, Chain 3, and Connect use the slice stop table. They do not follow a scratch cell, a boolean-group member, a shared meter, or a high-fanout unclassified cell, and Story does not draw those nodes. They still walk a quest variable, including `quest-variable-wide`. `around` stops before adding those cells. With no mapping file, Story and Quest view still hide a variable `isHub` would skip, and Quest view limits itself to quests, their `tracked by` variables, and the scripts on those variables. Everything does not use that stop. It draws and walks the full graph.
+
+      What the variable panel shows, without hiding any edge:
+
+      - `cellId`, the variable node id, and every surface form (`global_var(0)` and `GVAR_PLAYER_REPUTATION` stay listed).
+      - The class: quest variable, boolean-group member, shared meter, high-fanout unclassified, or ungrouped.
+      - For a boolean-group member, the other members as their own rows, each with its own `0` and `1` counts. The panel says a read of one member is not a read of another.
+      - The existing Changed by and Checked by lists stay complete.
+
+      An up or down write stays the value on a `sets` edge, not a second node. Member values stay separate. This is presentation. The snapshot and the mapping file do not drop the edges.
+
+      Dialog mode today is a graph of scripts, message files, and one node per message line (`VIEWS.text`). The conversation itself is the Flow list in the side panel, and that list prints every effect before the options, including each karma `set_global_var`. That is the same noise as the map, inside one script.
+
+      Dialog keeps the Flow and List switch. Flow becomes the clean read:
+
+      - One row for what the NPC says, then one row per option: the line, the IQ or reaction tag, the condition, and the procedure it opens.
+      - A quest-variable write stays on the option that does it.
+      - Shared-meter and boolean-group writes on that option collapse to one line, such as "reputation changes", and the existing Changed by detail still lists each member.
+      - Scratch writes stay off Flow unless List is selected.
+
+      List stays the full procedure dump. The canvas for Dialog stops drawing `message-id` nodes. Those lines stay in the Flow text and in Everything. Message files stay on the canvas so the script is still tied to its file.
+
+      The check is visual, on the rebuilt page, against cache `f28265dd`. Everything shows reputation with both surface forms and its edges, and one karma title lists the other titles as separate members. Story does not draw those nodes. Quest view of `goal:quest:1501-200-100` shows that quest, its tracked variable, and the scripts that set or read it, and it does not draw the reputation writers. The Sierra lockout is not grouped with the Skeeter part. Dialog Flow for one `talk_p_proc` shows the spoken lines and options, with reputation as one line rather than nine `set_global_var` rows, and List still shows every effect. Code stays its own mode.
+
+      ## Checks
+
+      No live game. No graph refresh.
+
+      Repeat only the failure set, slice measured, forward search not the thing under test. The 40-action figure was a heuristic benchmark, not a correctness boundary; compare with the baseline and inspect retained/stopped dependencies:
+
+      `node tools/route.ts survey --work ../_runs/vanilla-main-quest-work --out <a new directory> --goals goal:quest:1501-200-100,goal:quest:1501-201-101,goal:quest:1501-202-550 --expansions 1 --max-seconds 30 --top 1`
+
+      Pass if each goal is present, the shared-meter fan-out is substantially reduced from 1,547 actions, direct quest dependencies are retained, and the neighbor/Sierra checks pass. Record the measured counts and reduction percentage. There is no absolute action-count cap; candidate/search status is not the slice acceptance metric.
+
+      Also pass: all 110 goals still present in a graph-only producer report. `global_var(0)` and `GVAR_PLAYER_REPUTATION` share one `cellId`, and both strings still occur in the snapshot.
+      The nine karma titles form one boolean bundle when all procedures that write any member write all nine, including procedures with additional computed reputation effects. Keep every title as its own cell. Sierra lockout/password and Skeeter/brain-bot facts remain independent.
+
+      ## Out of scope
+
+      Rewriting the builder effect list. Music and fades are already absent. Dropping side quests. Live play. A new solver. Frontier heap work before the slice check passes.
+
+      ## Deliverables
+
+      - [x] Derived mapping file, schema 2, no snapshot rewrite
+      - [x] Classifier with the no-merge rules above
+      - [x] Slice stops on group members, shared meters, scratch, and high-fanout unclassified facts
+      - [x] Producer report still covers every goal. Blocker rows are per-goal triples. Neighbor rows are quest-variable edges only
+      - [ ] Failure-set check: compare three goals to baseline; verify hub fan-out reduction and retained quest edges
+      - [ ] Viewer sources updated, HTML rebuilt, Everything unchanged, Quest view added and checked on `goal:quest:1501-200-100`
+      - [ ] Search copies and the per-goal clock, only after that check passes
+
+      ## Fold-out
+
+      - Slice and group rules stay in [`docs/system-lifecycle.md`](../../docs/system-lifecycle.md). Measurements stay in [`docs/campaign-planning-notes.md`](../../docs/campaign-planning-notes.md). The viewer walk stays described in the modder skill's `references/setup-and-tools.md`.
+
+      ## Implementation deviations
+
+      - Pinned-cache rerun: all three Den goals slice to 126 actions (91.9% fewer than 1,547). Graph-only report retains 110 goals, 1,499 producer rows, 1,264 blocker rows and 2,472 neighbor rows. Mapping schema 2 still emits no karma group because capped graph evidence does not prove complete writer sets. Do not claim grouping until graph evidence can support it.
+      - Builder source changed from 2026-12-19.4 to .5: added `--lang` alias, corrected option validation, normalized embedded API TSV newlines and updated builder identity. Route graph cache already keys on builder identity; adapter needs no schema-specific change. Keep the .4 snapshot pinned for this comparison and use a separate work index when checking .5.
+
+      - The 40-action cap was removed at the user's direction. Acceptance compares to the pinned 1,547-action baseline and audits edge relevance; no absolute slice-size threshold remains.
+      - Pinned checks in _runs/cleanup-check-a and _runs/cleanup-all-a. All 2,472 neighbor rows checked against producer guards or snapshot procedure writes. 1,264 unique blocker triples. Sierra and Skeeter checks passed. node --test tools/route/mapping.test.ts passed.
+      - Rebuilt both viewers. Offline Chrome on f28265dd showed 5,553 nodes in Everything, 2,323 in Story, four in Vic Quest. bcjones Flow/List retained 52 options with 9/122 effect rows. Karma member display remains unverified because no group qualifies. CE fork and runner HTML match after line ending normalization. Comparison against local origin/main found no committed style or app.js divergence.
+
+      - Tracked CE fork copy retained for standalone clones. Builder 2026-12-19.5 carries upstream language alias and unscanned count, with deterministic embedded TSV. Offline comparison of bcjones exposed an Everything selection flood through reputation. Restored upstream highlight limits independently of explicit path traversal. No graph refresh.
+
+      - Stock main and ce-fork share graph sources and builder, with separate API tables, hooks and validators. Each regenerated the four public examples under docs/examples, builder 2026-12-19.5. Offline Fallout 2 save/reopen retained 5,262 nodes on both. Restoration has nine source-only scripts. Check git worktree list before and after generation because switching branch during a build can mix artifacts.
+    ts_created: 2026-12-19T22:35:14Z
+    ts_started: null
+    ts_done: null
+    ts_touched: 2026-12-19T22:35:14Z
+  o65z:
+    title: Remove stale CE probe scripts before vanilla validation
+    status: now
+    priority: 16000
+    body: 'The suite''s default keep-open behavior left generated gl_f2*.int and hs_setglobalvar.int files in the original vanilla install. They are still present while session manual is running; do not remove files or stop that session without confirming it''s finished. Code cleanup/classification fix is in tools/probe-lib.ts, tools/probe-fork-suite.ts, tools/run-fork-probes.ts, tools/expect.ts, tools/digest.ts, tools/f2.ts, tools/f2-viewer.py, and tools/panel.html. Plan: _architecture/plans/2026-12-19-agent-work-process-architecture-and-telemetry.md. Next: after the live session ends, remove only files confirmed byte-identical to probe-build artifacts, then mark the vanilla install clean before route validation.'
+    ts_created: 2026-12-20T00:54:04Z
+    ts_started: 2026-12-20T00:54:04Z
+    ts_done: null
+    ts_touched: 2026-12-20T00:54:11Z

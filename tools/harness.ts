@@ -1,6 +1,6 @@
 import { DriverTimeoutError, GameDriver, ManualTakeoverError, type GameDriverOptions } from './driver.ts';
 import { diagnoseFailure, type FailureDiagnosis } from './diagnostics.ts';
-import { Expectations, matchExpectedError, type ExpectedErrorRule } from './expect.ts';
+import { Expectations, matchExpectedError, recoverReceived, type ExpectedErrorRule } from './expect.ts';
 import { Fixture } from './fixture.ts';
 import { Player, type Ask } from './play.ts';
 
@@ -92,7 +92,7 @@ export class TestContext {
         new Promise<never>((_, reject) => { const timeout = spec.timeoutMs ?? this.stepTimeoutMs; timer = setTimeout(() => reject(new Error(`step watchdog expired after ${timeout}ms`)), timeout); }),
       ]);
       const rows = this.driver.sliceSince(this.activeOffset);
-      const received = rows.flatMap((row) => [row.received, row]).filter(Boolean);
+      const received = rows.flatMap((row) => [recoverReceived(row), row]).filter(Boolean);
       if (received.some((row) => row.type === 'crash')) throw Object.assign(new Error('game crashed during step'), { status: 'crash' as StepStatus });
       if (received.some((row) => row.type === 'event' && row.name === 'script_error' && !matchExpectedError(row, stepExpectedErrors))) throw new Error('script error during step');
       if (received.some((row) => /Something went wrong with a ranged attack sequence!/i.test(String(row.text ?? '')))) throw Object.assign(new Error('ranged attack animation failure'), { status: 'anim_fail' as StepStatus });

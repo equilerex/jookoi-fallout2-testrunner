@@ -8,6 +8,7 @@ import type { CeSession } from './ce-control.ts';
 import { estimateTokens, renderExplanation } from './explain.ts';
 import { runLiveLoop, type LiveRunResult } from './loop.ts';
 import { indexObjectives } from './objectives.ts';
+import { writeWorkspaceIndex } from './deliveries.ts';
 import { formatPredicate } from './predicate.ts';
 import {
   ROUTE_SCHEMA_VERSION,
@@ -16,6 +17,7 @@ import {
   type WorkspaceIndex,
 } from './schema.ts';
 import { searchRoutes } from './search.ts';
+import { buildRouteMapping } from './mapping.ts';
 
 export interface RegressionReport {
   version: typeof ROUTE_SCHEMA_VERSION;
@@ -40,6 +42,7 @@ export interface RegressionReport {
 
 export interface AutoRunOptions {
   graphPath: string;
+  graphLabel?: string;
   modPath?: string;
   workDir: string;
   profile?: string;
@@ -49,6 +52,7 @@ export interface AutoRunOptions {
   checkpointReused?: boolean;
   tokenBudget?: number;
   findingsFile?: string;
+  skipReplay?: boolean;
 }
 
 export function recordIndexAndRunFindings(
@@ -57,7 +61,7 @@ export function recordIndexAndRunFindings(
   options: { modPath?: string; profile?: string; sessionId: string; liveResult?: LiveRunResult },
 ): string[] {
   const source = describeSource(
-    options.modPath ?? index.source.modPath ?? index.source.graphPath,
+    options.modPath ?? index.source.modPath ?? index.source.project ?? index.source.graphPath,
     [options.profile ? `profile:${options.profile}` : '', `graph:${index.source.graphHash}`].filter(Boolean).join(' | '),
   );
   const recorded: string[] = [];
@@ -130,19 +134,20 @@ export async function runAutoRegression(options: AutoRunOptions): Promise<{
   const rawGraph = JSON.parse(fs.readFileSync(path.resolve(options.graphPath), 'utf8'));
   const adapted = adaptGraph(rawGraph, {
     graphPath: options.graphPath,
+    graphLabel: options.graphLabel,
     modPath: options.modPath,
     language: options.language ?? 'english',
   });
   indexObjectives(adapted, { request: options.request });
 
-  fs.writeFileSync(path.join(workDir, 'index.json'), `${JSON.stringify(adapted.index, null, 2)}\n`);
+  writeWorkspaceIndex(workDir, adapted.index);
   fs.writeFileSync(path.join(workDir, 'goals.json'), `${JSON.stringify(adapted.index.goals, null, 2)}\n`);
 
   const dossierPath = path.join(workDir, 'dossier.json');
 
   // If no live CE session is provided, run offline search + JSON dossier generation cleanly.
   if (!options.ce) {
-    const searchRes = searchRoutes(adapted.index, { request: options.request, topK: 3 });
+    const searchRes = searchRoutes(adapted.index, { request: options.request, topK: 3, mapping: buildRouteMapping(rawGraph, adapted.index.source.graphHash) });
     fs.writeFileSync(path.join(workDir, 'search-result.json'), `${JSON.stringify(searchRes, null, 2)}\n`);
     const dossier = renderExplanation(adapted.index, { searchResult: searchRes, tokenBudget });
     fs.writeFileSync(dossierPath, `${JSON.stringify(dossier.json, null, 2)}\n`);
@@ -180,6 +185,7 @@ export async function runAutoRegression(options: AutoRunOptions): Promise<{
   // Live unattended loop: discover finish -> execute -> verify -> repair -> replay from clean start.
   const liveResult = await runLiveLoop(adapted.index, options.ce, {
     request: options.request,
+    skipReplay: options.skipReplay,
   });
 
   fs.writeFileSync(path.join(workDir, 'run-result.json'), `${JSON.stringify(liveResult, null, 2)}\n`);
