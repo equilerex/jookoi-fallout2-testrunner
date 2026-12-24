@@ -478,7 +478,7 @@ refresh_pc_art	sfall opcode	0x8227	() -> void	yes	yes	yes			fallout2-ce/src/sfal
 get_attack_type	sfall opcode	0x8228	() -> int	yes	yes	yes			fallout2-ce/src/sfall_opcodes.cc:3291; sfall/artifacts/scripting/functions.yml:3063
 force_encounter_with_flags	sfall opcode	0x8229	(int map, int flags) -> void	yes	yes	yes			fallout2-ce/src/sfall_opcodes.cc:2890; sfall/artifacts/scripting/functions.yml:1036
 set_map_time_multi	sfall opcode	0x822a	(float multi) -> void	yes	yes	yes			fallout2-ce/src/sfall_opcodes.cc:2892; sfall/artifacts/scripting/functions.yml:1047
-play_sfall_sound	sfall opcode	0x822b	(string file, int mode) -> int	yes	yes	yes			fallout2-ce/src/sfall_opcodes.cc:3294; sfall/artifacts/scripting/functions.yml:1193
+play_sfall_sound	sfall opcode	0x822b	(string file, int mode) -> int	yes	yes	yes		plays .acm, .wav and .ogg, also from .dat archives; .mp3 is not supported on CE	fallout2-ce/src/sfall_opcodes.cc:3294; sfall/artifacts/scripting/functions.yml:1193
 stop_sfall_sound	sfall opcode	0x822c	(int soundID) -> void	yes	yes	yes			fallout2-ce/src/sfall_opcodes.cc:3296; sfall/artifacts/scripting/functions.yml:1205
 create_array	sfall opcode	0x822d	(int size, int nothing) -> int	yes	yes	yes			fallout2-ce/src/sfall_opcodes.cc:2994; sfall/artifacts/scripting/functions.yml:2428
 set_array	sfall opcode	0x822e	(int arrayID, mixed key, mixed value) -> void	yes	yes	yes			fallout2-ce/src/sfall_opcodes.cc:2996; sfall/artifacts/scripting/functions.yml:2458
