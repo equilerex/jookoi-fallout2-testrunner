@@ -8,4 +8,4 @@ Refresh the bundle after building the designated `jookoi-fallout2-ce-forked` tes
 npm run engine:bundle
 ```
 
-Set `F2_ENGINE_BUNDLE_SOURCE` to the executable you built before running the sync command. The checked-in executable has SHA-256 `52820B771C5CA117599A1BD23AD53C24CF73598509BFDCCDDBFFB1D47AAF6252`. Rebuild and refresh it when that fork changes.
+Set `F2_ENGINE_BUNDLE_SOURCE` to the executable you built before running the sync command. The checked-in executable has SHA-256 `2319BD95248254B9FA55A5343D24DACB5A79EB96892B128C3AF66BB9359C15AB`. Rebuild and refresh it when that fork changes.

@@ -95,7 +95,7 @@ set_map_start	vanilla	0x80a8	(int x, int y, 0-2 elev, 0-5 rot) -> void	yes	yes	y
 override_map_start	vanilla	0x80a9	(int x, int y, 0-2 elev, 0-5 rot) -> void	yes	yes	yes			fallout2-ce/src/interpreter_extra.cc:5040; sslc/extra.c:1281
 has_skill	vanilla	0x80aa	(ObjectPtr who, int skill [0 to 17]) -> int	yes	yes	yes			fallout2-ce/src/interpreter_extra.cc:5041; sslc/extra.c:1282
 using_skill	vanilla	0x80ab	(ObjectPtr who, int skill) -> boolean	yes	yes	yes			fallout2-ce/src/interpreter_extra.cc:5042; sslc/extra.c:1283
-roll_vs_skill	vanilla	0x80ac	(ObjectPtr who, int skill, int modifier) -> int	yes	yes	yes		returns 0 without rolling from a global/setup script (no script id) in sfall-aligned testing; official CE unverified	fallout2-ce/src/interpreter_extra.cc:5043; sslc/extra.c:1284
+roll_vs_skill	vanilla	0x80ac	(ObjectPtr who, int skill, int modifier) -> int	yes	yes	yes		rolls in global scripts since the CE b9d180c2 merge (source, not tried in game); older builds returned 0	fallout2-ce/src/interpreter_extra.cc:5043; sslc/extra.c:1284
 skill_contest	vanilla	0x80ad	(ObjectPtr who, ObjectPtr target, int skill) -> int	no	stub	no		handler reports not implemented and returns a fixed result	fallout2-ce/src/interpreter_extra.cc:5044; sslc/extra.c:1285; skill-build/tools/check_signatures.py; sfall/sfall/FalloutEngine/FunctionOffsets_def.h:3371; fallout2-re/src/int/support/intextra.c:701-723
 do_check	vanilla	0x80ae	(ObjectPtr who, int check, int modifier) -> int	yes	yes	yes			fallout2-ce/src/interpreter_extra.cc:5045; sslc/extra.c:1286
 is_success	vanilla	0x80af	(int val) -> int	yes	yes	yes			fallout2-ce/src/interpreter_extra.cc:5046; sslc/extra.c:1287

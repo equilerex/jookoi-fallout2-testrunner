@@ -4,7 +4,7 @@
 
 ## How the fork differs from upstream CE
 
-The fork column matches sfall unless noted. Upstream values were true at `2577e1cc`.
+The fork column matches sfall unless noted. Upstream values were last checked at `2577e1cc`; the fork has merged upstream through `b9d180c2`. Where CE and the fork cover the same feature, the fork uses CE's version.
 
 | What | Upstream CE | Fork |
 |---|---|---|
@@ -22,7 +22,8 @@ The fork column matches sfall unless noted. Upstream values were true at `2577e1
 | `map_var` out of range | -1 | 0 |
 | `local_var` past the map array, or in a global script (no sfall proof for global) | -1 | 0 |
 | `local_var` in a map script, or with no `local_vars` | -1 | -1 |
-| `ddraw.ini` `DisableArroyoEvents`, `DisableSpecialAreas` | ignored | applied |
+
+Arroyo and special area switches are the same on both CE builds: `game.cfg` `[misc] disable_arroyo_events` and `[worldmap] disable_special_areas`. CE copies `DisableArroyoEvents` and `DisableSpecialAreas` from `ddraw.ini` only when the game folder has no `game.cfg` yet.
 
 CE implements many sfall scripting extensions, but not all of them. Check each extension your script depends on. This reference covers the differences that can change script behavior to choose targets.
 

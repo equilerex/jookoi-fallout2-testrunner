@@ -3,7 +3,7 @@
 
   scan_fork_behaviour.py [--out report.md] NAME=FOLDER [NAME=FOLDER ...]
 
-Reads compiled scripts from .dat archives and loose folders, scripts.lst and ddraw.ini. A folder
+Reads compiled scripts from .dat archives and loose folders, and scripts.lst. A folder
 with no compiled scripts is read as .ssl source (fewer checks). Nothing in the folder is changed.
 Static scan: a finding says the script uses something, not that the player will see it.
 """
@@ -67,14 +67,7 @@ def collect(root):
             sources[low[:-4]] = path.read_text(encoding="latin-1", errors="replace")
         elif low == "scripts.lst":
             lst.update(entries(path.read_bytes()))
-    ini = {}
-    for path in root.rglob("*"):
-        if path.name.lower() == "ddraw.ini":
-            for line in path.read_text(encoding="latin-1").splitlines():
-                m = re.match(r"\s*(DisableArroyoEvents|DisableSpecialAreas)\s*=\s*([1-9]\d*)", line, re.I)
-                if m:
-                    ini[m.group(1)] = path.relative_to(root).as_posix()
-    return scripts, sources, lst, ini
+    return scripts, sources, lst
 
 
 def entries(data):
@@ -159,7 +152,7 @@ def scan_source(name, text, found, hooks, numbers):
 
 
 def scan(root):
-    scripts, sources, lst, ini = collect(root)
+    scripts, sources, lst = collect(root)
     found = {key: defaultdict(set) for key, _title, _advice in SECTIONS}
     hooks = defaultdict(set)
     if scripts:
@@ -178,8 +171,6 @@ def scan(root):
                 found[key][table[number]] |= names
         if len(names) > 1:
             found["changed"]["hook %d has several scripts: last registered now runs first" % number] |= names
-    for key, where in ini.items():
-        found["changed"]["`%s` in `%s` is now applied" % (key, where)]
     kind = "%d compiled scripts" % len(scripts) if scripts else "%d source files (no local variable checks)" % len(sources)
     return kind, found
 
@@ -190,7 +181,7 @@ def render(targets):
     for name, (kind, found) in targets.items():
         counts = [str(len(set().union(*found[key].values())) if found[key] else 0) for key, _t, _a in SECTIONS]
         out.append("| %s | %s | %s |" % (name, kind, " | ".join(counts)))
-    out += ["", "Counts are scripts. `changed` also lists `ddraw.ini` keys that name no script.", ""]
+    out += ["", "Counts are scripts.", ""]
     for name, (_kind, found) in targets.items():
         out += ["## %s" % name, ""]
         for key, title, advice in SECTIONS:

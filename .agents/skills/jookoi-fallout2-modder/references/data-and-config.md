@@ -32,6 +32,20 @@ CE reads a compatibility subset of `ddraw.ini`; CE support does not make the ent
 
 CE's content configuration is separate from the user's `fallout2.cfg`. Current CE source migrates selected legacy values into `config/game#patch.cfg`, then reads `config/game.cfg` followed by the patch file. The patch file overrides supported fields. It is read through the VFS after database initialization. Do not copy CE content keys into sfall INI files or assume old CE builds support current keys.
 
+Keys added to CE in December 2026, in both upstream CE and the fork (not in older builds). CE copies the first four from the `ddraw.ini` name only when the game folder has no `game.cfg` yet:
+
+| `ddraw.ini` | CE file | Section and key | Default |
+|---|---|---|---|
+| `[Misc] DisableArroyoEvents` | `game.cfg` | `[misc] disable_arroyo_events` | 0 |
+| `[Misc] DisableSpecialAreas` | `game.cfg` | `[worldmap] disable_special_areas` | 0 |
+| `[Misc] WorldMapEncounterFix` | `game.cfg` | `[worldmap] encounter_fix` | 0 |
+| `[Misc] WorldMapEncounterRate` | `game.cfg` | `[worldmap] encounter_rate` | 5 |
+| none | `fallout2.cfg` | `[ui] movie_filter`: bilinear filtering when scaling fullscreen movies | 0 |
+| none | `fallout2.cfg` | `[qol] melee_move_and_attack`: preview and click to walk up and attack with melee or unarmed | 1 |
+
+- `encounter_fix=1` runs the encounter check once per `encounter_rate` travel updates instead of by elapsed time.
+- `Elevators.ini`: `ButtonKeys` also works on custom elevator sections 24 to 49. `Image` is followed one step only. Letter shortcuts are case-insensitive, so `g` and `G` count as a duplicate.
+
 ### Shared INI syntax
 
 Keep lines portable across the original engine and CE:
