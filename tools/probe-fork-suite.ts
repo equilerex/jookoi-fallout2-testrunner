@@ -345,7 +345,7 @@ procedure gvar_spec begin
 end
 `;
 
-const ddrawPath = path.join(gameDir, 'ddraw.ini');
+const gamePatchPath = path.join(gameDir, 'config', 'game#patch.cfg');
 const setIniKey = (text: string, section: string, key: string, value: string): string => {
   const secHeader = `[${section}]`;
   const lines = text.split(/\r?\n/);
@@ -372,8 +372,8 @@ const setIniKey = (text: string, section: string, key: string, value: string): s
   return lines.join('\r\n');
 };
 
-const hadDdraw = fs.existsSync(ddrawPath);
-const originalDdraw = hadDdraw ? fs.readFileSync(ddrawPath) : null;
+const hadGamePatch = fs.existsSync(gamePatchPath);
+const originalGamePatch = hadGamePatch ? fs.readFileSync(gamePatchPath) : null;
 
 const tempFiles = [
   path.join(gameDir, 'f2_probe_tmp.ini'),
@@ -381,11 +381,12 @@ const tempFiles = [
 
 try {
   if (!reuseSession) {
-    // Configure S1-14 startup flags in ddraw.ini (restored byte-for-byte in finally unless --keep).
-    let ddrawText = originalDdraw ? originalDdraw.toString('latin1') : '[Misc]\r\n';
-    ddrawText = setIniKey(ddrawText, 'Misc', 'DisableArroyoEvents', '1');
-    ddrawText = setIniKey(ddrawText, 'Misc', 'DisableSpecialAreas', '1');
-    fs.writeFileSync(ddrawPath, ddrawText, 'latin1');
+    // Configure S1-14 startup flags in CE's game config (restored byte-for-byte in finally unless --keep).
+    let gamePatchText = originalGamePatch ? originalGamePatch.toString('latin1') : '';
+    gamePatchText = setIniKey(gamePatchText, 'misc', 'disable_arroyo_events', '1');
+    gamePatchText = setIniKey(gamePatchText, 'worldmap', 'disable_special_areas', '1');
+    fs.mkdirSync(path.dirname(gamePatchPath), { recursive: true });
+    fs.writeFileSync(gamePatchPath, gamePatchText, 'latin1');
 
     // Install only the scripts needed by the selected stages.
     if (hasStage('field') || hasStage('combat')) {
@@ -1309,8 +1310,8 @@ try {
   if (!keepOpen && (!reuseSession || argv.includes('--close'))) {
     stop();
     for (const file of tempFiles) fs.rmSync(file, { force: true });
-    if (hadDdraw && originalDdraw) fs.writeFileSync(ddrawPath, originalDdraw);
-    else if (!hadDdraw) fs.rmSync(ddrawPath, { force: true });
+    if (hadGamePatch && originalGamePatch) fs.writeFileSync(gamePatchPath, originalGamePatch);
+    else if (!hadGamePatch) fs.rmSync(gamePatchPath, { force: true });
   }
 }
 

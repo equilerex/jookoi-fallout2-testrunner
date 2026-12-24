@@ -23,7 +23,7 @@ The fork column matches sfall unless noted. Upstream values were last checked at
 | `local_var` past the map array, or in a global script (no sfall proof for global) | -1 | 0 |
 | `local_var` in a map script, or with no `local_vars` | -1 | -1 |
 
-Arroyo and special area switches are the same on both CE builds: `game.cfg` `[misc] disable_arroyo_events` and `[worldmap] disable_special_areas`. CE copies `DisableArroyoEvents` and `DisableSpecialAreas` from `ddraw.ini` only when the game folder has no `game.cfg` yet.
+Arroyo and special area switches are the same on both CE builds: `game.cfg` `[misc] disable_arroyo_events` and `[worldmap] disable_special_areas`. CE copies `DisableArroyoEvents` and `DisableSpecialAreas` from `ddraw.ini` only when the game folder has no `config\game#patch.cfg` yet.
 
 CE implements many sfall scripting extensions, but not all of them. Check each extension your script depends on. This reference covers the differences that can change script behavior to choose targets.
 

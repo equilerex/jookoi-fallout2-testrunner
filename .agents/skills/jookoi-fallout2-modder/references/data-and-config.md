@@ -32,7 +32,7 @@ CE reads a compatibility subset of `ddraw.ini`; CE support does not make the ent
 
 CE's content configuration is separate from the user's `fallout2.cfg`. Current CE source migrates selected legacy values into `config/game#patch.cfg`, then reads `config/game.cfg` followed by the patch file. The patch file overrides supported fields. It is read through the VFS after database initialization. Do not copy CE content keys into sfall INI files or assume old CE builds support current keys.
 
-Keys added to CE in December 2026, in both upstream CE and the fork (not in older builds). CE copies the first four from the `ddraw.ini` name only when the game folder has no `game.cfg` yet:
+Keys added to CE in December 2026, in both upstream CE and the fork (not in older builds). CE copies the first four from the `ddraw.ini` name only when the game folder has no `config\game#patch.cfg` yet:
 
 | `ddraw.ini` | CE file | Section and key | Default |
 |---|---|---|---|
